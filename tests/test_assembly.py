@@ -327,7 +327,7 @@ def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
     jobs = generate(ROOT)["jobs"]
     assert "needs" not in jobs["integration"] and "needs" not in jobs["nexus"]
     assert jobs["integration"]["runs-on"] == "ubuntu-latest"
-    assert jobs["nexus"]["runs-on"] == "macos-15"
+    assert jobs["nexus"]["runs-on"] == "macos-15-intel"
     assert any(
         "--cov-fail-under=90" in step.get("run", "")
         for step in jobs["integration"]["steps"]
