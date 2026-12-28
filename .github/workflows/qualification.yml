@@ -999,21 +999,26 @@ jobs:
         \ \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\"\
         \ \\\n  --canary-env SERVICE_SECRET_CANARY \\\n  --source-revision \"$SERVICE_REVISION\" \\\n\
         \  --summary \"$EVIDENCE_DIR/container-summary.json\"\n"
-    - name: Exercise the exact default Compose service profile
+    - name: Exercise read-only Compose service with a mounted test key
       shell: bash
       run: "set -euo pipefail\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\ncompose_project=\"\
         signalattice-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\nmkdir -m 0700 \"$runtime_root\"\nmkdir\
-        \ -m 0700 \"$runtime_root/registry\"\nsudo chown -R 10001:10001 \"$runtime_root\"\n\ncompose()\
-        \ {\n  env \\\n    SIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\" \\\n    SIGNALATTICE_REGISTRY_DIR=\"\
-        $runtime_root/registry\" \\\n    SIGNALATTICE_CAS_DIR=\"$runtime_root/cas\" \\\n    docker compose\
+        \ -m 0700 \"$runtime_root/registry\"\nsudo chown -R 10001:10001 \"$runtime_root\"\n\ncanary_dir=\"\
+        $(mktemp -d \"$RUNNER_TEMP/key.XXXXXXXX\")\"\ncompose() {\n  env \\\n    SIGNALATTICE_DIGEST_FILE=\"\
+        $canary_dir/key\" \\\n    SIGNALATTICE_REGISTRY_DIR=\"$runtime_root/registry\" \\\n    SIGNALATTICE_CAS_DIR=\"\
+        $runtime_root/cas\" \\\n    docker compose -f docker-compose.yml -f \"$canary_dir/source.yml\"\
         \ --project-name \"$compose_project\" \"$@\"\n}\nlock_container=\"\"\nlock_pid=\"\"\ncleanup()\
         \ {\n  if [[ -n \"$lock_container\" ]]; then\n    docker container rm --force \"$lock_container\"\
         \ >/dev/null 2>&1 || true\n  fi\n  if [[ -n \"$lock_pid\" ]]; then\n    wait \"$lock_pid\" >/dev/null\
-        \ 2>&1 || true\n  fi\n  compose down --remove-orphans >/dev/null 2>&1 || true\n}\ntrap cleanup\
-        \ EXIT\n\nprintf '%s' \"$SERVICE_SECRET_CANARY\" | docker run --rm --interactive \\\n  --network\
-        \ none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
-        \ \\\n  --pids-limit 32 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --ulimit nofile=256:256 \\\n\
-        \  --ulimit nproc=32:32 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16777216,mode=1770,uid=10001,gid=10001\
+        \ 2>&1 || true\n  fi\n  compose down --remove-orphans >/dev/null 2>&1 || true\n  rm -f \"$canary_dir/key\"\
+        \ \"$canary_dir/source.yml\"\n  rmdir \"$canary_dir\"\n}\ntrap cleanup EXIT\n(\n  umask 077\n\
+        \  printf '%s' \"$SERVICE_SECRET_CANARY\" > \"$canary_dir/key\"\n  sudo chown 10001:10001 \"$canary_dir/key\"\
+        \n  sudo chmod 0400 \"$canary_dir/key\"\n  cat > \"$canary_dir/source.yml\" <<'YAML'\nsecrets:\n\
+        \  registry-digest-key: !override\n    file: ${SIGNALATTICE_DIGEST_FILE:?missing CI canary}\n\
+        YAML\n)\ncompose config --quiet\n\nprintf '%s' \"$SERVICE_SECRET_CANARY\" | docker run --rm --interactive\
+        \ \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges \\\n  --pids-limit 32 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --ulimit\
+        \ nofile=256:256 \\\n  --ulimit nproc=32:32 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16777216,mode=1770,uid=10001,gid=10001\
         \ \\\n  --mount \"type=bind,src=$runtime_root,dst=/state\" \\\n  --entrypoint python \\\n  \"\
         $CLI_IMAGE\" \\\n  -c \"import sys; from pathlib import Path; from quant_platform.tracking.cas\
         \ import ArtifactStore; from quant_platform.tracking.registry import RunRegistry; secret=sys.stdin.buffer.read();\

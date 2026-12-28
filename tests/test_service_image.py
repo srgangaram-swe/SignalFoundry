@@ -30,7 +30,14 @@ def test_archive_identity_and_full_verification() -> None:
     assert '--repository-root "$SERVICE_SOURCE"' in combined
     assert '"$scan_checkout:/workspace:ro"' in combined
     assert "docker image tag" in combined
-    runtime = scripts["Exercise the exact default Compose service profile"]
+    runtime = scripts["Exercise read-only Compose service with a mounted test key"]
+    assert "registry-digest-key: !override" in runtime
+    assert 'sudo chown 10001:10001 "$canary_dir/key"' in runtime
+    assert 'sudo chmod 0400 "$canary_dir/key"' in runtime
+    assert 'rm -f "$canary_dir/key" "$canary_dir/source.yml"' in runtime
+    assert 'SIGNALATTICE_REGISTRY_DIGEST_KEY="$SERVICE_SECRET_CANARY"' not in runtime
+    assert "hmac.compare_digest(secret,expected)" in runtime
+    assert 'docker compose -f docker-compose.yml -f "$canary_dir/source.yml"' in runtime
     assert 'mkdir -m 0700 "$runtime_root/registry"' in runtime
     assert '"/state/cas"' in runtime or "'/state/cas'" in runtime
     assert "store.initialize()" in runtime
@@ -42,7 +49,7 @@ def test_archive_identity_and_full_verification() -> None:
 
 
 @pytest.mark.parametrize(
-    "token", ["--pull", "--load", "docker buildx", "/workspace:ro"]
+    "token", ["--pull", "--load", "docker buildx", "/workspace:ro", "trap cleanup EXIT"]
 )
 def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
     file = ROOT / "packages/signalattice/.github/workflows/service-security.yml"

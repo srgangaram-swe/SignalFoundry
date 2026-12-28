@@ -40,6 +40,57 @@ chmod 0700 "$runtime_root" "$runtime_root/registry" "$runtime_root/cas"
 _FRESH = r"""mkdir -m 0700 "$runtime_root"
 mkdir -m 0700 "$runtime_root/registry"
 """
+_ENV = 'SIGNALATTICE_REGISTRY_DIGEST_KEY="$SERVICE_SECRET_CANARY"'
+_FILE = 'SIGNALATTICE_DIGEST_FILE="$canary_dir/key"'
+_PREPARE = r"""trap cleanup EXIT
+(
+  umask 077
+  printf '%s' "$SERVICE_SECRET_CANARY" > "$canary_dir/key"
+  sudo chown 10001:10001 "$canary_dir/key"
+  sudo chmod 0400 "$canary_dir/key"
+  cat > "$canary_dir/source.yml" <<'YAML'
+secrets:
+  registry-digest-key: !override
+    file: ${SIGNALATTICE_DIGEST_FILE:?missing CI canary}
+YAML
+)
+compose config --quiet
+"""
+
+
+def _compose(script: str) -> str:
+    """Deliver the disposable test key via a read-only file bind.
+
+    Compose cannot populate environment-backed secrets on a read-only root.
+    A file bind takes ownership and mode from the host. The in-container test
+    still checks uid, gid, mode, link count, value and environment absence.
+    """
+    cleanup = "  compose down --remove-orphans >/dev/null 2>&1 || true"
+    edits = (
+        (_SKELETON, _FRESH),
+        (_ENV, _FILE),
+        (
+            "compose() {",
+            'canary_dir="$(mktemp -d "$RUNNER_TEMP/key.XXXXXXXX")"\ncompose() {',
+        ),
+        (
+            "docker compose --project-name",
+            "docker compose -f docker-compose.yml "
+            '-f "$canary_dir/source.yml" --project-name',
+        ),
+        (
+            cleanup,
+            cleanup
+            + '\n  rm -f "$canary_dir/key" "$canary_dir/source.yml"'
+            + '\n  rmdir "$canary_dir"',
+        ),
+        ("trap cleanup EXIT\n", _PREPARE),
+    )
+    for before, after in edits:
+        if script.count(before) != 1:
+            raise ValueError("unexpected service state initialization")
+        script = script.replace(before, after)
+    return script
 
 
 def _clean(command: str, suffix: str) -> str:
@@ -92,9 +143,8 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     # Only the CAS initializer can create its root and integrity marker.
     # A pre-existing empty root is correctly treated as an interrupted store.
     runtime = steps["Exercise the exact default Compose service profile"]
-    if runtime["run"].count(_SKELETON) != 1:
-        raise ValueError("unexpected service state initialization")
-    runtime["run"] = runtime["run"].replace(_SKELETON, _FRESH)
+    runtime["name"] = "Exercise read-only Compose service with a mounted test key"
+    runtime["run"] = _compose(runtime["run"])
     mount = "$GITHUB_WORKSPACE/" + prefix
     scan = steps["Scan repository including fixed, unfixed, and suppressed findings"]
     verify = steps["Fail closed on SBOM and scanner evidence"]
