@@ -32,6 +32,14 @@ git -C "$scan_checkout" remote set-url origin "$(git remote get-url origin)"
 [[ -z "$(git -C "$scan_checkout" status --porcelain --untracked-files=all)" ]]
 echo "SERVICE_SOURCE=$scan_checkout" >> "$GITHUB_ENV"
 """
+_SKELETON = r"""mkdir -p \
+  "$runtime_root/registry" \
+  "$runtime_root/cas"
+chmod 0700 "$runtime_root" "$runtime_root/registry" "$runtime_root/cas"
+"""
+_FRESH = r"""mkdir -m 0700 "$runtime_root"
+mkdir -m 0700 "$runtime_root/registry"
+"""
 
 
 def _clean(command: str, suffix: str) -> str:
@@ -81,6 +89,12 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
         step["run"] = step["run"].replace("$GITHUB_SHA", "$SERVICE_REVISION")
     bind = steps["Establish deterministic build and secret-canary inputs"]
     bind["run"] += _BIND
+    # Only the CAS initializer can create its root and integrity marker.
+    # A pre-existing empty root is correctly treated as an interrupted store.
+    runtime = steps["Exercise the exact default Compose service profile"]
+    if runtime["run"].count(_SKELETON) != 1:
+        raise ValueError("unexpected service state initialization")
+    runtime["run"] = runtime["run"].replace(_SKELETON, _FRESH)
     mount = "$GITHUB_WORKSPACE/" + prefix
     scan = steps["Scan repository including fixed, unfixed, and suppressed findings"]
     verify = steps["Fail closed on SBOM and scanner evidence"]

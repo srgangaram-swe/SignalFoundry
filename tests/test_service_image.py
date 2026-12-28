@@ -30,6 +30,11 @@ def test_archive_identity_and_full_verification() -> None:
     assert '--repository-root "$SERVICE_SOURCE"' in combined
     assert '"$scan_checkout:/workspace:ro"' in combined
     assert "docker image tag" in combined
+    runtime = scripts["Exercise the exact default Compose service profile"]
+    assert 'mkdir -m 0700 "$runtime_root/registry"' in runtime
+    assert '"/state/cas"' in runtime or "'/state/cas'" in runtime
+    assert "store.initialize()" in runtime
+    assert '"$runtime_root/cas"' not in runtime.split("compose()")[0]
     for command in ("container", "runtime", "scans"):
         assert f"verify_service_container.py {command}" in combined
     assert "service.spdx.json" in combined
