@@ -217,7 +217,7 @@ def test_recipe_delta_and_both_service_fixes_are_pinned(
     assert patch.read_text().split()[1] in step
     files = {
         "Dockerfile": (
-            "2e40da36970cb66b9a3c4968afa77e16" "641919e353f7903381aee8e1702d0249"
+            "888803c0b8d9c5efa5c7403d0f99cc6d" "e6ab8afa1734e48b385d68809b197f4f"
         ),
         "src/quant_platform/service/server.py": (
             "7de21476f58c3de5eb1af92163093a3a" "e160f4a10be405afd6c4f3e648af5992"
@@ -238,7 +238,16 @@ def test_recipe_delta_and_both_service_fixes_are_pinned(
         assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == expected
     derived = (tmp_path / "Dockerfile").read_bytes()
     delta = b" \\\n    && find /app/src -type d -exec chmod 0555 {} +"
-    assert derived.count(delta) == 1 and derived.replace(delta, b"") == original
+    old = b"67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8"
+    new = b"e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7"
+    assert original.count(old) == derived.count(new) == 2
+    expected = original.replace(old, new).replace(
+        b"# Immutable references were resolved from the official Docker Hub and GHCR\n"
+        b"# repositories on 2026-08-09. Tags remain only as human-readable provenance;",
+        b"# Python 3.13.18 was verified on Docker Hub on 2026-12-28. Other references\n"
+        b"# retain their 2026-08-09 provenance. Tags are for human review only and",
+    )
+    assert derived.count(delta) == 1 and derived.replace(delta, b"") == expected
     denied = subprocess.run(command, cwd=tmp_path, capture_output=True, timeout=5)
     assert denied.returncode != 0 and b"patch does not apply" in denied.stderr
 

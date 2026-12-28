@@ -23,7 +23,7 @@ before moving to another macOS version.
 The [reviewed service patch](../foundry_build/signalattice-service.patch)
 applies only in an independent local clone. CI checks its SHA-256, the
 preserved parent `c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768`, the derived
-commit `dfad369d04d9bb5d391cb380b593ba3b70cf8c87` and a clean checkout.
+commit `c6985e55aae222d206f5cd321bfe07cff9718b09` and a clean checkout.
 That second ID identifies a reproducible build input. It exists locally in
 the runner. Neither imported repository acquires a commit. To inspect the
 delta after [setting up the source contexts](../CONTRIBUTING.md), use
@@ -38,6 +38,11 @@ git -C "$dest/service" apply "$PWD/foundry_build/signalattice-service.patch"
 git -C "$dest/service" diff --check
 git -C "$dest/service" diff
 ```
+
+The builder and runtime use the same [Python 3.13.18 Bookworm base](https://hub.docker.com/_/python).
+On December 28 the 3.13 and 3.13.18 slim Bookworm tags resolved to the same
+manifest. The recipe pins that digest. Recheck both tags and run the complete
+scan on each update. A newer image can still have unfixed dependencies.
 
 The patch grants directory search permission to UID 10001. Source files stay
 read-only. It translates SQLite lock errors during the initial metadata query
@@ -122,6 +127,56 @@ the plotting stack. That export still had one finding. The two preserved
 package environments have their own audit failures. Counts vary by platform,
 extras, advisory source and date. A clean result on one export gives no
 assurance about another.
+
+### What an upgrade would change
+
+We also ran a separate compatibility test in disposable copies of the
+two workers. The table counts package advisories reported by pip-audit
+2.10.1 on Python 3.13.11, macOS arm64, on December 28. Each row uses the
+same extras for both columns. Rows overlap. A single vulnerable library
+can appear in several environments. Do not add these counts together.
+
+| Locked inputs | As imported | Trial upgrade |
+| --- | ---: | ---: |
+| AlphaForge, data and ML | 54 | 2 |
+| Signalattice, service and MLflow | 66 | 1 |
+| AlphaForge, data and development | 117 | 1 |
+| Signalattice, development | 113 | 1 |
+| AlphaForge, all extras | 136 | 2 |
+| Signalattice, all extras | 137 | 2 |
+| Signalattice, 13 service runtime packages only | 0 | 0 |
+
+The last row covers Python packages only. The container includes operating
+system packages and a Python interpreter. Check the image scan separately.
+Neither the trial locks nor the updated worker environments ship in this PR.
+The [worker migration](https://github.com/srgangaram-swe/SignalFoundry/issues/23)
+needs a compatibility review before either worker changes.
+
+For example, reproduce the first two imported rows from a prepared checkout.
+The source contexts, lockfiles and extras define the inputs. The advisory
+database can change after the measurement date. Run each audit independently
+so a failure in one cannot hide the other.
+
+```bash
+work=$(mktemp -d)
+uv export --project packages/alphaforge --locked --no-dev --no-emit-project \
+  --extra data --extra ml --output-file "$work/alpha.txt" >/dev/null
+uv export --project packages/signalattice --locked --no-dev --no-emit-project \
+  --extra service --extra mlflow --output-file "$work/lattice.txt" >/dev/null
+uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off \
+  --requirement "$work/alpha.txt"
+uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off \
+  --requirement "$work/lattice.txt"
+```
+
+Upgrading AlphaForge's optional app changed its dependency graph. Its
+historical test permits only a pip change against that baseline. The test
+rejected the new lock. Changing Signalattice's lock correctly invalidated
+its historical service benchmark. Remeasuring the synthetic workload in a
+fresh copy restored that check. These are reasons to version the evidence
+and compare both workers before changing the research environment.
+
+### Root checks
 
 Use the same strict, hash-aware audits locally. The temporary directory
 holds requirements for inspection.
