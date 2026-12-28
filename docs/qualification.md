@@ -39,7 +39,15 @@ compares both actual image IDs, metadata, history, filesystem and inventory.
 Both images must import the entry point as the service user with networking
 disabled. The CLI, test runner, service, canary checks, SPDX and scans all use
 the same derived revision. Scanning includes fixed, unfixed and suppressed
-findings. No scanner report or checksum is rewritten.
+findings. The runner keeps the export directory private. Syft gets a read-only
+bind of the archive. Trivy receives an empty ignore file and, for image scans,
+the same archive. Missing inputs fail at mount time. Both scanners run as UID
+65532 with no Docker socket. No scanner report or checksum is rewritten.
+
+Syft caches uncompressed layers. Its 2 GiB container budget covers the
+existing 1,280 MiB image ceiling, 64 MiB of other temporary files and a
+704 MiB Go memory target. Trivy stages its database download in its own
+cache. The offline scans and service keep their original resource limits.
 
 The Compose test uses a disposable file-backed secret under an owner-only
 temporary directory. The service checks its contents, owner and permissions.

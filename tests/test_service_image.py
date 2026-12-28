@@ -69,8 +69,51 @@ def test_archive_identity_and_full_verification() -> None:
     assert "--show-suppressed" in combined
 
 
+def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
+    job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
+    scripts = [step["run"] for step in job["steps"] if "run" in step]
+    export = next(s for s in scripts if "SCAN_ROOT=" in s)
+    assert 'chmod 0700 "$scan_root"' in export
+    assert (
+        'chmod 0444 "$scan_root/service-image.tar" "$scan_root/empty.trivyignore"'
+        in export
+    )
+    scans = [s for s in scripts if "$SCAN_ROOT" in s]
+    assert len(scans) == 4
+    assert "--memory 2048m --env GOMEMLIMIT=704MiB" in scans[0]
+    assert "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=1409286144," in scans[0]
+    fetch = next(s for s in scripts if "--download-db-only" in s)
+    assert '--env TMPDIR=/cache --volume "$RUNNER_TEMP/trivy-cache:/cache"' in fetch
+    assert all("TMPDIR=/cache" not in s and "--memory 1g" in s for s in scans[1:])
+    for script in scans:
+        assert '--volume "$SCAN_ROOT' not in script
+        assert "--user 65532:65532" in script and "--network none" in script
+        assert "--read-only" in script and "--cap-drop ALL" in script
+        assert "docker.sock" not in script
+        for name, required in (
+            ("service-image.tar", "filesystem" not in script),
+            ("empty.trivyignore", "TRIVY_IMAGE" in script),
+        ):
+            mount = (
+                f'--mount "type=bind,src=$SCAN_ROOT/{name},dst=/scan/{name},readonly"'
+            )
+            assert script.count(mount) == int(required)
+        subprocess.run(["bash", "-n"], input=script, text=True, check=True, timeout=5)
+
+
 @pytest.mark.parametrize(
-    "token", ["--pull", "--load", "docker buildx", "/workspace:ro", "trap cleanup EXIT"]
+    "token",
+    [
+        "--pull",
+        "--load",
+        "docker buildx",
+        "/workspace:ro",
+        "trap cleanup EXIT",
+        "$SCAN_ROOT:/scan:ro",
+        "--user 65532:65532",
+        "/scan/empty.trivyignore",
+        "--memory 768m",
+    ],
 )
 def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
     file = ROOT / "packages/signalattice/.github/workflows/service-security.yml"
