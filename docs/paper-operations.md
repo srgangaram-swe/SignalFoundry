@@ -4,7 +4,9 @@ Signal Foundry can explicitly acquire Alpaca intraday history, evaluate two froz
 hypotheses, verify the preserved AlphaForge qualification rubric, and operate a
 bounded paper account through the CLI and Nexus. Default launch has no paper
 configuration. Live capability is absent. No qualified strategy or real prospective
-campaign is supplied by this release; the diagnostic report always says `NO_GO`.
+campaign is supplied by this release. The diagnostic report always says `NO_GO`.
+For historical training with no account or keys, start with the
+[offline minute study](intraday.md). These two modes cannot share a server.
 
 ## Setup and account binding
 
@@ -22,8 +24,9 @@ schema example, not a selected trading universe or a profitable strategy. Each
 command below uses an explicit config and state root:
 
 ```bash
+umask 077
 mkdir -p var
-cp configs/paper.example.json var/paper-config.json
+cp -n configs/paper.example.json var/paper-config.json
 chmod 600 var/paper-config.json
 uv run signal-foundry --paper-config var/paper-config.json \
   --paper-state var/paper-probe paper initialize
@@ -31,22 +34,28 @@ uv run signal-foundry --paper-config var/paper-config.json \
   --paper-state var/paper-probe paper probe
 ```
 
-`probe` returns only the hashed account identity and checks the paper clock. Bind
-that digest in the local config, choose conservative limits, and initialize a
-**new** state root. To make later paper submission possible, set `enabled: true`
-before freezing this new root; it still cannot start without qualification.
+`probe` returns a digest of the paper account ID. The local status records when
+the clock was checked, market hours, account match and restrictions. The first
+probe against the example's all-zero digest should report a mismatch. Confirm
+the dedicated account independently, then put its digest in a new local
+configuration. Keep the original file and probe journal together. Use a **new**
+state root after binding. Leave `enabled` false for data, training and preview.
+An independently qualified submission campaign needs a separately frozen root
+with `enabled` true and reviewed limits. That switch alone grants no authority.
 Changing enabled, candidate, plan, limits, account or root Python code invalidates
 the frozen identity. Keep the probe root; do not rewrite its history.
 
 Use the following explicit prefix for subsequent commands (ordinary shell
-function, containing no credentials):
+function, containing no credentials). First save the bound configuration to
+`var/paper-bound.json` with mode 0600.
 
 ```bash
 paper() {
-  uv run signal-foundry --paper-config var/paper-config.json \
+  uv run signal-foundry --paper-config var/paper-bound.json \
     --paper-state var/paper-campaign paper "$@"
 }
 paper initialize
+paper probe
 paper status
 paper acquire --symbol AAPL
 paper acquire --symbol MSFT
@@ -69,6 +78,41 @@ availability. Raw current-vintage bars do not prove historical revision,
 corporate-action or point-in-time universe completeness: all three flags remain
 false. Provider data stays private under the state root. No additional Nasdaq
 bootstrap request is needed for this paper adapter.
+
+## Train and preview without submitting
+
+After acquisition, use the same state root. The first command reads verified
+local artifacts. The second asks Alpaca for a fresh observation.
+
+```bash
+paper train
+paper preview --symbol AAPL
+paper status
+```
+
+The [five-minute study](intraday.md#how-to-check-one-prediction) needs at least
+four full sessions before the split and one after it. Its per-symbol fit,
+bars, calendar, costs, split, input hashes and code identity stay in the
+private journal and artifacts. Use `paper train` again to verify the replay.
+The historical study never consults the current quote. `paper research` still
+evaluates the two original rules separately.
+
+Run `preview` during a later open session after a complete rolling window.
+For a 20-minute window starting at 09:30 Eastern, the first scheduled preview
+is 09:50, followed by 09:56 and 10:02. The observation reports its time,
+predicted return, cost hurdle and whether it falls on the study schedule.
+A reading between scheduled minutes is outside the measured comparison.
+The most recent successful reading stays visible with its timestamp. It
+does not update itself or become a trading instruction. A stale clock,
+missing bar, zero volume, wide spread, stale quote or minute rollover blocks
+the observation. Check the clock, feed entitlement and full window first.
+Never substitute an old quote to make a check pass.
+
+`probe`, `acquire` and `preview` use read-only broker calls. A successful
+check shows what that account could read at that instant. Neither a forecast
+nor a profitable simulation can qualify, start or change a paper strategy.
+Alpaca's [paper trading guide](https://docs.alpaca.markets/us/docs/paper-trading)
+explains the differences between simulated and real fills.
 
 ## Research and qualification
 
@@ -146,11 +190,13 @@ minutes, but limit-order nonfill can leave exposure that requires operator actio
 To use the same service from Nexus:
 
 ```bash
-uv run signal-foundry --paper-config var/paper-config.json \
+uv run signal-foundry --paper-config var/paper-bound.json \
   --paper-state var/paper-campaign serve --nexus
 ```
 
-Open Paper operations. The panel shows the feed, limits, blockers, last reconciled
+Open [Intraday](http://127.0.0.1:8765/nexus#intraday). The panel shows the
+latest connection check, acquisition progress, model errors, cost stress,
+last preview, feed, limits, blockers, last reconciled
 cash/equity/positions, observation count and private artifact identity. It exposes
 bounded actions and a universe selector; configuration paths, raw history,
 credentials and order quantities never come from the browser. Refresh explicitly
@@ -166,9 +212,24 @@ paper reconcile
 
 Stop is permanent for the state root and prevents future admission. It cannot
 recall an in-flight request. Cancel stops first, checks the account, and requests
-cancellation of owned orders only. It does **not** flatten positions; inspect the
+cancellation only when both saved and broker identities agree. It does **not**
+flatten positions. Inspect the
 paper broker, resolve remaining inventory, then reconcile and archive. Never reset
 an account or erase an unknown intent to manufacture clean evidence.
+
+The loss limit uses the higher of initial equity and the last reconciled
+equity carried into the New York date. Missing observations between snapshots
+can hide intraday losses. This guard cannot cap actual losses. A changed
+external order, stale snapshot, unsupported fill correction or unexplained
+cash movement requires investigation. Never retry an uncertain submission.
+
+Each submission must match its saved DAY limit order byte for byte after
+canonical JSON encoding. Its deadline is the earliest of the verified
+qualification expiry, minute rollover, close cutoff, quote expiry and
+15-second account snapshot limit. After TLS connects, the transport consumes
+the intent once in SQLite and checks time and stop again before sending.
+Expiry or a network failure can leave an unresolved intent. Reconcile it.
+Order replacement has no separate approval path and is refused over HTTPS.
 
 `audit` exports ordered private pages with event and parent hashes. Continue from
 `next_after`; retain exports under ignored private storage and do not publish raw

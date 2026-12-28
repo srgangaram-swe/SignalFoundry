@@ -36,6 +36,15 @@ paper-trading inputs or proof of a tradable edge.
 
 ## Guided HTTP workflow
 
+The optional [intraday workspace](intraday.md) shares the loopback server,
+transport guards and generated schema. GET `/api/v1/paper` returns the selected
+environment. POST to the same route requests a bounded operation. A local
+minute study accepts only `train`. With a paper configuration, `train` reads
+acquired history and `preview` reads a current observation. Neither invokes
+the order engine. Use [the paper runbook](paper-operations.md) for the
+reserved stop route and the separate session workflow. Rebuild the clients
+with the server because the response now includes a nullable `workbench`.
+
 1. `GET /api/v1/catalog`: actual regression/strategy registries, dependency
    availability, immutable bundle metadata and limitations.
 2. `POST /api/v1/validate`: validate a `ResearchRequest` across producer and

@@ -1,6 +1,6 @@
 # Security boundary
 
-This is a local research repository, not a brokerage or production trading system.
+This repository supports local research and explicitly configured paper trading.
 It has no authority to place a live order. Do not put provider or broker credentials
 in browser forms, committed configuration, URLs or logs. Use the operating-system
 credential store through a bounded, explicitly authorized process when needed.
@@ -35,6 +35,26 @@ operator supplies a local paper configuration; see the
 [paper authority decision](docs/adr/0003-bounded-paper-operations.md). Fixed worker commands run without inherited
 secrets, with bounded output, CPU/wall time, threads, descriptors and sampled RSS.
 The process boundary contains a native crash; it is not an untrusted-code sandbox.
+
+The [minute research decision](docs/adr/0004-minute-research.md) defines two
+exclusive launch modes. In offline mode a trusted operator selects a local plan.
+The browser can request a fit, with no authority to select a file or contact
+a broker. In paper mode, training uses acquired local artifacts. A preview
+reads the paper clock and current data and never submits an order. The server
+retains the last successful snapshot with its timestamp. Check the timestamp
+before interpreting it. A stale snapshot cannot authorize submission.
+
+Only an unclaimed paper intent can cross the submission transport. The
+request must reproduce the saved symbol, direction, quantity, price and
+client ID. SQLite records the single dispatch attempt before the HTTP body
+is sent. A lost reply cannot trigger an automatic retry. A stop can still
+race bytes already in flight. Reconcile against the dedicated paper account.
+
+Keep the state roots, account digests, broker replies, vendor files, private
+plans and model artifacts outside version control. Access requires a trusted
+single-user machine. Retain the previous release and its journal until open
+paper orders have been stopped, checked and reconciled. A change to the
+control-plane Python sources changes the identity bound to a paper campaign.
 
 | Threat | Enforced boundary | Residual limit |
 | --- | --- | --- |

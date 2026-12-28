@@ -1,0 +1,73 @@
+{
+  "schema_version": "minute-study-1",
+  "source": "local_csv",
+  "adjustment": "split_adjusted",
+  "symbols": [
+    "AAPL",
+    "MSFT",
+    "SPY"
+  ],
+  "digests": [
+    "bdc41c21675d31765c401a47587f5689fb44d958c69657cfe0db549053616efd",
+    "607d207c106230e0a8762ef61221260303664f47e658f78c40157d9fabc6c9a4",
+    "e81046abe73107d681e58ac75fffc378dbaa443d8fb7ff2a04ef2437c83f89d1"
+  ],
+  "start": "2026-12-11T14:30:00Z",
+  "selection_end": "2026-12-21T14:30:00Z",
+  "end": "2026-12-24T18:00:00Z",
+  "window": 20,
+  "threshold_bps": 10,
+  "cost_bps_per_side": 10,
+  "sessions": [
+    {
+      "date": "2026-12-11",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-14",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-15",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-16",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-17",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-18",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-21",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-22",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-23",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-24",
+      "open": "09:30",
+      "close": "13:00"
+    }
+  ]
+}

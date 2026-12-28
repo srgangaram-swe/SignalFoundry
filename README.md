@@ -9,12 +9,98 @@ remain intact. A typed, loopback-only control plane now runs bounded research jo
 and publishes immutable diagnostic evidence. The Nexus workstation adds a typed,
 accessible browser workflow for configuring, comparing and inspecting research.
 
-**Research and explicit Alpaca paper operations. Live capability is absent.**
-The recorded capital-readiness verdict remains `NOT_READY`. Tests establish
-software properties, not a profitable trading strategy. The optional
-[paper workflow](docs/paper-operations.md) adds bounded intraday acquisition,
-qualification, reconciliation and operator controls; actual broker credentials
-and independently qualified research remain required.
+**Research and Alpaca paper trading only.** Live capital remains `NOT_READY`.
+Nexus can train a five-minute return model on real historical data without a
+broker login. In the [first minute study](docs/intraday.md#what-the-sample-showed),
+the model made **630 held-out forecasts and took zero trades**. A forecast of
+zero return had slightly smaller average errors for AAPL, MSFT and SPY.
+
+## Choose a workspace
+
+| Goal | Start here | What can happen |
+| --- | --- | --- |
+| Train and compare a model on one-minute bars | [Offline study](docs/intraday.md) | Local simulation, no broker access |
+| Validate a daily dataset or compare research runs | [Research guide](docs/control-plane.md) | Isolated Signalattice and AlphaForge workers |
+| Check an account, acquire history or preview a forecast | [Alpaca setup](docs/paper-operations.md) | Paper credentials stay in Keychain. Submission starts disabled |
+| Rehearse a separately qualified strategy | [Paper controls](docs/paper-operations.md#operate-inspect-and-stop) | Journaled, risk-limited paper orders only after all gates pass |
+
+## How the pieces connect
+
+The UML diagram shows which code owns each decision. The CLI calls the same
+services directly. Only the local HTTP path goes through Nexus.
+
+```mermaid
+classDiagram
+    direction TB
+    class ResearchClient {
+        +submit()
+        +evidence()
+        +paperStatus()
+        +paperAction()
+    }
+    class LocalAPI {
+        +catalog()
+        +paper_status()
+        +paper_action()
+        +paper_stop()
+    }
+    class Manager {
+        +submit()
+        +cancel()
+    }
+    class Runner {
+        +validate()
+        +run()
+        +call()
+    }
+    class StudyService {
+        +status()
+        +action()
+    }
+    class PaperService {
+        +status()
+        +action()
+    }
+    class Engine {
+        +probe()
+        +acquire()
+        +preview()
+        +cycle()
+        +reconcile()
+    }
+    Nexus --> ResearchClient : typed requests
+    ResearchClient --> LocalAPI : same-origin JSON
+    CLI --> Manager
+    CLI --> Runner : validate
+    CLI --> StudyService
+    CLI --> PaperService
+    LocalAPI --> Manager : daily jobs
+    LocalAPI --> StudyService : offline mode
+    LocalAPI --> PaperService : paper mode
+    Manager --> Store : jobs and audit
+    Manager --> Runner : bounded workers
+    Runner --> Signalattice : verify datasets
+    Runner --> AlphaForge : simulate or qualify
+    StudyService --> MinuteWorker : train only
+    PaperService --> MinuteWorker : explicit action
+    PaperService --> Journal : priority stop
+    MinuteWorker --> Study : train and replay
+    Study --> LocalCSV : pinned files
+    Study --> Journal : model and evidence
+    MinuteWorker --> Engine : paper only
+    Engine --> Study : read frozen fit
+    Engine --> Qualification : check dossier
+    Qualification --> Runner : verify rubric
+    Engine --> Journal : decisions and fills
+    Engine --> Alpaca : data and paper REST
+    Alpaca --> Keychain : paper credentials
+```
+
+`LocalAPI` is the FastAPI application. `MinuteWorker` is the isolated
+[entry point](signal_foundry/trading/entry.py). Each server accepts at most
+one intraday mode. The offline worker has no order command. In paper mode the
+[forecast](signal_foundry/trading/forecast.py) and the two [eligible rules](signal_foundry/trading/research.py)
+have different roles. A forecast never becomes an order or a qualification.
 
 ## Repository layout
 
@@ -72,6 +158,13 @@ and [security boundaries](SECURITY.md).
 ![Verified source preservation counts](docs/evidence/assembly/preservation.png)
 
 ## Research and engineering evidence
+
+The [intraday study and independent numerical check](docs/intraday.md)
+use three two-week samples from [FirstRate Data](https://firstratedata.com/free-intraday-data).
+The study compares error by day and models the cost of entering every window.
+Only derived statistics, input hashes and reproduction instructions are public.
+
+![Ridge had slightly larger pooled errors for each symbol. Entering every window lost money after modeled costs.](docs/evidence/intraday/forecast-errors.png)
 
 The [control-plane report](docs/control-plane-validation.md) distinguishes local
 software checks, measured workstation resources, synthetic research and cached

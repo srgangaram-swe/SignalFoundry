@@ -1,8 +1,9 @@
 # Signal Foundry Nexus
 
-Nexus is an opt-in local research workstation. It configures the existing isolated
-workers and displays their evidence; it does not fit a second implementation in
-JavaScript. Every run remains `development_simulation` and `NOT_READY`.
+Nexus is a local research workstation. Python workers fit the models. The
+browser sends bounded requests and displays the results. Daily runs remain
+`development_simulation`. The intraday view labels historical simulations
+and separately authorized paper operations. Live readiness stays `NOT_READY`.
 
 ## Launch from a full clone
 
@@ -15,10 +16,17 @@ npm --prefix apps/nexus run build
 uv run signal-foundry serve --nexus
 ```
 
-Open `http://127.0.0.1:8765/nexus`. The same server owns the assets and API. No
-development proxy, remote bind, credentials, external font, analytics or broker
-control is present. API-only `serve` remains supported. Rebuild after changing
-the OpenAPI contract; startup rejects stale, corrupt, extra or symlinked assets.
+Open `http://127.0.0.1:8765/nexus`. The same server owns the assets and API.
+It binds only to loopback. API-only `serve` remains supported. Rebuild after
+changing the OpenAPI contract. Startup rejects stale, corrupt, extra or
+symlinked assets.
+
+For the intraday view, open `http://127.0.0.1:8765/nexus#intraday` or
+choose **Open paper operations** at the bottom of the daily workspace.
+**Daily research** returns to the existing form. The server command selects
+[local minute training](intraday.md) or [Alpaca paper mode](paper-operations.md).
+Without either flag the panel reports `not_configured`. The browser cannot
+change modes, read Keychain, edit account limits or select a file path.
 
 Select a dataset, model and strategy. Expand the panel, fold, cost and risk
 controls, or edit the complete JSON configuration for model hyperparameters,
