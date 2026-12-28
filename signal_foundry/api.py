@@ -34,6 +34,7 @@ from signal_foundry.trading.service import (
     PaperResult,
     PaperService,
     StopRequest,
+    StudyService,
     unavailable,
 )
 
@@ -69,7 +70,7 @@ def create_app(
     *,
     port: int = 8765,
     nexus: NexusBundle | None = None,
-    paper_factory: Callable[[], PaperService] | None = None,
+    paper_factory: Callable[[], PaperService | StudyService] | None = None,
 ) -> FastAPI:
     """Create without IO; only the lifespan acquires state and worker ownership."""
     if not 1024 <= port <= 65535:
@@ -137,12 +138,12 @@ def create_app(
 
     @app.get("/api/v1/paper", response_model=PaperStatus, operation_id="paper_status")
     def paper_status(request: Request) -> PaperStatus:
-        service: PaperService | None = request.app.state.paper
+        service: PaperService | StudyService | None = request.app.state.paper
         return service.status() if service else unavailable()
 
     @app.post("/api/v1/paper", response_model=PaperResult, operation_id="paper_action")
     def paper_action(request: Request, action: Action) -> PaperResult:
-        service: PaperService | None = request.app.state.paper
+        service: PaperService | StudyService | None = request.app.state.paper
         if service is None:
             raise FoundryError(
                 "paper_unavailable",

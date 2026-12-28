@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from signal_foundry.boundary import (
     FoundryError,
@@ -22,17 +21,25 @@ from signal_foundry.boundary import (
 from signal_foundry.trading.alpaca import HTTPS, Alpaca, credentials
 from signal_foundry.trading.campaign import campaign, record_session
 from signal_foundry.trading.data import acquire, research, session
+from signal_foundry.trading.forecast import feature, hurdle, on_schedule
+from signal_foundry.trading.market_time import EASTERN, MINUTE
 from signal_foundry.trading.models import (
     TERMINAL,
     Account,
+    Bar,
     Intent,
     Order,
     PaperConfig,
+    PaperConnection,
     PaperStatus,
+    Quote,
+    SignalPreview,
+    timestamp,
 )
 from signal_foundry.trading.qualification import qualification
 from signal_foundry.trading.research import target
 from signal_foundry.trading.store import Journal
+from signal_foundry.trading.study import require_study, workbench
 
 
 class Engine:
@@ -76,12 +83,24 @@ class Engine:
                 409,
             )
 
-    def status(self) -> PaperStatus:
+    def status(self, *, details: bool = True) -> PaperStatus:
+        """Only expose results attached to this exact code and configuration."""
+        saved = self.journal.get("config")
+        mismatch = saved is not None and (
+            saved != self.config.wire()
+            or self.journal.get("code") != code_identity(self.root)
+        )
         snapshot = self.journal.get("account")
         account = Account.model_validate(snapshot) if snapshot else None
         stopped = bool(self.journal.get("stopped"))
         state = self.journal.get("state") or "uninitialized"
         blockers = ["Live capability is absent."]
+        if mismatch:
+            blockers.append(
+                "Configuration or code changed. Open the original verified run."
+            )
+            state = "identity_mismatch"
+            account = None
         if not self.config.enabled:
             blockers.append(
                 "Paper order submission is disabled in the local configuration."
@@ -98,7 +117,7 @@ class Engine:
             blockers.append("A verified source qualification dossier is missing.")
         return PaperStatus(
             configured=True,
-            enabled=self.config.enabled,
+            enabled=self.config.enabled and not mismatch,
             stopped=stopped,
             config_identity=self.config.identity,
             state=state,
@@ -116,7 +135,30 @@ class Engine:
             equity=str(account.equity) if account else None,
             account_observed_at=account.observed_at.isoformat() if account else None,
             positions=account.positions if account else (),
+            workbench=(
+                workbench(self.root, self.journal, self.config)
+                if details and not mismatch
+                else None
+            ),
         )
+
+    def probe(self) -> str:
+        """Read restrictions and a fresh clock without changing the paper account."""
+        self.bound()
+        account = self.broker.account()
+        clock = self.broker.clock()
+        if abs((datetime.now(UTC) - clock.at).total_seconds()) > 5:
+            raise FoundryError("market_clock", "Broker clock is stale.", 409)
+        check = PaperConnection(
+            checked_at=clock.at,
+            market_open=clock.is_open,
+            next_open=clock.next_open,
+            next_close=clock.next_close,
+            account_matches=account.digest == self.config.account_digest,
+            restricted=account.blocked,
+        )
+        self.journal.set("connection", check.wire(), kind="probe")
+        return account.digest
 
     def qualification(self) -> dict[str, Any]:
         return qualification(self.root, self.journal, self.config, datetime.now(UTC))
@@ -170,12 +212,12 @@ class Engine:
         self.account()  # Reject an account switch before accepting order observations.
         expected_cash = baseline.cash
         quantities: dict[str, Decimal] = {}
-        known: set[str] = set()
+        known: dict[str, Order] = {}
+        broker_ids: set[str] = set()
         self.journal.set("state", "reconciliation_required", kind="state")
         for key in self.journal.order_keys():
             row = self.journal.get(key)
             intent = Intent.model_validate(row["intent"])
-            known.add(intent.client_order_id)
             old = (
                 Order.model_validate(row["order"]) if row["order"] is not None else None
             )
@@ -190,12 +232,27 @@ class Engine:
                     "Persisted intent absent at broker; do not resubmit or erase it.",
                     409,
                 )
-            if latest.intent != intent or (
-                old and latest.filled_quantity < old.filled_quantity
+            if (
+                key != "order/" + intent.client_order_id
+                or latest.intent != intent
+                or latest.broker_id in broker_ids
+                or (
+                    old
+                    and (
+                        latest.broker_id != old.broker_id
+                        or latest.filled_quantity < old.filled_quantity
+                        or (
+                            latest.filled_quantity == old.filled_quantity
+                            and latest.average_price != old.average_price
+                        )
+                    )
+                )
             ):
                 raise FoundryError(
                     "order_divergence", "Broker intent/fill history diverged.", 409
                 )
+            known[intent.client_order_id] = latest
+            broker_ids.add(latest.broker_id)
             if old is None or latest != old:
                 self.journal.set(
                     key,
@@ -210,11 +267,21 @@ class Engine:
             expected_cash -= (
                 sign * latest.filled_quantity * (latest.average_price or Decimal(0))
             )
-        if any(
-            o.intent.client_order_id not in known for o in self.broker.open_orders()
-        ):
+        outstanding = {
+            key: value for key, value in known.items() if value.state not in TERMINAL
+        }
+        for order in self.broker.open_orders():
+            if order.intent.client_order_id not in known:
+                raise FoundryError(
+                    "external_order", "An unowned paper order blocks admission.", 409
+                )
+            if outstanding.pop(order.intent.client_order_id, None) != order:
+                raise FoundryError(
+                    "order_divergence", "Broker order snapshots disagree.", 409
+                )
+        if outstanding:
             raise FoundryError(
-                "external_order", "An unowned paper order blocks admission.", 409
+                "order_divergence", "Recheck the missing working order.", 409
             )
         account = self.account()
         expected = {
@@ -227,7 +294,8 @@ class Engine:
                 "Cash/position break; inspect fees, external activity and fills.",
                 409,
             )
-        if baseline.equity - account.equity >= self.config.maximum_session_loss:
+        reference = self._loss_reference(baseline, account)
+        if reference - account.equity >= self.config.maximum_session_loss:
             self.journal.stop()
             raise FoundryError(
                 "loss_limit",
@@ -238,61 +306,111 @@ class Engine:
         self.journal.set("state", "ready", kind="state")
         return account
 
-    def cycle(self, symbol: str) -> None:
-        """One bounded symbol decision; repeat explicitly, never a hidden daemon."""
-        self.admission_enabled()
-        self.qualification()
+    def _loss_reference(self, baseline: Account, current: Account) -> Decimal:
+        """Keep the campaign limit and protect prior-day gains across restarts."""
+        date = current.observed_at.astimezone(EASTERN).date().isoformat()
+        previous = Account.model_validate(
+            self.journal.get("account") or baseline.wire()
+        )
+        if current.observed_at < previous.observed_at:
+            raise FoundryError(
+                "admission_expired", "Account time moved backwards.", 409
+            )
+        anchor = self.journal.get("daily_anchor")
+        if anchor is None or date != anchor["date"]:
+            anchor = {"date": date, "equity": str(previous.equity)}
+            self.journal.set("daily_anchor", anchor, kind="daily_equity")
+        return max(baseline.equity, Decimal(anchor["equity"]))
+
+    def _observe(
+        self, symbol: str
+    ) -> tuple[datetime, datetime, datetime, Quote, tuple[Bar, ...]]:
+        """One clock, quote and gap-free feature window inside official hours."""
         if symbol not in self.config.plan.symbols:
             raise FoundryError("paper_symbol", "Symbol is outside the frozen universe.")
-        account = self.reconcile()
         clock = self.broker.clock()
         now = datetime.now(UTC)
         if abs((now - clock.at).total_seconds()) > 5 or not clock.is_open:
             raise FoundryError(
                 "market_session", "Market is closed or the broker clock is stale.", 409
             )
+        opening, closing = self.session(now.astimezone(EASTERN).date().isoformat())
+        end = now.replace(second=0, microsecond=0)
+        start = end - self.config.plan.window * MINUTE
+        if start < opening or now >= closing or clock.next_close != closing:
+            raise FoundryError(
+                "feature_session",
+                "Check exchange hours and the full feature window.",
+                409,
+            )
+        bars, _ = self.broker.bars(symbol, self.config.plan.feed, start, end)
+        if any(b.at < opening or b.at >= closing for b in bars):
+            raise FoundryError(
+                "feature_session", "Feature crosses exchange hours.", 409
+            )
+        if len(bars) != self.config.plan.window or bars[-1].at + MINUTE != end:
+            raise FoundryError(
+                "feature_freshness",
+                "A complete current-session window is unavailable.",
+                409,
+            )
+        if any(b.at != start + i * MINUTE or b.volume <= 0 for i, b in enumerate(bars)):
+            raise FoundryError(
+                "feature_gap", "A missing or untraded minute blocks the decision.", 409
+            )
         quote = self.broker.quote(symbol, self.config.plan.feed)
-        if not 0 <= (now - quote.at).total_seconds() <= self.config.quote_age_seconds:
+        observed = datetime.now(UTC)
+        if (
+            not 0
+            <= (observed - quote.at).total_seconds()
+            <= self.config.quote_age_seconds
+        ):
             raise FoundryError("stale_quote", "Quote is future-dated or stale.", 409)
+        if observed >= end + MINUTE or observed < end:
+            raise FoundryError(
+                "feature_freshness", "Minute rolled during acquisition.", 409
+            )
         if (quote.ask - quote.bid) / quote.bid * 10000 > self.config.maximum_spread_bps:
             raise FoundryError(
                 "spread_limit", "Quoted spread exceeds the configured ceiling.", 409
             )
-        end = now.replace(second=0, microsecond=0)
-        bars, _ = self.broker.bars(
-            symbol,
-            self.config.plan.feed,
-            end - timedelta(minutes=self.config.plan.window),
-            end,
+        return end, opening, closing, quote, bars
+
+    def preview(self, symbol: str) -> SignalPreview:
+        """Only GETs. A research forecast has no path to an intent or dossier."""
+        self.bound()
+        if symbol not in self.config.plan.symbols:
+            raise FoundryError("paper_symbol", "Choose a frozen instrument.")
+        report = require_study(self.root, self.journal, self.config)
+        model = report.instruments[self.config.plan.symbols.index(symbol)].model
+        end, opening, closing, _, bars = self._observe(symbol)
+        if opening < self.config.plan.end:
+            raise FoundryError(
+                "preview_overlap", "Preview must follow the study dates.", 409
+            )
+        prediction = model.predict(feature(bars))
+        threshold = hurdle(self.config.plan)
+        result = SignalPreview(
+            symbol=symbol,
+            as_of=end,
+            model_identity=model.identity,
+            predicted_bps=prediction,
+            hurdle_bps=threshold,
+            above_hurdle=prediction > threshold,
+            on_schedule=on_schedule(opening, closing, end, self.config.plan.window),
         )
-        local_day = now.astimezone(ZoneInfo("America/New_York")).date()
-        opening, closing = self.session(local_day.isoformat())
-        if any(b.at < opening for b in bars) or now >= closing:
-            raise FoundryError(
-                "feature_session",
-                "Feature window crosses the regular-session boundary.",
-                409,
-            )
-        if (
-            len(bars) != self.config.plan.window
-            or bars[-1].at + timedelta(minutes=1) != end
-            or any(
-                b.at.astimezone(ZoneInfo("America/New_York")).date() != local_day
-                for b in bars
-            )
-        ):
-            raise FoundryError(
-                "feature_freshness",
-                "A complete current-session causal feature window is unavailable.",
-                409,
-            )
-        if any(
-            b.at - a.at != timedelta(minutes=1)
-            for a, b in zip(bars, bars[1:], strict=False)
-        ):
-            raise FoundryError(
-                "feature_gap", "A missing minute blocks the decision.", 409
-            )
+        self.journal.set("preview", result.wire(), kind="research_preview")
+        return result
+
+    def cycle(self, symbol: str) -> None:
+        """One bounded symbol decision. Only the two reviewed rules are eligible."""
+        self.admission_enabled()
+        expires = timestamp(self.qualification()["valid_until"])
+        if symbol not in self.config.plan.symbols:
+            raise FoundryError("paper_symbol", "Symbol is outside the frozen universe.")
+        account = self.reconcile()
+        end, _, closing, quote, bars = self._observe(symbol)
+        now = datetime.now(UTC)
         decision_key = f"decision/{symbol}"
         if self.journal.get(decision_key) == end.isoformat():
             return
@@ -309,7 +427,7 @@ class Engine:
             candidate=self.config.candidate,
             threshold_bps=self.config.plan.threshold_bps,
         )
-        if clock.next_close - now <= timedelta(minutes=10):
+        if closing - now <= timedelta(minutes=10):
             proposed = 0
         current = next(
             (p.quantity for p in account.positions if p.symbol == symbol), Decimal(0)
@@ -359,16 +477,17 @@ class Engine:
         self.admission_enabled()
         key = f"order/{intent.client_order_id}"
         dispatch_at = datetime.now(UTC)
-        if (
-            not 0
-            <= (dispatch_at - quote.at).total_seconds()
-            <= self.config.quote_age_seconds
-            or not 0 <= (dispatch_at - account.observed_at).total_seconds() <= 15
-            or dispatch_at >= closing
-        ):
+        cutoff = min(
+            expires,
+            end + MINUTE,
+            quote.at + timedelta(seconds=self.config.quote_age_seconds),
+            account.observed_at + timedelta(seconds=15),
+            closing - timedelta(minutes=10) if delta > 0 else closing,
+        )
+        if not max(quote.at, account.observed_at, end) <= dispatch_at < cutoff:
             raise FoundryError(
                 "admission_expired",
-                "Data/account admission expired before dispatch.",
+                "Qualification, market data or account expired before dispatch.",
                 409,
             )
         if self.journal.get(key) is not None:
@@ -376,13 +495,26 @@ class Engine:
                 "duplicate_intent", "Existing intent requires reconciliation.", 409
             )
         # This transaction must commit before any submission crosses the network.
-        self.journal.set(key, {"intent": intent.wire(), "order": None}, kind="intent")
+        self.journal.set(
+            key,
+            {
+                "intent": intent.wire(),
+                "order": None,
+                "admitted": dispatch_at.isoformat(),
+                "expires": cutoff.isoformat(),
+            },
+            kind="intent",
+        )
         self.journal.set("state", "reconciliation_required", kind="state")
         if self.journal.get("stopped"):
             raise FoundryError(
                 "paper_disabled",
                 "Stop arrived before dispatch; retain intent for reconciliation.",
                 409,
+            )
+        if not dispatch_at <= datetime.now(UTC) < cutoff:
+            raise FoundryError(
+                "admission_expired", "Dispatch window closed while journaling.", 409
             )
         result = self.broker.submit(intent)
         if result.intent != intent:
@@ -403,7 +535,8 @@ class Engine:
         self.journal.stop()
         self.account()
         for key in self.journal.order_keys():
-            cached = self.journal.get(key)["order"]
+            row = self.journal.get(key)
+            cached = row["order"]
             if cached is not None and cached["state"] in TERMINAL:
                 continue
             value = self.broker.lookup(key.removeprefix("order/"))
@@ -412,6 +545,12 @@ class Engine:
                     "submission_unknown",
                     "Owned intent cannot yet be located for cancellation.",
                     409,
+                )
+            if value.intent != Intent.model_validate(row["intent"]) or (
+                cached is not None and cached["broker_id"] != value.broker_id
+            ):
+                raise FoundryError(
+                    "order_divergence", "Refusing to cancel an unverified order.", 409
                 )
             if value.state not in TERMINAL:
                 self.broker.cancel(value)

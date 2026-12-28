@@ -105,4 +105,6 @@ def qualification(
     identity = journal.artifact({"submitted": dossier, "verified": result})
     if journal.get("qualification_identity") != identity:
         journal.set("qualification_identity", identity, kind="qualification_verified")
-    return result
+    # Carry the expiry that was actually verified. A renewal appearing on disk
+    # during this operation must never extend the current decision.
+    return {**result, "valid_until": expires.isoformat()}

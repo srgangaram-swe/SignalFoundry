@@ -279,6 +279,7 @@ def test_recompute_actual_preserved_source_qualification(dossier, runner):
     # no broker/transport exists here, and this fixture is never exported.
     result = engine.qualification()
     assert result["verdict"] == "QUALIFIED_FOR_PAPER"
+    assert result["valid_until"] == value["valid_until"]
     value["decision"]["criteria"][0]["observed"] = None
     path.write_bytes(encode(value))
     with pytest.raises(FoundryError, match="paper_qualification"):
@@ -339,6 +340,8 @@ def test_entry_dispatch_uses_real_engine_and_serialized_envelope(
         payload = {
             "state": str(configured.state),
             "config": str(configured.config_path),
+            "config_identity": configured.config.identity,
+            "offline": False,
             "action": {"operation": operation},
         }
         output = io.BytesIO()
@@ -370,7 +373,12 @@ def test_entry_owned_lifecycle_dispatch_and_contract_failure(configured, monkeyp
     monkeypatch.setattr(engine_module, "datetime", FixedTime)
     monkeypatch.setattr("signal_foundry.trading.alpaca.datetime", FixedTime)
     monkeypatch.setattr(
-        Engine, "qualification", lambda _: {"verdict": "QUALIFIED_FOR_PAPER"}
+        Engine,
+        "qualification",
+        lambda _: {
+            "verdict": "QUALIFIED_FOR_PAPER",
+            "valid_until": (NOW + timedelta(days=1)).isoformat(),
+        },
     )
     for operation in (
         "initialize",
@@ -384,6 +392,8 @@ def test_entry_owned_lifecycle_dispatch_and_contract_failure(configured, monkeyp
         payload = {
             "state": str(configured.state),
             "config": str(configured.config_path),
+            "config_identity": configured.config.identity,
+            "offline": False,
             "action": {"operation": operation, "symbol": "AAA"},
         }
         output = io.BytesIO()

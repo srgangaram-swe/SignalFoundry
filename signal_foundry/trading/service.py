@@ -16,6 +16,7 @@ from pydantic import Field
 
 from signal_foundry.boundary import (
     FoundryError,
+    code_identity,
     decode,
     encode,
     private_directory,
@@ -24,8 +25,10 @@ from signal_foundry.boundary import (
 from signal_foundry.process import execute
 from signal_foundry.trading.alpaca import FORBIDDEN
 from signal_foundry.trading.engine import Engine
+from signal_foundry.trading.local_data import LocalPlan, load_plan
 from signal_foundry.trading.models import PaperConfig, PaperStatus, Record, Symbol
 from signal_foundry.trading.store import Journal
+from signal_foundry.trading.study import workbench
 
 
 class Action(Record):
@@ -33,6 +36,8 @@ class Action(Record):
         "initialize",
         "probe",
         "acquire",
+        "train",
+        "preview",
         "research",
         "qualify",
         "start",
@@ -64,7 +69,7 @@ class WorkerError(Record):
 
 def configuration(path: Path) -> PaperConfig:
     private_directory(path.parent)
-    return PaperConfig.model_validate_json(read_file(path, 16_384))
+    return PaperConfig.model_validate(decode(read_file(path, 16_384)))
 
 
 class PaperService:
@@ -89,7 +94,7 @@ class PaperService:
             try:
                 journal.stop()
                 return PaperResult(
-                    status=Engine(self.root, journal, self.config).status()
+                    status=Engine(self.root, journal, self.config).status(details=False)
                 )
             finally:
                 journal.close()
@@ -97,44 +102,98 @@ class PaperService:
             raise FoundryError(
                 "credential_policy", "Remove broker credentials from the environment."
             )
-        if not self._capacity.acquire(blocking=False):
-            raise FoundryError(
-                "paper_busy", "One paper operation is already active.", 409
-            )
+        return _dispatch(self, action)
+
+
+def offline_status(root: Path, journal: Journal, plan: LocalPlan) -> PaperStatus:
+    lab = workbench(root, journal, plan)
+    return PaperStatus(
+        environment="offline-study",
+        configured=False,
+        enabled=False,
+        stopped=False,
+        config_identity=plan.identity,
+        state="studied" if lab.study else "awaiting_study",
+        orders=0,
+        events=journal.event_count(),
+        symbols=plan.symbols,
+        feed="none",
+        maximum_order_notional="0",
+        maximum_position_notional="0",
+        maximum_session_loss="0",
+        paper_sessions=0,
+        last_action="train" if lab.study else "none",
+        blockers=("Offline minute study. Broker operations are unavailable.",),
+        workbench=lab,
+    )
+
+
+class StudyService:
+    """Separate owner-selected files and journal. No paper account or order route."""
+
+    def __init__(self, root: Path, state: Path, config: Path) -> None:
+        self.root = private_directory(root)
+        self.config_path = config.absolute()
+        self.config = load_plan(self.config_path)
+        # Create the same private state root as the API even when the CLI
+        # performs the first fit. mkdir(parents=True) uses umask for parents.
+        self.state = private_directory(state, create=True)
+        for name in ("minute-studies", self.config.identity, code_identity(self.root)):
+            self.state = private_directory(self.state / name, create=True)
+        self._capacity = threading.BoundedSemaphore(1)
+
+    def status(self) -> PaperStatus:
+        journal = Journal(self.state)
         try:
-            result = execute(
-                [
-                    sys.executable,
-                    "-I",
-                    str(self.root / "signal_foundry/trading/entry.py"),
-                ],
-                cwd=self.root,
-                environment={
-                    "PATH": "/usr/bin:/bin",
-                    "PYTHONNOUSERSITE": "1",
-                    "OMP_NUM_THREADS": "1",
-                    "OPENBLAS_NUM_THREADS": "1",
-                },
-                payload=encode(
-                    {
-                        "state": str(self.state),
-                        "config": str(self.config_path),
-                        "action": action.wire(),
-                    }
-                ),
-                cancel=threading.Event(),
-                timeout=30,
-                maximum_output=65_536,
-            )
-            value = decode(result, 65_536)
-            if not isinstance(value, dict) or set(value) not in ({"error"}, {"result"}):
-                raise FoundryError("paper_envelope", "Invalid paper worker response.")
-            if "error" in value:
-                error = WorkerError.model_validate(value["error"])
-                raise FoundryError(error.code, error.detail, error.status)
-            return PaperResult.model_validate(value["result"])
+            return offline_status(self.root, journal, self.config)
         finally:
-            self._capacity.release()
+            journal.close()
+
+    def action(self, action: Action) -> PaperResult:
+        if action.operation != "train":
+            raise FoundryError("study_only", "Only local training is available.", 409)
+        return _dispatch(self, action)
+
+
+def _dispatch(service: PaperService | StudyService, action: Action) -> PaperResult:
+    if not service._capacity.acquire(blocking=False):
+        raise FoundryError("paper_busy", "One paper operation is already active.", 409)
+    try:
+        result = execute(
+            [
+                sys.executable,
+                "-I",
+                str(service.root / "signal_foundry/trading/entry.py"),
+            ],
+            cwd=service.root,
+            environment={
+                "PATH": "/usr/bin:/bin",
+                "PYTHONNOUSERSITE": "1",
+                "OMP_NUM_THREADS": "1",
+                "OPENBLAS_NUM_THREADS": "1",
+            },
+            payload=encode(
+                {
+                    "state": str(service.state),
+                    "config": str(service.config_path),
+                    "config_identity": service.config.identity,
+                    "offline": isinstance(service, StudyService),
+                    "action": action.wire(),
+                }
+            ),
+            cancel=threading.Event(),
+            timeout=30,
+            maximum_output=65_536,
+        )
+        value = decode(result, 65_536)
+        if not isinstance(value, dict) or set(value) not in ({"error"}, {"result"}):
+            raise FoundryError("paper_envelope", "Invalid paper worker response.")
+        if "error" in value:
+            error = WorkerError.model_validate(value["error"])
+            raise FoundryError(error.code, error.detail, error.status)
+        return PaperResult.model_validate(value["result"])
+    finally:
+        service._capacity.release()
 
 
 def unavailable() -> PaperStatus:

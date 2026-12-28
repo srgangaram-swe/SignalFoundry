@@ -16,7 +16,7 @@ from signal_foundry.manager import Manager
 from signal_foundry.nexus import load_bundle
 from signal_foundry.runner import Runner
 from signal_foundry.store import Store
-from signal_foundry.trading.service import Action, PaperService
+from signal_foundry.trading.service import Action, PaperService, StudyService
 from signal_foundry.trading.session import run_session
 from signal_foundry.trading.store import Journal
 
@@ -25,10 +25,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--state", type=Path, default=Path("var/research"))
-    parser.add_argument(
+    market = parser.add_mutually_exclusive_group()
+    market.add_argument(
         "--paper-config",
         type=Path,
         help="Explicit local paper configuration; never credentials",
+    )
+    market.add_argument(
+        "--minute-study",
+        type=Path,
+        help="Frozen local minute CSV plan, no broker access",
     )
     parser.add_argument("--paper-state", type=Path, default=Path("var/paper"))
     parser.add_argument(
@@ -44,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     commands.add_parser("catalog")
     commands.add_parser("example", help="Print the complete default synthetic request")
+    commands.add_parser("study", help="Train and evaluate the local minute study")
     paper = commands.add_parser(
         "paper", help="Explicit bounded Alpaca paper/data operations"
     )
@@ -54,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
             "initialize",
             "probe",
             "acquire",
+            "train",
+            "preview",
             "research",
             "qualify",
             "start",
@@ -87,6 +96,16 @@ def main(argv: list[str] | None = None) -> int:
         return Manager(Store(args.state), runner)
 
     try:
+
+        def study_factory() -> StudyService:
+            if args.minute_study is None:
+                raise FoundryError("study_configuration", "Supply --minute-study FILE.")
+            return StudyService(args.root, args.state, args.minute_study)
+
+        if args.command == "study":
+            result = study_factory().action(Action(operation="train"))
+            print(encode(result.wire()).decode())
+            return 0
 
         def paper_factory() -> PaperService:
             if args.paper_config is None:
@@ -163,7 +182,11 @@ def main(argv: list[str] | None = None) -> int:
                     factory,
                     port=args.port,
                     nexus=bundle,
-                    paper_factory=paper_factory if args.paper_config else None,
+                    paper_factory=(
+                        paper_factory
+                        if args.paper_config
+                        else study_factory if args.minute_study else None
+                    ),
                 ),
                 host="127.0.0.1",
                 port=args.port,

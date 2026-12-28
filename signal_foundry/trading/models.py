@@ -17,6 +17,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    FiniteFloat,
     WithJsonSchema,
     model_validator,
 )
@@ -91,12 +92,10 @@ class Record(BaseModel):
         return hashlib.sha256(encode(self.wire())).hexdigest()
 
 
-class Plan(Record):
-    """Freeze the small candidate family and split before acquiring observations."""
+class StudyPlan(Record):
+    """Split complete Eastern market dates before constructing any features."""
 
-    schema_version: Literal["intraday-plan-1"] = "intraday-plan-1"
     symbols: tuple[Symbol, ...] = Field(min_length=3, max_length=5)
-    feed: Literal["iex", "sip"]
     start: Instant
     selection_end: Instant
     end: Instant
@@ -114,6 +113,13 @@ class Plan(Record):
         if (self.end - self.start).days > 366:
             raise ValueError("The acquisition interval exceeds one year")
         return self
+
+
+class Plan(StudyPlan):
+    """Only the approved remote feeds can enter the paper account workflow."""
+
+    schema_version: Literal["intraday-plan-1"] = "intraday-plan-1"
+    feed: Literal["iex", "sip"]
 
 
 class PaperConfig(Record):
@@ -232,6 +238,14 @@ class Order(Record):
             raise ValueError("Overfill")
         if bool(self.filled_quantity) != (self.average_price is not None):
             raise ValueError("Fill quantity and price disagree")
+        if self.average_price is not None and (
+            (self.intent.side == "buy" and self.average_price > self.intent.limit_price)
+            or (
+                self.intent.side == "sell"
+                and self.average_price < self.intent.limit_price
+            )
+        ):
+            raise ValueError("Execution violates the order limit")
         if self.state == "filled" and self.filled_quantity != self.intent.quantity:
             raise ValueError("Incomplete terminal fill")
         if self.state == "partially_filled" and not (
@@ -241,8 +255,99 @@ class Order(Record):
         return self
 
 
+class DailyResult(Record):
+    """One symbol, one session, one share per modeled round trip, USD."""
+
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    samples: int = Field(ge=1, le=80)
+    missing: int = Field(ge=0, le=80)
+    trades: int = Field(ge=0, le=80)
+    gross: FiniteFloat
+    turnover: FiniteFloat = Field(ge=0)
+    net: FiniteFloat
+    always_enter_net: FiniteFloat
+
+
+class ForecastScore(Record):
+    """Absolute forecast errors in basis points over scored windows."""
+
+    count: int = Field(ge=1, le=20000)
+    mae_bps: FiniteFloat = Field(ge=0)
+    zero_mae_bps: FiniteFloat = Field(ge=0)
+
+
+class SymbolStudy(Record):
+    symbol: Symbol
+    bars: int = Field(ge=1, le=20000)
+    model_identity: Digest
+    training: ForecastScore
+    validation: ForecastScore
+    holdout: ForecastScore
+    missing_training: int = Field(ge=0, le=30000)
+    missing_test: int = Field(ge=0, le=30000)
+    trades: int = Field(ge=0, le=20000)
+    turnover: FiniteFloat = Field(ge=0)
+    gross: FiniteFloat
+    net: FiniteFloat
+    net_double_cost: FiniteFloat
+    net_triple_cost: FiniteFloat
+    always_enter_net: FiniteFloat
+    worst_day: FiniteFloat
+    best_day: FiniteFloat
+    drawdown: FiniteFloat = Field(le=0)
+    recent: tuple[DailyResult, ...] = Field(min_length=1, max_length=10)
+
+
+class StudySummary(Record):
+    """Public aggregates only. No coefficients, raw observations or order inputs."""
+
+    decision: Literal["NO_GO"] = "NO_GO"
+    artifact: Digest
+    training_days: int = Field(ge=4, le=366)
+    test_days: int = Field(ge=1, le=366)
+    results: tuple[SymbolStudy, ...] = Field(min_length=3, max_length=5)
+
+
+class PaperConnection(Record):
+    checked_at: Instant
+    market_open: bool
+    next_open: Instant
+    next_close: Instant
+    account_matches: bool
+    restricted: bool
+
+
+class SignalPreview(Record):
+    """An observation at a specific minute, never a trade authorization."""
+
+    symbol: Symbol
+    as_of: Instant
+    model_identity: Digest
+    predicted_bps: FiniteFloat
+    hurdle_bps: FiniteFloat
+    above_hurdle: bool
+    on_schedule: bool
+    order_authorized: Literal[False] = False
+
+
+class Workbench(Record):
+    source: Literal["local_csv", "iex", "sip"]
+    adjustment: Literal["raw", "split_adjusted"]
+    window: int = Field(ge=2, le=120)
+    cost_bps_per_side: int = Field(ge=1, le=100)
+    threshold_bps: int = Field(ge=0, le=100)
+    hurdle_bps: FiniteFloat = Field(gt=0)
+    start: Instant
+    selection_end: Instant
+    end: Instant
+    available: tuple[Symbol, ...] = Field(max_length=5)
+    connection: PaperConnection | None = None
+    study: StudySummary | None = None
+    preview: SignalPreview | None = None
+
+
 class PaperStatus(Record):
-    environment: Literal["alpaca-paper"] = "alpaca-paper"
+    environment: Literal["alpaca-paper", "offline-study"] = "alpaca-paper"
     configured: bool
     enabled: bool
     stopped: bool
@@ -263,3 +368,4 @@ class PaperStatus(Record):
     account_observed_at: Annotated[str, Field(max_length=40)] | None = None
     positions: tuple[Position, ...] = Field(default=(), max_length=100)
     live_authorized: Literal[False] = False
+    workbench: Workbench | None = None
