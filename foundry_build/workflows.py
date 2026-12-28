@@ -170,9 +170,28 @@ def generate(root: Path) -> dict[str, Any]:
                 }
             ],
         }
+    # A macOS capacity cancellation used to skip all Linux integration tests
+    # and the protected assembly job itself. Run both independently and make
+    # the required status explicitly reject a skipped or cancelled prerequisite.
     jobs["assembly"] = {
         "name": "assembly",
-        "needs": ["nexus"],
+        "needs": ["integration", "nexus"],
+        "if": "always()",
+        "runs-on": "ubuntu-latest",
+        "timeout-minutes": 2,
+        "steps": [
+            {
+                "name": "Require Linux integration and macOS browser evidence",
+                "env": {
+                    "INTEGRATION": "${{ needs.integration.result }}",
+                    "NEXUS": "${{ needs.nexus.result }}",
+                },
+                "run": 'test "$INTEGRATION" = success && test "$NEXUS" = success',
+            }
+        ],
+    }
+    jobs["integration"] = {
+        "name": "integration",
         "runs-on": "ubuntu-latest",
         "timeout-minutes": 15,
         "steps": [

@@ -1257,6 +1257,20 @@ jobs:
         \ \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\" \\\n  --image-name\
         \ \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n  --canary-env SERVICE_SECRET_CANARY\
         \ \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+      id: verified_scans
+    - name: Count scanner findings without exposing report contents
+      if: failure() && steps.verified_scans.outcome == 'failure'
+      shell: bash
+      timeout-minutes: 1
+      run: 'set -euo pipefail
+
+        cd "$SERVICE_SOURCE"
+
+        ulimit -v 1048576
+
+        python -I -B "$GITHUB_WORKSPACE/foundry_build/scan_totals.py"
+
+        '
     - name: Upload verified non-publishing supply-chain evidence
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
@@ -1332,7 +1346,19 @@ jobs:
   assembly:
     name: assembly
     needs:
+    - integration
     - nexus
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+    - name: Require Linux integration and macOS browser evidence
+      env:
+        INTEGRATION: ${{ needs.integration.result }}
+        NEXUS: ${{ needs.nexus.result }}
+      run: test "$INTEGRATION" = success && test "$NEXUS" = success
+  integration:
+    name: integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

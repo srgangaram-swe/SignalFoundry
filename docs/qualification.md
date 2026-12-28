@@ -6,6 +6,11 @@ depends on the service image job as well as its original package checks.
 tracks this work. This workflow builds, exercises and scans local images.
 It runs the release rehearsal without credentials or publication.
 
+The Linux integration suite and macOS browser suite run in parallel. If a
+hosted Mac is unavailable, Linux still checks both research workers, coverage,
+contracts, packaging and source history. The protected assembly check requires
+success from both jobs. A cancelled or skipped job blocks the release.
+
 ## Which source runs?
 
 The [reviewed service patch](../foundry_build/signalattice-service.patch)
@@ -48,6 +53,12 @@ Syft caches uncompressed layers. Its 2 GiB container budget covers the
 existing 1,280 MiB image ceiling, 64 MiB of other temporary files and a
 704 MiB Go memory target. Trivy stages its database download in its own
 cache. The offline scans and service keep their original resource limits.
+
+If verification fails, the workflow prints category counts for each scan.
+The fix count covers high and critical vulnerabilities with a reported fix.
+License counts include all notices, even permitted ones. The counts help
+locate the problem. Only the verifier decides whether evidence passes.
+Failed reports stay on the runner. Logs exclude report text and paths.
 
 The Compose test uses a disposable file-backed secret under an owner-only
 temporary directory. The service checks its contents, owner and permissions.

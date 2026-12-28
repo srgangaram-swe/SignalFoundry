@@ -328,6 +328,20 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     mount = "$GITHUB_WORKSPACE/" + prefix
     scan = steps["Scan repository including fixed, unfixed, and suppressed findings"]
     verify = steps["Fail closed on SBOM and scanner evidence"]
+    verify["id"] = "verified_scans"
+    job["steps"].insert(
+        job["steps"].index(verify) + 1,
+        {
+            "name": "Count scanner findings without exposing report contents",
+            "if": "failure() && steps.verified_scans.outcome == 'failure'",
+            "shell": "bash",
+            "timeout-minutes": 1,
+            "run": (
+                "set -euo pipefail\nulimit -v 1048576\n"
+                'python -I -B "$GITHUB_WORKSPACE/foundry_build/scan_totals.py"\n'
+            ),
+        },
+    )
     _scanner_inputs(steps)
     _scanner_scratch(steps)
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):

@@ -1,6 +1,7 @@
 """Keep the clean builds, runtime and scanner on one content identity."""
 
 import hashlib
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from foundry_build import scan_totals
 from foundry_build.service_image import adapt_service
 from foundry_build.workflows import generate, relocate
 
@@ -67,6 +69,78 @@ def test_archive_identity_and_full_verification() -> None:
         assert f"verify_service_container.py {command}" in combined
     assert "service.spdx.json" in combined
     assert "--show-suppressed" in combined
+
+
+def test_scan_counts_are_diagnostic_and_never_log_report_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    steps = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]["steps"]
+    verify = next(
+        i for i, step in enumerate(steps) if step.get("id") == "verified_scans"
+    )
+    assert "verify_service_container.py scans" in steps[verify]["run"]
+    assert "continue-on-error" not in steps[verify]
+    assert (
+        steps[verify + 1]["if"]
+        == "failure() && steps.verified_scans.outcome == 'failure'"
+    )
+    assert "scan_totals.py" in steps[verify + 1]["run"]
+    assert (
+        "if" not in steps[verify + 2] and "upload-artifact" in steps[verify + 2]["uses"]
+    )
+    private = "never-echo-this"
+    report = tmp_path / "trivy-repository.json"
+    report.write_text(
+        json.dumps(
+            {
+                "SchemaVersion": 2,
+                "Results": [
+                    {
+                        "Target": private,
+                        "Secrets": [{"Match": private}],
+                        "Vulnerabilities": [
+                            {"Severity": "HIGH", "FixedVersion": private},
+                            {"Severity": "CRITICAL"},
+                            {"Severity": "LOW", "FixedVersion": private},
+                        ],
+                        "Misconfigurations": [
+                            {"Severity": "CRITICAL", "Status": "PASS"},
+                            {"Severity": "HIGH", "Message": private},
+                        ],
+                        "ExperimentalModifiedFindings": [{}],
+                        "Licenses": [{}],
+                    }
+                ],
+            }
+        )
+    )
+    assert scan_totals.counts(report) == {
+        "high": 1,
+        "critical": 1,
+        "with_fix": 1,
+        "secrets": 1,
+        "config_high_or_critical": 1,
+        "license_notices": 1,
+        "exceptions": 0,
+        "modified": 1,
+    }
+    (tmp_path / "trivy-image.json").symlink_to(report)
+    (tmp_path / "trivy-image-license.json").write_text(private)
+    scan_totals.describe(tmp_path)
+    captured = capsys.readouterr()
+    assert captured.out.count("unavailable") == 2
+    assert private not in captured.out and captured.err == ""
+    for invalid in (
+        {},
+        {"SchemaVersion": 1, "Results": [{}]},
+        {"SchemaVersion": 2, "Results": [{"Secrets": private}]},
+    ):
+        report.write_text(json.dumps(invalid))
+        with pytest.raises((ValueError, KeyError)):
+            scan_totals.counts(report)
+    monkeypatch.setattr(scan_totals, "_MAX_BYTES", 3)
+    with pytest.raises(ValueError):
+        scan_totals.counts(report)
 
 
 def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
