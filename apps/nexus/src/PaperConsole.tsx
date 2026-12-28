@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { IntradayView, Observation } from "./IntradayView";
+import "./intraday.css";
 import {
   ApiError,
   type PaperAction,
@@ -6,10 +8,14 @@ import {
   type ResearchClient,
 } from "./api";
 
-const actions: readonly [PaperAction["operation"], string][] = [
+type Operation = PaperAction["operation"];
+const setup: readonly [Operation, string][] = [
   ["initialize", "Freeze configuration"],
   ["probe", "Check paper connection"],
   ["acquire", "Acquire selected history"],
+  ["preview", "Preview forecast"],
+];
+const actions: readonly [Operation, string][] = [
   ["research", "Evaluate frozen hypotheses"],
   ["qualify", "Verify qualification"],
   ["start", "Start qualified paper session"],
@@ -28,6 +34,8 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
   const [error, setError] = useState<string | null>(null);
   const [artifact, setArtifact] = useState<string | null>(null);
   const [accountDigest, setAccountDigest] = useState<string | null>(null);
+  const [review, setReview] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const epoch = useRef(0);
   const pending = useRef(new Set<AbortController>());
 
@@ -59,14 +67,26 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
     };
   }, [client]);
 
-  async function operate(operation: PaperAction["operation"] | "refresh") {
+  const offline = status?.environment === "offline-study";
+  const selected =
+    symbol && status?.symbols.includes(symbol)
+      ? symbol
+      : (status?.symbols[0] ?? "");
+  const bench = status?.workbench;
+  function select(value: string) {
+    setReview(false);
+    setSymbol(value);
+  }
+  async function operate(operation: Operation | "refresh") {
     const controller = new AbortController();
     pending.current.add(controller);
     const generation = ++epoch.current;
     setBusy(true);
+    setReview(false);
+    setArtifact(null);
+    setAccountDigest(null);
     setError(null);
     try {
-      const selected = symbol ?? status?.symbols[0] ?? null;
       const result =
         operation === "refresh"
           ? {
@@ -75,7 +95,11 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               account_digest: null,
             }
           : await client.paperAction(
-              { operation, symbol: selected },
+              {
+                operation,
+                symbol:
+                  offline || operation === "stop" ? null : selected || null,
+              },
               controller.signal,
             );
       // A late response from before an emergency stop cannot overwrite it.
@@ -83,125 +107,242 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
         setStatus(result.status);
         setArtifact(result.artifact);
         setAccountDigest(result.account_digest);
+        if (operation === "reconcile") setUncertain(false);
       }
     } catch (cause) {
-      if (!controller.signal.aborted && epoch.current === generation)
+      if (!controller.signal.aborted && epoch.current === generation) {
+        if (
+          ["start", "cycle", "cancel", "stop", "reconcile"].includes(operation)
+        )
+          setUncertain(true);
         setError(
           cause instanceof ApiError
             ? cause.message
             : "Paper operation failed. Reconcile before another decision.",
         );
+      }
     } finally {
       pending.current.delete(controller);
       if (epoch.current === generation) setBusy(false);
     }
   }
 
+  function control([operation, label]: [Operation, string]) {
+    const order = operation === "cycle" || operation === "start";
+    const cannotSubmit =
+      !status?.enabled ||
+      status.stopped ||
+      uncertain ||
+      (operation === "cycle" && status.state !== "ready");
+    return (
+      <button
+        key={operation}
+        disabled={
+          busy ||
+          !status?.configured ||
+          (operation !== "initialize" && status.state === "uninitialized") ||
+          (order && cannotSubmit) ||
+          (operation === "preview" && !bench?.study)
+        }
+        onClick={() => {
+          if (operation === "cycle") setReview(true);
+          else void operate(operation);
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
+
   return (
-    <section className="panel" aria-labelledby="paper-heading">
-      <h2 id="paper-heading">Paper operations</h2>
-      <p>
-        <strong>Alpaca paper only · Live capability absent</strong>
-      </p>
-      <p>
-        Every decision requires verified qualification and current admission
-        checks. Stop prevents future submissions; it does not flatten positions
-        or recall an order already in flight.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      {!status && !error && <p role="status">Loading paper state…</p>}
-      {status && (
-        <>
-          <p role="status">
-            {status.state} ·{" "}
-            {status.stopped ? "STOP ENGAGED" : "Stop available"} ·{" "}
-            {status.orders} orders · {status.paper_sessions} session
-            observations
+    <section className="intraday" aria-labelledby="paper-heading">
+      <div className="lab-row">
+        <div>
+          <p className="eyebrow">
+            {offline
+              ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
+              : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
           </p>
-          <p>
-            Feed: {status.feed}. Paper limits (USD):{" "}
-            {status.maximum_order_notional} per order /{" "}
-            {status.maximum_position_notional} gross position /{" "}
-            {status.maximum_session_loss} loss.
-          </p>
-          <ul>
-            {status.blockers.map((blocker) => (
-              <li key={blocker}>{blocker}</li>
-            ))}
-          </ul>
-          <p>
-            Last reconciled snapshot:{" "}
-            {status.account_observed_at ?? "unavailable"}. Paper equity:{" "}
-            {status.equity ?? "unknown"} USD; cash: {status.cash ?? "unknown"}{" "}
-            USD.
-          </p>
-          <ul aria-label="Reconciled paper positions">
-            {status.positions.map((position) => (
-              <li key={position.symbol}>
-                {position.symbol}: {position.quantity} shares ·{" "}
-                {position.market_value} USD
-              </li>
-            ))}
-          </ul>
-          <label>
-            Paper universe symbol
-            <select
-              value={symbol ?? status.symbols[0] ?? ""}
-              disabled={busy || !status.configured}
-              onChange={(event) => {
-                setSymbol(event.target.value);
-              }}
-            >
-              {status.symbols.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <div className="actions">
-            <button
-              disabled={busy}
-              onClick={() => {
-                void operate("refresh");
-              }}
-            >
-              Refresh paper state
-            </button>
-            {actions.map(([operation, label]) => (
-              <button
-                key={operation}
-                disabled={
-                  busy ||
-                  !status.configured ||
-                  (status.stopped && ["start", "cycle"].includes(operation))
-                }
-                onClick={() => {
-                  void operate(operation);
-                }}
-              >
-                {label}
-              </button>
-            ))}
+          <h1 id="paper-heading" tabIndex={-1}>
+            Intraday research
+          </h1>
+        </div>
+        <div className="actions">
+          <button
+            disabled={busy}
+            onClick={() => {
+              void operate("refresh");
+            }}
+          >
+            {offline ? "Refresh study" : "Refresh paper state"}
+          </button>
+          {!offline && (
             <button
               className="danger"
-              disabled={!status.configured || status.stopped}
+              disabled={status ? !status.configured || status.stopped : !error}
               onClick={() => {
                 void operate("stop");
               }}
             >
               Emergency stop
             </button>
-          </div>
-          {accountDigest && (
-            <p>
-              Observed paper account digest: <code>{accountDigest}</code>. Bind
-              this digest in the local configuration before starting a session.
+          )}
+        </div>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {!status && !error && <p role="status">Loading paper state…</p>}
+      {busy && <p role="status">Working…</p>}
+      {status && (
+        <>
+          {offline ? (
+            <p role="status">
+              Local files only · Research model · Orders unavailable
             </p>
+          ) : (
+            <section className="panel" aria-label="Paper connection">
+              <div className="lab-row">
+                <h2>Alpaca paper</h2>
+                <p role="status">
+                  {status.state} ·{" "}
+                  {status.stopped ? "STOP ENGAGED" : "Stop available"} ·{" "}
+                  {status.orders} {status.orders === 1 ? "order" : "orders"} ·{" "}
+                  {status.paper_sessions} session observations
+                </p>
+              </div>
+              {!status.configured && (
+                <p>
+                  Start the local service with a minute study for offline
+                  training or an Alpaca paper configuration for broker checks.
+                  Keep credentials in Keychain.
+                </p>
+              )}
+              {status.configured && (
+                <>
+                  <p>
+                    Feed {status.feed.toUpperCase()} · Paper limits in USD ·{" "}
+                    {status.maximum_order_notional} per order /{" "}
+                    {status.maximum_position_notional} gross position /{" "}
+                    {status.maximum_session_loss} loss
+                  </p>
+                  <label>
+                    Paper universe symbol
+                    <select
+                      value={selected}
+                      disabled={busy}
+                      onChange={(event) => {
+                        select(event.target.value);
+                      }}
+                    >
+                      {status.symbols.map((name) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              <div className="actions">{setup.map(control)}</div>
+              {bench && <Observation bench={bench} />}
+              {accountDigest && (
+                <p>
+                  Observed paper account digest <code>{accountDigest}</code>.
+                  Bind this digest in a new local configuration before starting
+                  a session.
+                </p>
+              )}
+            </section>
           )}
           {artifact && (
-            <p>
-              Private artifact identity: <code>{artifact}</code>. Inspect it
-              with the CLI; licensed observations stay outside the browser.
+            <p role="status" className="receipt">
+              Verified private artifact <code>{artifact}</code>
             </p>
+          )}
+          {bench && (
+            <IntradayView
+              bench={bench}
+              selected={selected}
+              select={select}
+              symbols={status.symbols}
+              busy={busy}
+              train={() => {
+                void operate("train");
+              }}
+            />
+          )}
+          {!offline && (
+            <section className="panel" aria-label="Qualified paper operations">
+              <h2>Paper session</h2>
+              <p>
+                The research forecast has no order authority. Only the two
+                frozen rules can qualify for paper decisions. Stop blocks future
+                submissions. It cannot flatten positions or recall an order
+                already in flight.
+              </p>
+              <ul>
+                {status.blockers.map((blocker) => (
+                  <li key={blocker}>{blocker}</li>
+                ))}
+              </ul>
+              <p>
+                Last reconciled snapshot ·{" "}
+                {status.account_observed_at ?? "unavailable"} · Equity{" "}
+                {status.equity ?? "unknown"} USD · Cash{" "}
+                {status.cash ?? "unknown"} USD
+              </p>
+              <ul aria-label="Reconciled paper positions">
+                {status.positions.map((position) => (
+                  <li key={position.symbol}>
+                    {position.symbol}: {position.quantity}{" "}
+                    {position.quantity === "1" ? "share" : "shares"} ·{" "}
+                    {position.market_value} USD
+                  </li>
+                ))}
+              </ul>
+              {uncertain && (
+                <p className="error">
+                  Account state is uncertain. Reconcile before another decision.
+                </p>
+              )}
+              <div className="actions">{actions.map(control)}</div>
+              {review && (
+                <div
+                  className="observation"
+                  role="group"
+                  aria-label="Review paper decision"
+                >
+                  <p>
+                    One decision for {selected} may submit a paper order up to{" "}
+                    {status.maximum_order_notional} USD. All checks run again at
+                    the broker boundary.
+                  </p>
+                  <div className="actions">
+                    <button
+                      onClick={() => {
+                        setReview(false);
+                      }}
+                    >
+                      Go back
+                    </button>
+                    <button
+                      onClick={() => {
+                        void operate("cycle");
+                      }}
+                    >
+                      Confirm paper decision
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+          {status.config_identity && (
+            <details>
+              <summary>Configuration identity</summary>
+              <code>{status.config_identity}</code>
+            </details>
           )}
         </>
       )}

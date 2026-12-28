@@ -189,7 +189,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "initialize" | "probe" | "acquire" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
+            operation: "initialize" | "probe" | "acquire" | "train" | "preview" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
             /** Symbol */
             symbol?: string | null;
         };
@@ -374,6 +374,28 @@ export interface components {
              */
             slippage_bps: number;
         };
+        /**
+         * DailyResult
+         * @description One symbol, one session, one share per modeled round trip, USD.
+         */
+        DailyResult: {
+            /** Always Enter Net */
+            always_enter_net: number;
+            /** Date */
+            date: string;
+            /** Gross */
+            gross: number;
+            /** Missing */
+            missing: number;
+            /** Net */
+            net: number;
+            /** Samples */
+            samples: number;
+            /** Trades */
+            trades: number;
+            /** Turnover */
+            turnover: number;
+        };
         /** DataChoice */
         DataChoice: {
             /**
@@ -462,6 +484,18 @@ export interface components {
              */
             train_days: number;
         };
+        /**
+         * ForecastScore
+         * @description Absolute forecast errors in basis points over scored windows.
+         */
+        ForecastScore: {
+            /** Count */
+            count: number;
+            /** Mae Bps */
+            mae_bps: number;
+            /** Zero Mae Bps */
+            zero_mae_bps: number;
+        };
         /** Job */
         Job: {
             /** Created At */
@@ -513,6 +547,30 @@ export interface components {
              */
             parameters: components["schemas"]["Parameter"][];
         };
+        /** PaperConnection */
+        PaperConnection: {
+            /** Account Matches */
+            account_matches: boolean;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Market Open */
+            market_open: boolean;
+            /**
+             * Next Close
+             * Format: date-time
+             */
+            next_close: string;
+            /**
+             * Next Open
+             * Format: date-time
+             */
+            next_open: string;
+            /** Restricted */
+            restricted: boolean;
+        };
         /** PaperResult */
         PaperResult: {
             /** Account Digest */
@@ -538,9 +596,9 @@ export interface components {
             /**
              * Environment
              * @default alpaca-paper
-             * @constant
+             * @enum {string}
              */
-            environment: "alpaca-paper";
+            environment: "alpaca-paper" | "offline-study";
             /** Equity */
             equity?: string | null;
             /** Events */
@@ -579,6 +637,7 @@ export interface components {
             stopped: boolean;
             /** Symbols */
             symbols: string[];
+            workbench?: components["schemas"]["Workbench"] | null;
         };
         /**
          * Parameter
@@ -786,10 +845,97 @@ export interface components {
             value: number;
         };
         /**
+         * SignalPreview
+         * @description An observation at a specific minute, never a trade authorization.
+         */
+        SignalPreview: {
+            /** Above Hurdle */
+            above_hurdle: boolean;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Hurdle Bps */
+            hurdle_bps: number;
+            /** Model Identity */
+            model_identity: string;
+            /** On Schedule */
+            on_schedule: boolean;
+            /**
+             * Order Authorized
+             * @default false
+             * @constant
+             */
+            order_authorized: false;
+            /** Predicted Bps */
+            predicted_bps: number;
+            /** Symbol */
+            symbol: string;
+        };
+        /**
          * StopRequest
          * @description Closed empty body for the independently admitted emergency route.
          */
         StopRequest: Record<string, never>;
+        /**
+         * StudySummary
+         * @description Public aggregates only. No coefficients, raw observations or order inputs.
+         */
+        StudySummary: {
+            /** Artifact */
+            artifact: string;
+            /**
+             * Decision
+             * @default NO_GO
+             * @constant
+             */
+            decision: "NO_GO";
+            /** Results */
+            results: components["schemas"]["SymbolStudy"][];
+            /** Test Days */
+            test_days: number;
+            /** Training Days */
+            training_days: number;
+        };
+        /** SymbolStudy */
+        SymbolStudy: {
+            /** Always Enter Net */
+            always_enter_net: number;
+            /** Bars */
+            bars: number;
+            /** Best Day */
+            best_day: number;
+            /** Drawdown */
+            drawdown: number;
+            /** Gross */
+            gross: number;
+            holdout: components["schemas"]["ForecastScore"];
+            /** Missing Test */
+            missing_test: number;
+            /** Missing Training */
+            missing_training: number;
+            /** Model Identity */
+            model_identity: string;
+            /** Net */
+            net: number;
+            /** Net Double Cost */
+            net_double_cost: number;
+            /** Net Triple Cost */
+            net_triple_cost: number;
+            /** Recent */
+            recent: components["schemas"]["DailyResult"][];
+            /** Symbol */
+            symbol: string;
+            /** Trades */
+            trades: number;
+            training: components["schemas"]["ForecastScore"];
+            /** Turnover */
+            turnover: number;
+            validation: components["schemas"]["ForecastScore"];
+            /** Worst Day */
+            worst_day: number;
+        };
         /** Validation */
         Validation: {
             /** Data Identity */
@@ -810,6 +956,47 @@ export interface components {
             sessions: number;
             /** Symbols */
             symbols: number;
+        };
+        /** Workbench */
+        Workbench: {
+            /**
+             * Adjustment
+             * @enum {string}
+             */
+            adjustment: "raw" | "split_adjusted";
+            /** Available */
+            available: string[];
+            connection?: components["schemas"]["PaperConnection"] | null;
+            /** Cost Bps Per Side */
+            cost_bps_per_side: number;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /** Hurdle Bps */
+            hurdle_bps: number;
+            preview?: components["schemas"]["SignalPreview"] | null;
+            /**
+             * Selection End
+             * Format: date-time
+             */
+            selection_end: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "local_csv" | "iex" | "sip";
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            study?: components["schemas"]["StudySummary"] | null;
+            /** Threshold Bps */
+            threshold_bps: number;
+            /** Window */
+            window: number;
         };
     };
     responses: never;

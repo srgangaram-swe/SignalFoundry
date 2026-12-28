@@ -54,6 +54,11 @@ const ajv = new Ajv2020({
   // without leaving a Node `require` inside an otherwise-ESM browser module.
   code: { source: true, esm: false, optimize: true },
 });
+// All exchange instants are normalized to UTC before serialization.
+ajv.addFormat(
+  "date-time",
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?Z$/,
+);
 ajv.addSchema(schema);
 const exports = Object.fromEntries(
   names.map((name) => ["is" + name, schema.$id + "#/$defs/" + name]),

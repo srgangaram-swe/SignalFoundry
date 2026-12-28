@@ -1,6 +1,6 @@
 import { ResearchClient } from "./api";
 import { PaperConsole } from "./PaperConsole";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EvidenceView } from "./EvidenceView";
 import { ConfigurationFields } from "./ConfigurationFields";
 import { useWorkstation } from "./useWorkstation";
@@ -13,7 +13,30 @@ export function App({
 }: {
   readonly client?: ResearchClient;
 }) {
-  const [paperOpen, setPaperOpen] = useState(false);
+  const [paperOpen, setPaperOpen] = useState(
+    () => window.location.hash === "#intraday",
+  );
+  useEffect(() => {
+    function followLink() {
+      if (!location.hash || location.hash === "#intraday") {
+        setPaperOpen(location.hash === "#intraday");
+      }
+    }
+    window.addEventListener("hashchange", followLink);
+    return () => {
+      window.removeEventListener("hashchange", followLink);
+    };
+  }, []);
+  function switchMode(open: boolean) {
+    setPaperOpen(open);
+    history.replaceState(null, "", open ? "#intraday" : location.pathname);
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>("#workspace h1")
+        ?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+  }
   const {
     catalog,
     text,
@@ -51,7 +74,9 @@ export function App({
         <a className="brand" href="/nexus">
           SIGNAL FOUNDRY <strong>NEXUS</strong>
         </a>
-        <span className="badge">Research workstation</span>
+        <span className="badge">
+          {paperOpen ? "Intraday workstation" : "Research workstation"}
+        </span>
         <button
           onClick={() => {
             setLight(!light);
@@ -60,11 +85,25 @@ export function App({
           {light ? "Dark theme" : "Light theme"}
         </button>
       </header>
-      <main id="workspace">
+      {paperOpen && (
+        <main id="workspace" tabIndex={-1}>
+          <button
+            className="back"
+            aria-label="Daily research"
+            onClick={() => {
+              switchMode(false);
+            }}
+          >
+            ← Daily research
+          </button>
+          <PaperConsole client={client} />
+        </main>
+      )}
+      <main hidden={paperOpen} id={paperOpen ? undefined : "workspace"}>
         <div className="hero">
           <div>
             <p className="eyebrow">LOCAL RESEARCH / EVIDENCE FIRST</p>
-            <h1>
+            <h1 tabIndex={-1}>
               Test the thesis.
               <br />
               Inspect the evidence.
@@ -368,16 +407,15 @@ export function App({
           <button
             aria-expanded={paperOpen}
             onClick={() => {
-              setPaperOpen(!paperOpen);
+              switchMode(true);
             }}
           >
-            {paperOpen ? "Hide paper operations" : "Open paper operations"}
+            Open paper operations
           </button>
           Loopback only · No credentials in the browser; live capability absent
           · Legacy research and data consoles remain available through their
           documented launch commands.
         </footer>
-        {paperOpen && <PaperConsole client={client} />}
       </main>
     </div>
   );
