@@ -903,7 +903,6 @@ jobs:
       with:
         driver: docker-container
         driver-opts: image=moby/buildkit:v0.32.2@sha256:28a898719c18a33f4e8000685287fa36fd0dd9560c6440227d3a732d79bb41d8
-        install: true
     - name: Set up verifier Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -954,16 +953,18 @@ jobs:
         \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
         \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
         \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_A\"\
-        \ \\\n  --output \"type=oci,dest=$archive,rewrite-timestamp=true\" \\\n  .\ndocker image load\
-        \ --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\n"
+        \ \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\" \\\n\
+        \  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\
+        \n"
     - name: Build clean service image B without cache
       shell: bash
       run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker buildx build \\\n  --platform\
         \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
         \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
         \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_B\"\
-        \ \\\n  --output \"type=oci,dest=$archive,rewrite-timestamp=true\" \\\n  .\ndocker image load\
-        \ --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_B\"\n"
+        \ \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\" \\\n\
+        \  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_B\"\
+        \n"
     - name: Build clean CLI compatibility and size reference
       shell: bash
       run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\

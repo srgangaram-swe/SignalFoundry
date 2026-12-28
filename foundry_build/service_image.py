@@ -1,4 +1,4 @@
-"""Run both preserved service builds through the timestamp-aware OCI exporter.
+"""Export OCI layers in archives accepted by the classic Docker image store.
 
 The service verifier compares BuildKit's metadata against Docker's *actual* image
 IDs. Load those same archives, rather than building a separate test image or
@@ -11,11 +11,16 @@ from typing import Any
 
 _CLEAN = "Build clean service image {} without cache"
 _LOAD = "  --load \\\n  .\n"
-_EXPORT = r"""  --output "type=oci,dest=$archive,rewrite-timestamp=true" \
+# BuildKit 0.32 shares the image writer across both archive variants. The
+# Docker variant also writes manifest.json, which classic docker load needs.
+_EXPORT = (
+    '  --output "type=docker,oci-mediatypes=true,'
+    r"""dest=$archive,rewrite-timestamp=true" \
   .
 docker image load --input "$archive"
 docker image inspect --format '{{.Id}}' "$@TAG@"
 """
+)
 _BIND = r"""revision="$(git rev-parse --verify HEAD)"
 [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
 echo "SERVICE_REVISION=$revision" >> "$GITHUB_ENV"
@@ -64,6 +69,10 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     Scan a clean, independent clone of that commit, with its own object store.
     The original verifier still checks both scanner metadata and checkout state.
     """
+    for step in job["steps"]:
+        if step.get("uses", "").startswith("docker/setup-buildx-action@"):
+            # v4 removed the Docker CLI alias. All builds use buildx explicitly.
+            step["with"].pop("install", None)
     steps = {step["name"]: step for step in job["steps"] if "run" in step}
     for suffix in ("A", "B"):
         step = steps[_CLEAN.format(suffix)]

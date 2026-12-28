@@ -20,7 +20,8 @@ def test_archive_identity_and_full_verification() -> None:
         assert f"build-{suffix.lower()}-metadata.json" in step
         assert "--no-cache" in step and "--pull" in step
         assert "--load" not in step
-        assert "type=oci,dest=$archive,rewrite-timestamp=true" in step
+        assert "type=docker,oci-mediatypes=true,dest=$archive" in step
+        assert "rewrite-timestamp=true" in step
         assert 'docker image load --input "$archive"' in step
         assert step.count(f"$SERVICE_IMAGE_{suffix}") == 2
     combined = "\n".join(scripts.values())
