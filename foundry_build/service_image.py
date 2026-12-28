@@ -242,6 +242,65 @@ def _clean(command: str, suffix: str) -> str:
     )
 
 
+def _scanner_scratch(steps: dict[str, Any]) -> None:
+    """Budget Syft's expanded layers separately from its Go working set.
+
+    Docker charges tmpfs pages against the scanner cgroup. Stereoscope
+    caches every uncompressed layer, up to the verified 1280 MiB image cap.
+    Keep the original 64 MiB temp and 704 MiB working allowances on top.
+    """
+    sbom = steps["Generate source- and image-bound SPDX 2.3 SBOM"]
+    db = steps["Acquire the pinned vulnerability database without daemon authority"]
+    cache = '--volume "$RUNNER_TEMP/trivy-cache:/cache"'
+    scratch = "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777"
+    if (
+        sbom["run"].count(scratch) != 1
+        or sbom["run"].count("--memory 768m") != 1
+        or db["run"].count(cache) != 1
+        or "--download-db-only" not in db["run"]
+    ):
+        raise ValueError("unexpected scanner scratch storage")
+    sbom["run"] = (
+        sbom["run"]
+        .replace("--memory 768m", "--memory 2048m --env GOMEMLIMIT=704MiB")
+        .replace(scratch, scratch.replace("67108864", "1409286144"))
+    )
+    # Stage the compressed database beside the downloaded copy. Scans run
+    # separately without a network or this temporary-directory override.
+    db["run"] = db["run"].replace(cache, "--env TMPDIR=/cache " + cache)
+
+
+def _scanner_inputs(steps: dict[str, Any]) -> None:
+    """Bind only the files each scanner can read below the 0700 host root.
+
+    Docker resolves each source on the host. The scanner needs no search
+    permission on the host directory, and --mount refuses a missing input.
+    """
+    parent = '--volume "$SCAN_ROOT:/scan:ro"'
+    image = "service-image.tar"
+    policy = "empty.trivyignore"
+    expected = [(image,), (policy,), (image, policy), (image, policy)]
+    scans = [step for step in steps.values() if parent in step["run"]]
+    if len(scans) != len(expected):
+        raise ValueError("unexpected service scanner count")
+    for step, names in zip(scans, expected, strict=True):
+        script = step["run"]
+        used = tuple(n for n in (image, policy) if f"/scan/{n}" in script)
+        if (
+            used != names
+            or script.count(parent) != 1
+            or "--user 65532:65532" not in script
+            or "--network none" not in script
+            or "--read-only" not in script
+        ):
+            raise ValueError("unexpected service scanner inputs or isolation")
+        mounts = " \\\n  ".join(
+            f'--mount "type=bind,src=$SCAN_ROOT/{n},dst=/scan/{n},readonly"'
+            for n in names
+        )
+        step["run"] = script.replace(parent, mounts)
+
+
 def adapt_service(job: dict[str, Any], prefix: str) -> None:
     """Bind sources, build labels and scans to one reproducible service commit.
 
@@ -269,6 +328,22 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     mount = "$GITHUB_WORKSPACE/" + prefix
     scan = steps["Scan repository including fixed, unfixed, and suppressed findings"]
     verify = steps["Fail closed on SBOM and scanner evidence"]
+    verify["id"] = "verified_scans"
+    job["steps"].insert(
+        job["steps"].index(verify) + 1,
+        {
+            "name": "Count scanner findings without exposing report contents",
+            "if": "failure() && steps.verified_scans.outcome == 'failure'",
+            "shell": "bash",
+            "timeout-minutes": 1,
+            "run": (
+                "set -euo pipefail\nulimit -v 1048576\n"
+                'python -I -B "$GITHUB_WORKSPACE/foundry_build/scan_totals.py"\n'
+            ),
+        },
+    )
+    _scanner_inputs(steps)
+    _scanner_scratch(steps)
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):
         raise ValueError("unexpected service scan root")
     scan["run"] = _SCAN + scan["run"].removeprefix("set -euo pipefail\n")

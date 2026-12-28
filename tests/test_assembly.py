@@ -6,6 +6,7 @@ import copy
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -320,6 +321,34 @@ def test_root_workflows_preserve_required_gates_and_no_publication() -> None:
         for step in job["steps"]:
             if "uses" in step:
                 assert len(step["uses"].rsplit("@", 1)[1]) == 40
+
+
+def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
+    jobs = generate(ROOT)["jobs"]
+    assert "needs" not in jobs["integration"] and "needs" not in jobs["nexus"]
+    assert jobs["integration"]["runs-on"] == "ubuntu-latest"
+    assert jobs["nexus"]["runs-on"] == "macos-15"
+    assert any(
+        "--cov-fail-under=90" in step.get("run", "")
+        for step in jobs["integration"]["steps"]
+    )
+    assert any(step.get("run") == "npm run e2e" for step in jobs["nexus"]["steps"])
+    gate = jobs["assembly"]
+    assert gate["if"] == "always()" and gate["needs"] == ["integration", "nexus"]
+    (step,) = gate["steps"]
+    assert step["env"] == {
+        "INTEGRATION": "${{ needs.integration.result }}",
+        "NEXUS": "${{ needs.nexus.result }}",
+    }
+    outcomes = ("success", "failure", "skipped", "cancelled", "")
+    for linux in outcomes:
+        for mac in outcomes:
+            result = subprocess.run(
+                ["bash", "-c", step["run"]],
+                env={"INTEGRATION": linux, "NEXUS": mac},
+                timeout=5,
+            )
+            assert (result.returncode == 0) == (linux == mac == "success")
 
 
 def test_published_ledgers_bind_every_frozen_path_and_object() -> None:
