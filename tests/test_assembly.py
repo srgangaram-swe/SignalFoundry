@@ -297,7 +297,7 @@ def test_root_workflows_preserve_required_gates_and_no_publication() -> None:
     assert workflow["permissions"] == {"contents": "read"}
     assert "signalattice-publish" not in jobs
     assert "signalattice-service-supply-chain" in jobs
-    assert "signalattice-service-supply-chain" not in jobs["signalattice"]["needs"]
+    assert "signalattice-service-supply-chain" in jobs["signalattice"]["needs"]
     assert "signalattice-dry-run" in jobs["signalattice"]["needs"]
     for source in ("alphaforge", "signalattice"):
         for gate in (

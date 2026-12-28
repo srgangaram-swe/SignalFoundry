@@ -173,10 +173,10 @@ of these demonstrations establishes a profitable strategy.
 
 ![Synthetic development diagnostics and baseline uncertainty](docs/evidence/control-plane/research-diagnostics.png)
 
-## Preserved limitation
+## Release checks
 
+The [service image and dependency checks](docs/qualification.md) cover
+reproducible builds, admission under load, shutdown and security evidence.
+The Signalattice aggregate now requires the image job. Its source issue
 [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
-tracks an existing clean-container metadata reproducibility failure. Its source
-workflow is retained as a visible, non-required job, matching the source branch
-policy. All source-required checks remain mandatory through aggregate gates.
-Assembly does not resolve that issue or qualify live deployment.
+remains separate. Unresolved audit findings block promotion.

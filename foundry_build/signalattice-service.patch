@@ -1,0 +1,101 @@
+From dfad369d04d9bb5d391cb380b593ba3b70cf8c87 Mon Sep 17 00:00:00 2001
+From: srgangaram-swe <204621581+srgangaram-swe@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 13:31:20 -0700
+Subject: [PATCH] fix(service): report WAL contention and finish socket cleanup
+ on stop
+
+
+diff --git a/Dockerfile b/Dockerfile
+index 680a84d8f5b0f8b1dc49793f3f6b5e6d4b84604c..f824c16614330a980ef140f29662de2233b4a908 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -160,7 +160,8 @@ COPY --chown=0:0 --chmod=0444 \
+ # never passed through it. Strip again here, after every COPY.
+ RUN --network=none find /opt/venv -type d -path "*.dist-info/sboms" -exec rm -rf {} + \
+     && find /opt/venv /app/src \( -type f -o -type d \) -perm /6000 -exec chmod a-s {} + \
+-    && chmod -R go-w /opt/venv /app/src
++    && chmod -R go-w /opt/venv /app/src \
++    && find /app/src -type d -exec chmod 0555 {} +
+
+ USER 10001:10001
+
+diff --git a/src/quant_platform/service/server.py b/src/quant_platform/service/server.py
+index f017f1eaa7a6da7e0a69f8ddcd56329974a787a0..c0d856dc7ce221483004661d77f291a211469ae8 100644
+--- a/src/quant_platform/service/server.py
++++ b/src/quant_platform/service/server.py
+@@ -5,9 +5,13 @@ from __future__ import annotations
+ import getpass
+ import os
+ import re
++import signal
+ import socket
+ import stat
+ import subprocess
++import threading
++from collections.abc import Iterator
++from contextlib import contextmanager
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Final
+@@ -433,6 +437,26 @@ def build_uvicorn_config(
+     )
+
+
++@contextmanager
++def _graceful_stop(server: uvicorn.Server) -> Iterator[None]:
++    """Let the foreground socket owner finish cleanup after a graceful SIGTERM."""
++    if threading.current_thread() is not threading.main_thread():
++        yield
++        return
++
++    def terminate(signum: int, _frame: object) -> None:
++        # Uvicorn restores and replays the signal after draining requests.
++        # Startup interruptions and forced exits must still fail the process.
++        if not server.started or not server.should_exit or server.force_exit:
++            raise SystemExit(128 + signum)
++
++    previous = signal.signal(signal.SIGTERM, terminate)
++    try:
++        yield
++    finally:
++        signal.signal(signal.SIGTERM, previous)
++
++
+ def serve_existing_evidence(
+     registry_path: Path,
+     cas_root: Path,
+@@ -470,7 +494,9 @@ def serve_existing_evidence(
+         )
+     )
+     try:
+-        uvicorn.Server(uvicorn_config).run(sockets=None if binding is None else [binding.listener])
++        server = uvicorn.Server(uvicorn_config)
++        with _graceful_stop(server):
++            server.run(sockets=None if binding is None else [binding.listener])
+     finally:
+         if binding is not None:
+             _close_private_unix_socket(binding)
+diff --git a/src/quant_platform/tracking/registry.py b/src/quant_platform/tracking/registry.py
+index e364d36a17523f2ec89f2437ac69bd0002447e50..6f211542836c901068e76f2d64fa97c77e1deafc 100644
+--- a/src/quant_platform/tracking/registry.py
++++ b/src/quant_platform/tracking/registry.py
+@@ -627,6 +627,10 @@ class RunRegistry:
+         )
+         try:
+             verify_database_binding(connection, key_verifier=self._key_verifier)
++        except sqlite3.Error as exc:
++            # The binding query can be the first read to encounter a WAL lock.
++            connection.close()
++            self._raise_sqlite(exc)
+         except RegistryError:
+             connection.close()
+             raise
+@@ -756,7 +760,7 @@ class RunRegistry:
+     def _raise_sqlite(exc: sqlite3.Error) -> NoReturn:
+         code = getattr(exc, "sqlite_errorcode", None)
+         if type(code) is int and (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+-            raise BusyError("registry write remained busy past its configured bound") from None
++            raise BusyError("registry operation remained busy past its configured bound") from None
+         raise IntegrityError("SQLite rejected a registry operation") from None
+
+     def submit(

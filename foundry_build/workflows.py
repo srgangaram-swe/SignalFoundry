@@ -1,7 +1,7 @@
 """Derive reviewable root workflows from the exact preserved source gates.
 
-Only location/context, bounded job deadlines and locked bootstrap adaptations are
-allowed. Original test commands, floors, action pins and permissions are retained.
+Adapt location/context, bounded job deadlines, locked bootstrap and OCI export.
+Original test commands, floors, action pins and permissions are retained.
 Release publication is intentionally not activated by repository assembly.
 """
 
@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+
+from foundry_build.service_image import adapt_service
 
 CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 PYTHON = "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97"
@@ -132,6 +134,8 @@ def generate(root: Path) -> dict[str, Any]:
                 original = copy.deepcopy(original)
                 original.setdefault("name", key)
                 job = relocate(source, original)
+                if filename == "service-security.yml":
+                    adapt_service(job, f"packages/{source}")
                 if "needs" in job:
                     dependencies = job["needs"]
                     job["needs"] = [
@@ -140,10 +144,7 @@ def generate(root: Path) -> dict[str, Any]:
                 # Preserve each workflow's isolated environment.
                 job["env"] = {**workflow.get("env", {}), **job.get("env", {})}
                 jobs[identifier] = job
-                # Source #67 is non-required and failing; retain it visibly,
-                # never relabel it as successful or quietly activate a different policy.
-                if filename != "service-security.yml":
-                    required[source].append(identifier)
+                required[source].append(identifier)
     for source, dependencies in required.items():
         jobs[source] = {
             "name": source,
@@ -273,15 +274,25 @@ def generate(root: Path) -> dict[str, Any]:
             {"uses": UV, "with": {"version": "0.11.32"}},
             {"run": "uv sync --locked --extra dev"},
             {
+                "name": "Audit the workstation runtime separately",
+                "run": (
+                    "uv export --locked --no-dev --no-emit-project "
+                    "--format requirements-txt "
+                    '--output-file "$RUNNER_TEMP/runtime.txt" && '
+                    "uv run pip-audit --strict --require-hashes --disable-pip "
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/runtime.txt"'
+                ),
+            },
+            {
                 "run": (
                     "uv export --locked --no-dev --extra dev --no-emit-project "
-                    "--format requirements-txt --output-file /tmp/foundry-audit.txt"
+                    '--format requirements-txt --output-file "$RUNNER_TEMP/dev.txt"'
                 )
             },
             {
                 "run": (
                     "uv run pip-audit --strict --require-hashes --disable-pip "
-                    "--progress-spinner=off --requirement /tmp/foundry-audit.txt"
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/dev.txt"'
                 )
             },
         ],

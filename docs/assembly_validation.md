@@ -36,10 +36,9 @@ passed full object/ref/ancestry verification and independently created both offl
 package contexts, without using the original checkouts or preservation backups.
 
 The original source workflow pins, test commands, coverage floors and required-job
-sets remain enforced by generated root workflows. Signalattice's previously
-non-required service-image metadata reproducibility job remains visible and tied
-to [source #67](https://github.com/srgangaram-swe/Signalattice/issues/67); no passing
-container-reproducibility claim is made.
+sets remain enforced by generated root workflows. The initial assembly tracked
+[source #67](https://github.com/srgangaram-swe/Signalattice/issues/67) separately.
+The [current procedure](qualification.md) also requires the service-image job.
 
 ## Reproducible visual evidence
 
