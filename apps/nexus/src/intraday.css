@@ -154,6 +154,11 @@
 .intraday th:not(:first-child) {
   text-align: right;
 }
+.session-results th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  box-shadow: 1px 0 var(--line);
+}
 @media (max-width: 740px) {
   .sample-plan {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
@@ -60,6 +60,8 @@ describe("Historical minutes and read-only inference", () => {
     expect(screen.getByText("1.000 bp better than zero")).toBeInTheDocument();
     expect(screen.getByText("1.000 bp worse than zero")).toBeInTheDocument();
     expect(screen.getByText(/Within 0.0005/)).toBeInTheDocument();
+    expect(screen.getByText("30 forecasts · 1 test session")).toBeVisible();
+    expect(screen.queryByText(/Showing the latest/)).not.toBeInTheDocument();
     await user.click(button(/^BBB/));
     expect(screen.getByText("BBB / Forecast accuracy")).toBeInTheDocument();
     expect(button(/^BBB/)).toHaveAttribute("aria-pressed", "true");
@@ -71,6 +73,72 @@ describe("Historical minutes and read-only inference", () => {
     await user.click(button("Daily research"));
     expect(location.hash).toBe("");
     expect(screen.getByRole("textbox")).toBe(input);
+  });
+  it("keeps sub-cent losses visible and separates daily figures from full totals", async () => {
+    const dates = [14, 15, 16, 17, 18, 21, 22, 23, 24, 25];
+    const results = study.results.map((row) => ({
+      ...row,
+      trades: 1,
+      missing_training: 1,
+      missing_test: 1,
+      gross: 0.001,
+      net: -0.0015,
+      turnover: 2.5,
+      holdout: { ...row.holdout, count: 109 },
+      recent: dates.map((day) => ({
+        date: "2026-09-" + String(day),
+        samples: day === 25 ? 9 : 10,
+        missing: day === 25 ? 1 : 0,
+        trades: day === 25 ? 1 : 0,
+        gross: day === 25 ? 0.001 : 0,
+        net: day === 25 ? -0.0015 : -0,
+        turnover: day === 25 ? 2.5 : 0,
+        always_enter_net: -0.25,
+      })),
+    }));
+    display({
+      ...trained,
+      workbench: {
+        ...minutes,
+        end: "2026-09-25T20:00:00Z",
+        study: { ...study, test_days: 11, results },
+      },
+    });
+    const table = within(
+      await screen.findByRole("region", { name: "Daily simulation" }),
+    );
+    expect(screen.getByText("327 forecasts · 11 test sessions")).toBeVisible();
+    expect(screen.getByText(/Showing the latest 10 of 11/)).toBeVisible();
+    expect(button(/^AAA/)).toHaveTextContent("1 trade · -$0.0015 net");
+    expect(
+      screen.getByText(
+        /skipped 1 incomplete training window and 1 incomplete test window\./,
+      ),
+    ).toBeVisible();
+    expect(table.getAllByRole("rowheader")).toHaveLength(10);
+    expect(
+      table.getAllByRole("columnheader").map((cell) => cell.textContent),
+    ).toEqual([
+      "Date (ET)",
+      "Net",
+      "Gross",
+      "Turnover",
+      "Trades",
+      "Scored",
+      "Skipped",
+      "Every window, net",
+    ]);
+    const last = within(table.getByRole("row", { name: /^2026-09-25/ }));
+    expect(last.getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "-$0.0015",
+      "$0.001",
+      "$2.50",
+      "1",
+      "9",
+      "1",
+      "-$0.25",
+    ]);
+    expect(table.queryByText("-$0.00")).not.toBeInTheDocument();
   });
   it("shows incomplete acquisition and disables qualification-dependent controls", async () => {
     display({

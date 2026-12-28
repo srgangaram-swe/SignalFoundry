@@ -54,6 +54,15 @@ Status alone shows the configured files and the last saved result. It does
 not reread a CSV or check an account. Use **Verify by replay** after copying
 data to a new location.
 
+In **Daily simulated profit and loss**, each date belongs to the selected
+symbol. Compare gross and net to see how much the modeled costs change the
+result. Turnover includes both purchases and sales. An entry in the last
+column shows what entering every complete window would have earned after
+costs. A zero-trade day can still have a loss in that comparison. The
+table shows up to ten recent test dates. The totals above it use all test
+dates. For a nonzero amount below one cent, Nexus shows up to three
+significant digits so a small loss stays visible.
+
 The plan accepts three to five instruments, 5 to 366 scheduled dates,
 a 2 to 120 minute window and up to 20,000 regular bars per instrument.
 Each file is limited to 4 MiB, 100,000 lines including the header and

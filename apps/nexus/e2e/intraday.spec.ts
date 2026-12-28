@@ -48,6 +48,38 @@ test("offline research stays isolated and keyboard accessible", async ({
       "aria-pressed",
       "true",
     );
+    const daily = page.getByRole("region", { name: "Daily simulation" });
+    const date = daily.getByRole("rowheader", { name: "2026-09-11" });
+    await expect(
+      daily.getByRole("columnheader", { name: "Gross" }),
+    ).toBeVisible();
+    await expect(
+      daily.getByRole("columnheader", { name: "Turnover" }),
+    ).toBeVisible();
+    if (width === 390) {
+      const start = await date.evaluate(
+        (cell) => cell.getBoundingClientRect().left,
+      );
+      await daily.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect
+        .poll(() => daily.evaluate((el) => el.scrollLeft))
+        .toBeGreaterThan(0);
+      await daily.evaluate((el) => {
+        el.scrollLeft = el.scrollWidth;
+      });
+      await expect(date).toBeInViewport({ ratio: 0.99 });
+      await expect(daily.getByRole("cell", { name: "-$1.50" })).toBeInViewport({
+        ratio: 0.99,
+      });
+      expect(
+        await date.evaluate((cell) => cell.getBoundingClientRect().left),
+      ).toBeCloseTo(start, 0);
+      await daily.evaluate((el) => {
+        el.scrollLeft = 0;
+      });
+      await page.getByRole("button", { name: /^CCC/ }).focus();
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

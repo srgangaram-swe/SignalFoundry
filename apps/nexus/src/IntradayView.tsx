@@ -8,7 +8,20 @@ const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
 });
+const subCent = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumSignificantDigits: 3,
+});
 const count = new Intl.NumberFormat("en-US");
+const tally = (n: number, unit: string) =>
+  count.format(n) + " " + unit + (n === 1 ? "" : "s");
+
+// A small simulated gain or loss should never look like a flat day.
+function dollars(value: number) {
+  if (value === 0) return usd.format(0);
+  return (Math.abs(value) < 0.01 ? subCent : usd).format(value);
+}
 const eastern = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
   year: "numeric",
@@ -32,14 +45,14 @@ const bps = (value: number) => value.toFixed(3);
 
 function difference(row: Row) {
   const delta = row.holdout.mae_bps - row.holdout.zero_mae_bps;
-  if (Math.abs(delta) < 0.0005) return "Within 0.0005 bp of zero forecast";
+  if (Math.abs(delta) < 0.0005) return "Within 0.0005 bp of baseline error";
   return (
     bps(Math.abs(delta)) +
     (delta > 0 ? " bp worse than zero" : " bp better than zero")
   );
 }
 
-function Breakdown({ row }: { row: Row }) {
+function Breakdown({ row, testDays }: { row: Row; testDays: number }) {
   const stages = [
     ["Training", row.training],
     ["Expanding validation", row.validation],
@@ -87,8 +100,8 @@ function Breakdown({ row }: { row: Row }) {
       </div>
       <p>
         Validation uses earlier sessions to forecast each new training day. We
-        skipped {row.missing_training} incomplete training windows and{" "}
-        {row.missing_test} incomplete test windows.
+        skipped {tally(row.missing_training, "incomplete training window")} and{" "}
+        {tally(row.missing_test, "incomplete test window")}.
       </p>
       <h2>Simulated outcomes</h2>
       <p>
@@ -99,15 +112,15 @@ function Breakdown({ row }: { row: Row }) {
       <dl className="ledger">
         {[
           ["Round trips", count.format(row.trades)],
-          ["Turnover", usd.format(row.turnover)],
-          ["Before costs", usd.format(row.gross)],
-          ["After costs", usd.format(row.net)],
-          ["Same trades at 2× cost", usd.format(row.net_double_cost)],
-          ["Same trades at 3× cost", usd.format(row.net_triple_cost)],
-          ["Worst day", usd.format(row.worst_day)],
-          ["Best day", usd.format(row.best_day)],
-          ["Daily drawdown", usd.format(row.drawdown)],
-          ["Enter every window, net", usd.format(row.always_enter_net)],
+          ["Turnover", dollars(row.turnover)],
+          ["Before costs", dollars(row.gross)],
+          ["After costs", dollars(row.net)],
+          ["Same trades at 2× cost", dollars(row.net_double_cost)],
+          ["Same trades at 3× cost", dollars(row.net_triple_cost)],
+          ["Worst day", dollars(row.worst_day)],
+          ["Best day", dollars(row.best_day)],
+          ["Daily drawdown", dollars(row.drawdown)],
+          ["Enter every window, net", dollars(row.always_enter_net)],
         ].map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
@@ -115,9 +128,16 @@ function Breakdown({ row }: { row: Row }) {
           </div>
         ))}
       </dl>
-      <h2>Latest test sessions</h2>
+      <h2>Daily simulated profit and loss</h2>
+      <p>
+        {row.recent.length < testDays &&
+          `Showing the latest ${count.format(row.recent.length)} of ${count.format(testDays)} test sessions. `}
+        Net includes costs on both sides of each trade. Gross excludes costs.
+        Turnover counts the dollars spent buying and received selling. The last
+        column shows the net result of entering every complete window.
+      </p>
       <div
-        className="table-scroll"
+        className="table-scroll session-results"
         tabIndex={0}
         role="region"
         aria-label="Daily simulation"
@@ -125,23 +145,29 @@ function Breakdown({ row }: { row: Row }) {
         <table>
           <thead>
             <tr>
-              <th>Date (ET)</th>
-              <th>Scored</th>
-              <th>Skipped</th>
-              <th>Trades</th>
-              <th>Net</th>
-              <th>Enter every window</th>
+              <th scope="col">Date (ET)</th>
+              <th scope="col">Net</th>
+              <th scope="col">Gross</th>
+              <th scope="col">Turnover</th>
+              <th scope="col">Trades</th>
+              <th scope="col">Scored</th>
+              <th scope="col">Skipped</th>
+              <th scope="col">Every window, net</th>
             </tr>
           </thead>
           <tbody>
             {row.recent.map((day) => (
               <tr key={day.date}>
                 <th scope="row">{day.date}</th>
+                <td>
+                  <strong>{dollars(day.net)}</strong>
+                </td>
+                <td>{dollars(day.gross)}</td>
+                <td>{dollars(day.turnover)}</td>
+                <td>{day.trades}</td>
                 <td>{day.samples}</td>
                 <td>{day.missing}</td>
-                <td>{day.trades}</td>
-                <td>{usd.format(day.net)}</td>
-                <td>{usd.format(day.always_enter_net)}</td>
+                <td>{dollars(day.always_enter_net)}</td>
               </tr>
             ))}
           </tbody>
@@ -171,7 +197,8 @@ function Scores({
       <div className="lab-row">
         <h2>Held-out forecast error</h2>
         <span className="muted">
-          {count.format(forecasts)} forecasts · {study.test_days} test sessions
+          {tally(forecasts, "forecast")} ·{" "}
+          {tally(study.test_days, "test session")}
         </span>
       </div>
       <div className="score-list" role="group" aria-label="Choose a result">
@@ -189,7 +216,7 @@ function Scores({
             </span>
             <span>{difference(item)}</span>
             <span className="score-foot">
-              {item.trades} trades · {usd.format(item.net)} net
+              {tally(item.trades, "trade")} · {dollars(item.net)} net
             </span>
           </button>
         ))}
@@ -200,7 +227,7 @@ function Scores({
           : "The simulation assumes every trade fills at the observed open."}{" "}
         These results cannot authorize orders or establish an edge.
       </p>
-      {row && <Breakdown row={row} />}
+      {row && <Breakdown row={row} testDays={study.test_days} />}
       <details>
         <summary>Study and fitted model identities</summary>
         <dl>
