@@ -1,0 +1,52 @@
+"""Keep the clean builds, runtime and scanner on one content identity."""
+
+from pathlib import Path
+
+import pytest
+import yaml
+
+from foundry_build.service_image import adapt_service
+from foundry_build.workflows import generate, relocate
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_archive_identity_and_full_verification() -> None:
+    job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
+    scripts = {step["name"]: step["run"] for step in job["steps"] if "run" in step}
+    for suffix in "AB":
+        step = scripts[f"Build clean service image {suffix} without cache"]
+        assert f"service-{suffix.lower()}.tar" in step
+        assert f"build-{suffix.lower()}-metadata.json" in step
+        assert "--no-cache" in step and "--pull" in step
+        assert "--load" not in step
+        assert "type=oci,dest=$archive,rewrite-timestamp=true" in step
+        assert 'docker image load --input "$archive"' in step
+        assert step.count(f"$SERVICE_IMAGE_{suffix}") == 2
+    combined = "\n".join(scripts.values())
+    assert "$GITHUB_SHA" not in combined
+    assert combined.count('--source-revision "$SERVICE_REVISION"') == 2
+    assert '--repository-root "$SERVICE_SOURCE"' in combined
+    assert '"$scan_checkout:/workspace:ro"' in combined
+    assert "docker image tag" in combined
+    for command in ("container", "runtime", "scans"):
+        assert f"verify_service_container.py {command}" in combined
+    assert "service.spdx.json" in combined
+    assert "--show-suppressed" in combined
+
+
+@pytest.mark.parametrize(
+    "token", ["--pull", "--load", "docker buildx", "/workspace:ro"]
+)
+def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
+    file = ROOT / "packages/signalattice/.github/workflows/service-security.yml"
+    source = yaml.safe_load(file.read_text())["jobs"]["service-supply-chain"]
+    job = relocate("signalattice", source)
+    for step in job["steps"]:
+        if "run" in step:
+            replacement = "unexpected" if token != "/workspace:ro" else "$invalid"
+            step["run"] = step["run"].replace(
+                token if token != "/workspace:ro" else "$GITHUB_WORKSPACE", replacement
+            )
+    with pytest.raises(ValueError, match="unexpected"):
+        adapt_service(job, "packages/signalattice")

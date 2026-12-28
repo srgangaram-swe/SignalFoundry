@@ -937,6 +937,12 @@ jobs:
 
         echo "EVIDENCE_DIR=$evidence_dir" >> "$GITHUB_ENV"
 
+        revision="$(git rev-parse --verify HEAD)"
+
+        [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+
+        echo "SERVICE_REVISION=$revision" >> "$GITHUB_ENV"
+
         '
     - name: Validate Compose contract
       shell: bash
@@ -944,36 +950,32 @@ jobs:
         \ compose config --quiet\n"
     - name: Build clean service image A without cache
       shell: bash
-      run: "set -euo pipefail\n# provenance=false matches the CLI and test builds. A max provenance\n\
-        # attestation makes buildx emit an image index, which the docker\n# exporter cannot --load; and\
-        \ its per-build startedOn/finishedOn\n# timestamps would land in the index digest, making the\
-        \ A/B\n# reproducibility comparison unable to pass by construction. Nothing\n# consumes the attestation:\
-        \ verify_service_container.py reads build\n# metadata digests and the benchmark's own provenance\
-        \ block.\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\
-        \n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
-        \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker buildx build \\\n  --platform\
+        \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
+        \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
+        \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_A\"\
+        \ \\\n  --output \"type=oci,dest=$archive,rewrite-timestamp=true\" \\\n  .\ndocker image load\
+        \ --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\n"
     - name: Build clean service image B without cache
       shell: bash
-      run: "set -euo pipefail\n# provenance=false matches the CLI and test builds. A max provenance\n\
-        # attestation makes buildx emit an image index, which the docker\n# exporter cannot --load; and\
-        \ its per-build startedOn/finishedOn\n# timestamps would land in the index digest, making the\
-        \ A/B\n# reproducibility comparison unable to pass by construction. Nothing\n# consumes the attestation:\
-        \ verify_service_container.py reads build\n# metadata digests and the benchmark's own provenance\
-        \ block.\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\
-        \n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
-        \ \\\n  --tag \"$SERVICE_IMAGE_B\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker buildx build \\\n  --platform\
+        \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
+        \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
+        \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_B\"\
+        \ \\\n  --output \"type=oci,dest=$archive,rewrite-timestamp=true\" \\\n  .\ndocker image load\
+        \ --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_B\"\n"
     - name: Build clean CLI compatibility and size reference
       shell: bash
       run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
         \ cli \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --tag \"$CLI_IMAGE\" \\\n  --load \\\n  .\n"
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --tag \"$CLI_IMAGE\" \\\n  --load \\\n\
+        \  .\n"
     - name: Build locked non-publishing canary test runner
       shell: bash
       run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
         \ test-runner \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --tag \"$TEST_IMAGE\" \\\n  --load \\\n  .\n"
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --tag \"$TEST_IMAGE\" \\\n  --load \\\n\
+        \  .\n"
     - name: Prove one marker absent across application disclosure boundaries
       shell: bash
       run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
@@ -994,8 +996,8 @@ jobs:
       run: "set -euo pipefail\npython scripts/verify_service_container.py container \\\n  --service-image-a\
         \ \"$SERVICE_IMAGE_A\" \\\n  --service-image-b \"$SERVICE_IMAGE_B\" \\\n  --cli-image \"$CLI_IMAGE\"\
         \ \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\"\
-        \ \\\n  --canary-env SERVICE_SECRET_CANARY \\\n  --source-revision \"$GITHUB_SHA\" \\\n  --summary\
-        \ \"$EVIDENCE_DIR/container-summary.json\"\n"
+        \ \\\n  --canary-env SERVICE_SECRET_CANARY \\\n  --source-revision \"$SERVICE_REVISION\" \\\n\
+        \  --summary \"$EVIDENCE_DIR/container-summary.json\"\n"
     - name: Exercise the exact default Compose service profile
       shell: bash
       run: "set -euo pipefail\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\ncompose_project=\"\
@@ -1172,7 +1174,7 @@ jobs:
         \  --env SYFT_CHECK_FOR_APP_UPDATE=false \\\n  --env SYFT_CACHE_DIR=/tmp/syft \\\n  --volume \"\
         $SCAN_ROOT:/scan:ro\" \\\n  \"$SYFT_IMAGE\" \\\n  scan docker-archive:/scan/service-image.tar\
         \ \\\n  --scope all-layers \\\n  --select-catalogers dpkg,python \\\n  --source-name \"$SERVICE_SBOM_IDENTITY\"\
-        \ \\\n  --source-version \"$GITHUB_SHA\" \\\n  --output spdx-json \\\n  > \"$EVIDENCE_DIR/service.spdx.json\"\
+        \ \\\n  --source-version \"$SERVICE_REVISION\" \\\n  --output spdx-json \\\n  > \"$EVIDENCE_DIR/service.spdx.json\"\
         \n"
     - name: Acquire the pinned vulnerability database without daemon authority
       shell: bash
@@ -1184,10 +1186,14 @@ jobs:
         \ \\\n  --no-progress \\\n  --download-db-only\n"
     - name: Scan repository including fixed, unfixed, and suppressed findings
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
+      run: "set -euo pipefail\nscan_checkout=\"$RUNNER_TEMP/service-source\"\ngit clone --quiet --no-local\
+        \ --no-tags --single-branch . \"$scan_checkout\"\ngit -C \"$scan_checkout\" remote set-url origin\
+        \ \"$(git remote get-url origin)\"\n[[ \"$(git -C \"$scan_checkout\" rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
+        \ ]]\n[[ -z \"$(git -C \"$scan_checkout\" status --porcelain --untracked-files=all)\" ]]\necho\
+        \ \"SERVICE_SOURCE=$scan_checkout\" >> \"$GITHUB_ENV\"\nset -euo pipefail\ndocker run --rm \\\n\
+        \  --network none \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges \\\n  --pids-limit 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$scan_checkout:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
         \ \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"$TRIVY_IMAGE\" \\\n  filesystem \\\n  --cache-dir\
         \ /cache \\\n  --timeout 15m \\\n  --disable-telemetry \\\n  --skip-version-check \\\n  --skip-db-update\
         \ \\\n  --skip-java-db-update \\\n  --skip-check-update \\\n  --skip-vex-repo-update \\\n  --offline-scan\
@@ -1224,12 +1230,12 @@ jobs:
     - name: Fail closed on SBOM and scanner evidence
       shell: bash
       run: "set -euo pipefail\npython scripts/verify_service_container.py scans \\\n  --sbom \"$EVIDENCE_DIR/service.spdx.json\"\
-        \ \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\" \\\n  --repository-root \"$GITHUB_WORKSPACE/packages/signalattice\"\
+        \ \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\" \\\n  --repository-root \"$SERVICE_SOURCE\"\
         \ \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\" \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\"\
         \ \\\n  --container-summary \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"\
         $EVIDENCE_DIR/runtime-summary.json\" \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\"\
-        \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$GITHUB_SHA\" \\\n  --canary-env\
-        \ SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+        \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n \
+        \ --canary-env SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
     - name: Upload verified non-publishing supply-chain evidence
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
@@ -1292,6 +1298,7 @@ jobs:
     - signalattice-dependency-audit
     - signalattice-secret-scan
     - signalattice-dry-run
+    - signalattice-service-supply-chain
     if: always()
     steps:
     - name: Require every preserved source gate
