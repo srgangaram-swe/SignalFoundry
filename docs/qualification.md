@@ -11,6 +11,13 @@ hosted Mac is unavailable, Linux still checks both research workers, coverage,
 contracts, packaging and source history. The protected assembly check requires
 success from both jobs. A cancelled or skipped job blocks the release.
 
+Repeated [runner capacity failures](https://github.com/actions/runner-images/issues/15291)
+prevented the hosted Apple Silicon job from starting. CI uses the Intel
+macOS 15 pool with the same Chromium screenshots, tolerances, worker tests
+and accessibility checks. The local reference machine runs Apple Silicon.
+Recheck the [runner retirement schedule](https://github.com/actions/runner-images/issues/15456)
+before moving to another macOS version.
+
 ## Which source runs?
 
 The [reviewed service patch](../foundry_build/signalattice-service.patch)

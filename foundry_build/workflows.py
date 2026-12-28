@@ -235,7 +235,9 @@ def generate(root: Path) -> dict[str, Any]:
     }
     jobs["nexus"] = {
         "name": "nexus",
-        "runs-on": "macos-15",
+        # Keep Chromium's Darwin snapshots on macOS 15. The arm64 queue
+        # repeatedly cancelled without assigning a runner (actions/runner-images#15291).
+        "runs-on": "macos-15-intel",
         "timeout-minutes": 20,
         "steps": [
             {
