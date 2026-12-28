@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime, timedelta
-from decimal import ROUND_DOWN, Decimal
+from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from signal_foundry.boundary import (
     FoundryError,
@@ -27,17 +27,21 @@ from signal_foundry.trading.models import (
     TERMINAL,
     Account,
     Bar,
+    Desk,
     Intent,
     Order,
+    OrderView,
     PaperConfig,
     PaperConnection,
     PaperStatus,
+    Preflight,
     Quote,
     SignalPreview,
     timestamp,
 )
 from signal_foundry.trading.qualification import qualification
 from signal_foundry.trading.research import target
+from signal_foundry.trading.sizing import quote_size
 from signal_foundry.trading.store import Journal
 from signal_foundry.trading.study import require_study, workbench
 
@@ -51,16 +55,19 @@ class Engine:
         journal: Journal,
         config: PaperConfig,
         broker: Alpaca | None = None,
+        *,
+        write: Literal["POST", "DELETE"] | None = None,
     ) -> None:
         self.root = root
         self.journal = journal
         self.config = config
         self._broker = broker
+        self._write = write if config.enabled else None
 
     @property
     def broker(self) -> Alpaca:
         if self._broker is None:
-            self._broker = Alpaca(HTTPS(self.journal, credentials()))
+            self._broker = Alpaca(HTTPS(self.journal, credentials(), write=self._write))
         return self._broker
 
     def initialize(self) -> None:
@@ -113,7 +120,8 @@ class Engine:
             blockers.append("A qualified, reconciled paper session is required.")
         if self.journal.get("last_error"):
             blockers.append("Last operation failed: " + self.journal.get("last_error"))
-        if not (self.journal.root / "qualification.json").exists():
+        dossier = (self.journal.root / "qualification.json").is_file()
+        if not dossier:
             blockers.append("A verified source qualification dossier is missing.")
         return PaperStatus(
             configured=True,
@@ -135,6 +143,7 @@ class Engine:
             equity=str(account.equity) if account else None,
             account_observed_at=account.observed_at.isoformat() if account else None,
             positions=account.positions if account else (),
+            desk=self._desk(dossier) if details and not mismatch else None,
             workbench=(
                 workbench(self.root, self.journal, self.config)
                 if details and not mismatch
@@ -142,10 +151,67 @@ class Engine:
             ),
         )
 
-    def probe(self) -> str:
+    def _desk(self, dossier: bool) -> Desk:
+        """Bounded local projection. Excludes all order and account identifiers."""
+        recent = []
+        for key in self.journal.recent_orders():
+            row = self.journal.get(key)
+            intent = Intent.model_validate(row["intent"])
+            order = Order.model_validate(row["order"]) if row["order"] else None
+            if key != "order/" + intent.client_order_id or (
+                order and order.intent != intent
+            ):
+                raise FoundryError(
+                    "order_divergence", "Inconsistent local order identity.", 409
+                )
+            recent.append(
+                OrderView(
+                    symbol=intent.symbol,
+                    side=intent.side,
+                    quantity=intent.quantity,
+                    limit_price=intent.limit_price,
+                    state=order.state if order else "unknown",
+                    filled=order.filled_quantity if order else None,
+                    average_price=order.average_price if order else None,
+                )
+            )
+        check = self.journal.get("preflight")
+        return Desk(
+            rule=self.config.candidate,
+            quantity=self.config.quantity,
+            max_orders=self.config.max_orders,
+            max_spread_bps=self.config.maximum_spread_bps,
+            quote_age_seconds=self.config.quote_age_seconds,
+            account_bound=self.config.account_digest != "0" * 64,
+            dossier_present=dossier,
+            recent=tuple(recent),
+            check=(
+                Preflight.model_validate(check)
+                if check and not self.journal.get("stopped")
+                else None
+            ),
+        )
+
+    def probe(self, *, expected_number: str | None = None) -> str:
         """Read restrictions and a fresh clock without changing the paper account."""
         self.bound()
-        account = self.broker.account()
+        if expected_number is not None and (
+            self.config.enabled
+            or self.config.account_digest != "0" * 64
+            or self.journal.get("stopped")
+        ):
+            raise FoundryError(
+                "paper_binding", "Use a new disabled, unbound profile.", 409
+            )
+        account = self.broker.account(expected_number=expected_number)
+        if expected_number is not None and (
+            account.blocked or account.positions or self.broker.open_orders()
+        ):
+            raise FoundryError(
+                "paper_baseline",
+                "Bind an unrestricted, flat paper account without orders.",
+                409,
+            )
         clock = self.broker.clock()
         if abs((datetime.now(UTC) - clock.at).total_seconds()) > 5:
             raise FoundryError("market_clock", "Broker clock is stale.", 409)
@@ -402,6 +468,87 @@ class Engine:
         self.journal.set("preview", result.wire(), kind="research_preview")
         return result
 
+    def _target(self, bars: tuple[Bar, ...], closing: datetime, now: datetime) -> int:
+        if closing - now <= timedelta(minutes=10):
+            return 0
+        return target(
+            tuple(b.close for b in bars),
+            candidate=self.config.candidate,
+            threshold_bps=self.config.plan.threshold_bps,
+        )
+
+    def preflight(self, symbol: str) -> Preflight:
+        """Check a paper rule using GET only, without starting or reconciling.
+
+        The worker cannot call start, qualify, create an intent or use this
+        result to admit a cycle. Recheck the clock and window for every action.
+        """
+        self.bound()
+        if symbol not in self.config.plan.symbols:
+            raise FoundryError("paper_symbol", "Choose a frozen instrument.")
+        self.journal.set("preflight", None, kind="preflight_started")
+        account = self.account()
+        orders = self.broker.open_orders()
+        end, opening, closing, quote, bars = self._observe(symbol)
+        if opening < self.config.plan.end:
+            raise FoundryError(
+                "preview_overlap", "Check a session after the study dates.", 409
+            )
+        now = datetime.now(UTC)
+        proposed = self._target(bars, closing, now)
+        cutoff = min(
+            end + MINUTE,
+            quote.at + timedelta(seconds=self.config.quote_age_seconds),
+            account.observed_at + timedelta(seconds=15),
+            closing,
+        )
+        if not max(quote.at, account.observed_at, end) <= now < cutoff:
+            raise FoundryError(
+                "admission_expired", "Refresh the clock, account and quote.", 409
+            )
+        held = next(
+            (p.quantity for p in account.positions if p.symbol == symbol), Decimal(0)
+        )
+        desired = self.config.quantity * proposed
+        amount = abs(desired - held) * (quote.ask if desired > held else quote.bid)
+        reason: Literal["notional_limit", "order_limit", "price_tick"] | None = None
+        try:
+            sized = quote_size(
+                self.config,
+                symbol,
+                proposed,
+                account,
+                quote,
+                len(self.journal.order_keys()),
+            )
+            amount = sized.notional if sized else Decimal(0)
+        except FoundryError as exc:
+            if exc.code == "notional_limit":
+                reason = "notional_limit"
+            elif exc.code == "order_limit":
+                reason = "order_limit"
+            elif exc.code == "price_tick":
+                reason = "price_tick"
+            else:
+                raise
+        value = Preflight(
+            symbol=symbol,
+            checked_at=now,
+            quote_at=quote.at,
+            feature_end=end,
+            expires=cutoff,
+            spread_bps=float(10000 * (quote.ask - quote.bid) / quote.bid),
+            target_shares=desired,
+            held_shares=held,
+            action="hold" if held == desired else "buy" if held < desired else "sell",
+            estimated_value=float(amount),
+            open_orders=len(orders),
+            size_block=reason,
+            exit_window=closing - now <= timedelta(minutes=10),
+        )
+        self.journal.set("preflight", value.wire(), kind="paper_preflight")
+        return value
+
     def cycle(self, symbol: str) -> None:
         """One bounded symbol decision. Only the two reviewed rules are eligible."""
         self.admission_enabled()
@@ -422,58 +569,29 @@ class Engine:
                     "Reconcile or cancel working orders before another decision.",
                     409,
                 )
-        proposed = target(
-            tuple(b.close for b in bars),
-            candidate=self.config.candidate,
-            threshold_bps=self.config.plan.threshold_bps,
-        )
-        if closing - now <= timedelta(minutes=10):
-            proposed = 0
-        current = next(
-            (p.quantity for p in account.positions if p.symbol == symbol), Decimal(0)
-        )
-        desired = self.config.quantity * proposed
-        delta = desired - current
+        proposed = self._target(bars, closing, now)
         self.journal.set(decision_key, end.isoformat(), kind="decision")
-        if not delta:
+        size = quote_size(
+            self.config,
+            symbol,
+            proposed,
+            account,
+            quote,
+            len(self.journal.order_keys()),
+        )
+        if size is None:
             self.journal.append("no_order", {"symbol": symbol, "at": now.isoformat()})
             return
-        price = (quote.ask if delta > 0 else quote.bid).quantize(
-            Decimal("0.01"), rounding=ROUND_DOWN
-        )
-        if price <= 0:
-            raise FoundryError("price_tick", "Unsupported price tick.")
         intent = Intent(
             client_order_id="sf_"
             + hashlib.sha256(
                 encode([self.config.identity, symbol, end.isoformat()])
             ).hexdigest()[:40],
             symbol=symbol,
-            side="buy" if delta > 0 else "sell",
-            quantity=abs(delta),
-            limit_price=price,
+            side=size.side,
+            quantity=size.quantity,
+            limit_price=size.price,
         )
-        notional = intent.quantity * price
-        gross = (
-            sum((p.market_value for p in account.positions), Decimal(0))
-            + max(delta, Decimal(0)) * price
-        )
-        if (
-            notional > self.config.maximum_order_notional
-            or gross > self.config.maximum_position_notional
-            or (delta > 0 and notional > min(account.cash, account.buying_power))
-        ):
-            raise FoundryError(
-                "notional_limit",
-                "Order, position or available-cash limit blocks admission.",
-                409,
-            )
-        if intent.side == "sell" and intent.quantity > current:
-            raise FoundryError(
-                "short_sale", "This paper strategy cannot sell short.", 409
-            )
-        if len(self.journal.order_keys()) >= self.config.max_orders:
-            raise FoundryError("order_limit", "Run order budget exhausted.", 409)
         self.admission_enabled()
         key = f"order/{intent.client_order_id}"
         dispatch_at = datetime.now(UTC)
@@ -482,7 +600,7 @@ class Engine:
             end + MINUTE,
             quote.at + timedelta(seconds=self.config.quote_age_seconds),
             account.observed_at + timedelta(seconds=15),
-            closing - timedelta(minutes=10) if delta > 0 else closing,
+            closing - timedelta(minutes=10) if size.side == "buy" else closing,
         )
         if not max(quote.at, account.observed_at, end) <= dispatch_at < cutoff:
             raise FoundryError(

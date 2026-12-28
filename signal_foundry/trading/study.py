@@ -19,6 +19,7 @@ from signal_foundry.trading.market_time import Session, calendar, complete_days
 from signal_foundry.trading.models import (
     Bar,
     Digest,
+    Limits,
     PaperConfig,
     PaperConnection,
     Plan,
@@ -27,15 +28,23 @@ from signal_foundry.trading.models import (
     StudySummary,
     Workbench,
 )
+from signal_foundry.trading.rehearsal import (
+    RULES,
+    Rehearsal,
+    ReplayView,
+    RuleResult,
+    replay,
+)
 from signal_foundry.trading.store import Journal
 
 
 class Artifact(Record):
-    schema_version: Literal["minute-study-result-1"] = "minute-study-result-1"
+    schema_version: Literal["minute-study-result-2"] = "minute-study-result-2"
     code_identity: Digest
     config_identity: Digest
     plan: Plan | LocalPlan
     sessions: tuple[Session, ...] = Field(min_length=5, max_length=366)
+    rehearsal: Rehearsal
     instruments: tuple[StudyResult, ...] = Field(min_length=3, max_length=5)
     broker_authorized: Literal[False] = False
     decision: Literal["NO_GO"] = "NO_GO"
@@ -103,6 +112,12 @@ def train(
         sessions = config.sessions
     sessions = complete_days(plan, sessions)
     results = []
+    limits = (
+        Limits.model_validate(config.model_dump(include=set(Limits.model_fields)))
+        if isinstance(config, PaperConfig)
+        else Limits()
+    )
+    rehearsals: list[RuleResult] = []
     for symbol in plan.symbols:
         digest, bars = (
             _paper_bars(journal, config, symbol)
@@ -110,7 +125,13 @@ def train(
             else local_bars(directory, config, symbol)
         )
         results.append(study_symbol(symbol, digest, bars, sessions, plan))
+        rehearsals.extend(replay(symbol, bars, sessions, plan, limits))
     report = Artifact(
+        rehearsal=Rehearsal(
+            limits=limits,
+            sessions=sum(s.opening >= plan.selection_end for s in sessions),
+            results=tuple(rehearsals),
+        ),
         code_identity=source,
         config_identity=config.identity,
         plan=plan,
@@ -146,6 +167,8 @@ def require_study(
         or report.code_identity != code_identity(root)
         or report.plan != plan
         or len(report.instruments) != len(plan.symbols)
+        or [(row.symbol, row.rule) for row in report.rehearsal.results]
+        != [(s, c) for s in plan.symbols for c in RULES]
     ):
         raise FoundryError(
             "study_identity", "Study code, plan or universe changed.", 409
@@ -166,6 +189,16 @@ def require_study(
                 "study_identity", "Input or model identity changed.", 409
             )
     return report
+
+
+def read_replay(root: Path, state: Path, config: PaperConfig | LocalPlan) -> ReplayView:
+    """Return the simulation linked to the trained artifact without broker IO."""
+    journal = Journal(state)
+    try:
+        report = require_study(root, journal, config)
+        return ReplayView(artifact=report.identity, simulation=report.rehearsal)
+    finally:
+        journal.close()
 
 
 def workbench(

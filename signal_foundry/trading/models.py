@@ -18,6 +18,7 @@ from pydantic import (
     ConfigDict,
     Field,
     FiniteFloat,
+    PlainSerializer,
     WithJsonSchema,
     model_validator,
 )
@@ -46,8 +47,22 @@ def timestamp(value: object) -> datetime:
         raise ValueError("Timestamp is outside the UTC range") from exc
 
 
-Amount = Annotated[Decimal, BeforeValidator(money)]
-Positive = Annotated[Amount, Field(gt=0)]
+Amount = Annotated[
+    Decimal,
+    BeforeValidator(money),
+    PlainSerializer(lambda v: format(v, "f"), return_type=str, when_used="json"),
+]
+Positive = Annotated[
+    Amount,
+    Field(gt=0),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "pattern": r"^(?!0+(?:\.0+)?$)[0-9]{1,18}(?:\.[0-9]{1,8})?$",
+        },
+        mode="serialization",
+    ),
+]
 Nonnegative = Annotated[
     Amount,
     Field(ge=0),
@@ -122,15 +137,12 @@ class Plan(StudyPlan):
     feed: Literal["iex", "sip"]
 
 
-class PaperConfig(Record):
-    """Trusted local configuration; no URL, credentials or qualification flag."""
+Rule = Literal["momentum", "mean_reversion"]
 
-    schema_version: Literal["paper-config-1"] = "paper-config-1"
-    environment: Literal["alpaca-paper"] = "alpaca-paper"
-    enabled: bool = Field(default=False, strict=True)
-    plan: Plan
-    candidate: Literal["momentum", "mean_reversion"] = "momentum"
-    account_digest: Digest
+
+class Limits(Record):
+    """Independent of account authority. The default matches the paper example."""
+
     maximum_order_notional: Positive = Decimal("100")
     maximum_position_notional: Positive = Decimal("500")
     maximum_session_loss: Positive = Decimal("25")
@@ -151,6 +163,17 @@ class PaperConfig(Record):
         ):
             raise ValueError("Paper exposure ceilings are inconsistent")
         return self
+
+
+class PaperConfig(Limits):
+    """Trusted local configuration; no URL, credentials or qualification flag."""
+
+    schema_version: Literal["paper-config-1"] = "paper-config-1"
+    environment: Literal["alpaca-paper"] = "alpaca-paper"
+    enabled: bool = Field(default=False, strict=True)
+    plan: Plan
+    candidate: Rule = "momentum"
+    account_digest: Digest
 
 
 class Bar(Record):
@@ -346,6 +369,47 @@ class Workbench(Record):
     preview: SignalPreview | None = None
 
 
+class Preflight(Record):
+    """Read-only, expiring observation. Never an admission token."""
+
+    symbol: Symbol
+    checked_at: Instant
+    quote_at: Instant
+    feature_end: Instant
+    expires: Instant
+    spread_bps: FiniteFloat = Field(ge=0)
+    target_shares: Nonnegative
+    held_shares: Nonnegative
+    action: Literal["buy", "sell", "hold"]
+    estimated_value: FiniteFloat = Field(ge=0)
+    open_orders: int = Field(ge=0, le=100)
+    size_block: Literal["notional_limit", "order_limit", "price_tick"] | None
+    exit_window: bool
+    order_authorized: Literal[False] = False
+
+
+class OrderView(Record):
+    symbol: Symbol
+    side: Side
+    quantity: Positive
+    limit_price: Positive
+    state: OrderState | Literal["unknown"]
+    filled: Nonnegative | None
+    average_price: Positive | None
+
+
+class Desk(Record):
+    rule: Rule
+    quantity: Positive
+    max_orders: int = Field(ge=1, le=1000)
+    max_spread_bps: Positive
+    quote_age_seconds: int = Field(ge=1, le=30)
+    account_bound: bool
+    dossier_present: bool
+    recent: tuple[OrderView, ...] = Field(max_length=10)
+    check: Preflight | None
+
+
 class PaperStatus(Record):
     environment: Literal["alpaca-paper", "offline-study"] = "alpaca-paper"
     configured: bool
@@ -369,3 +433,4 @@ class PaperStatus(Record):
     positions: tuple[Position, ...] = Field(default=(), max_length=100)
     live_authorized: Literal[False] = False
     workbench: Workbench | None = None
+    desk: Desk | None = None

@@ -9,19 +9,21 @@ remain intact. A typed, loopback-only control plane now runs bounded research jo
 and publishes immutable diagnostic evidence. The Nexus workstation adds a typed,
 accessible browser workflow for configuring, comparing and inspecting research.
 
-**Research and Alpaca paper trading only.** Live capital remains `NOT_READY`.
-Nexus can train a five-minute return model on real historical data without a
-broker login. In the [first minute study](docs/intraday.md#what-the-sample-showed),
-the model made **630 held-out forecasts and took zero trades**. A forecast of
-zero return had slightly smaller average errors for AAPL, MSFT and SPY.
+**Historical research and gated Alpaca paper operations.** Live capital
+remains `NOT_READY`. No account is needed to [open the trading desk](docs/trading-desk.md).
+It shows simulated entries and exits, costs, and the risk checks that kept
+some signals in cash. On four December test dates, both rules lost money
+after modeled costs on all three stocks they could buy. The other three
+instruments exceeded the $100 order limit. No orders went to a broker.
 
 ## Choose a workspace
 
 | Goal | Start here | What can happen |
 | --- | --- | --- |
+| Inspect simulated trades and blocked entries | [Trading desk](docs/trading-desk.md) | Offline history, two fixed rules, separate budgets |
 | Train and compare a model on one-minute bars | [Offline study](docs/intraday.md) | Local simulation, no broker access |
 | Validate a daily dataset or compare research runs | [Research guide](docs/control-plane.md) | Isolated Signalattice and AlphaForge workers |
-| Check an account, acquire history or preview a forecast | [Alpaca setup](docs/paper-operations.md) | Paper credentials stay in Keychain. Submission starts disabled |
+| Check a paper account, spread and order size | [Read-only setup](docs/paper-operations.md#setup-and-account-binding) | Explicit broker reads. Submission and cancellation disabled |
 | Rehearse a separately qualified strategy | [Paper controls](docs/paper-operations.md#operate-inspect-and-stop) | Journaled, risk-limited paper orders only after all gates pass |
 
 ## How the pieces connect
@@ -36,11 +38,13 @@ classDiagram
         +submit()
         +evidence()
         +paperStatus()
+        +rehearsal()
         +paperAction()
     }
     class LocalAPI {
         +catalog()
         +paper_status()
+        +paper_rehearsal()
         +paper_action()
         +paper_stop()
     }
@@ -65,6 +69,7 @@ classDiagram
         +probe()
         +acquire()
         +preview()
+        +preflight()
         +cycle()
         +reconcile()
     }
@@ -74,8 +79,12 @@ classDiagram
     CLI --> Runner : validate
     CLI --> StudyService
     CLI --> PaperService
+    CLI --> Binding : hidden account check
+    Binding --> PaperService : verify by read
+    CLI --> Study : saved rehearsal
     LocalAPI --> Manager : daily jobs
     LocalAPI --> StudyService : offline mode
+    LocalAPI --> Study : saved rehearsal
     LocalAPI --> PaperService : paper mode
     Manager --> Store : jobs and audit
     Manager --> Runner : bounded workers
@@ -86,9 +95,14 @@ classDiagram
     PaperService --> Journal : priority stop
     MinuteWorker --> Study : train and replay
     Study --> LocalCSV : pinned files
+    Study --> Rehearsal : historical rules
+    Rehearsal --> Sizing : simulated limits
+    Rehearsal --> Rule : long or flat
     Study --> Journal : model and evidence
     MinuteWorker --> Engine : paper only
     Engine --> Study : read frozen fit
+    Engine --> Rule : same signal
+    Engine --> Sizing : quote and cash
     Engine --> Qualification : check dossier
     Qualification --> Runner : verify rubric
     Engine --> Journal : decisions and fills
@@ -158,6 +172,14 @@ and [security boundaries](SECURITY.md).
 ![Verified source preservation counts](docs/evidence/assembly/preservation.png)
 
 ## Research and engineering evidence
+
+The [rule rehearsal](docs/trading-desk.md#what-happened) tested both
+rules on each instrument. An independent cash-flow calculation checked
+the timestamps, costs and balances of 259 simulated round trips. The
+tests share the same four dates. Adding their profits and losses would
+misrepresent the exposure of a single account.
+
+![All six runs that traded lost money after costs. Three other instruments exceeded the order cap.](docs/evidence/rehearsal/net-result.png)
 
 The [intraday study and independent numerical check](docs/intraday.md)
 use three two-week samples from [FirstRate Data](https://firstratedata.com/free-intraday-data).

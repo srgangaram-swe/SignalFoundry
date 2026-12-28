@@ -35,6 +35,7 @@ class Action(Record):
     operation: Literal[
         "initialize",
         "probe",
+        "preflight",
         "acquire",
         "train",
         "preview",
@@ -98,11 +99,11 @@ class PaperService:
                 )
             finally:
                 journal.close()
-        if any(key in os.environ for key in FORBIDDEN):
-            raise FoundryError(
-                "credential_policy", "Remove broker credentials from the environment."
-            )
         return _dispatch(self, action)
+
+    def check_account(self, digest: str) -> PaperResult:
+        """CLI-only. Check an independent digest in a read-only process."""
+        return _dispatch(self, Action(operation="probe"), expected_number=digest)
 
 
 def offline_status(root: Path, journal: Journal, plan: LocalPlan) -> PaperStatus:
@@ -155,7 +156,18 @@ class StudyService:
         return _dispatch(self, action)
 
 
-def _dispatch(service: PaperService | StudyService, action: Action) -> PaperResult:
+def _dispatch(
+    service: PaperService | StudyService,
+    action: Action,
+    *,
+    expected_number: str | None = None,
+) -> PaperResult:
+    if isinstance(service, PaperService) and any(
+        key in os.environ for key in FORBIDDEN
+    ):
+        raise FoundryError(
+            "credential_policy", "Remove broker credentials from the environment."
+        )
     if not service._capacity.acquire(blocking=False):
         raise FoundryError("paper_busy", "One paper operation is already active.", 409)
     try:
@@ -175,6 +187,7 @@ def _dispatch(service: PaperService | StudyService, action: Action) -> PaperResu
             payload=encode(
                 {
                     "state": str(service.state),
+                    "expected_number": expected_number,
                     "config": str(service.config_path),
                     "config_identity": service.config.identity,
                     "offline": isinstance(service, StudyService),

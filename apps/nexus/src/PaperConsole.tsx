@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { IntradayView, Observation } from "./IntradayView";
 import "./intraday.css";
+import { ReplayDesk } from "./ReplayDesk";
+import { PaperChecks, PaperSetup } from "./PaperChecks";
 import {
   ApiError,
   type PaperAction,
@@ -8,10 +10,17 @@ import {
   type ResearchClient,
 } from "./api";
 
+function locationView() {
+  if (location.hash === "#trading") return "trading";
+  if (location.hash === "#setup") return "setup";
+  return "intraday";
+}
+
 type Operation = PaperAction["operation"];
 const setup: readonly [Operation, string][] = [
   ["initialize", "Freeze configuration"],
   ["probe", "Check paper connection"],
+  ["preflight", "Check rule and limits"],
   ["acquire", "Acquire selected history"],
   ["preview", "Preview forecast"],
 ];
@@ -35,6 +44,22 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
   const [artifact, setArtifact] = useState<string | null>(null);
   const [accountDigest, setAccountDigest] = useState<string | null>(null);
   const [review, setReview] = useState(false);
+  const [view, setView] = useState(locationView);
+  useEffect(() => {
+    function follow() {
+      setView(locationView());
+      setReview(false);
+    }
+    window.addEventListener("hashchange", follow);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+    };
+  }, []);
+  function visit(next: ReturnType<typeof locationView>) {
+    setReview(false);
+    history.replaceState(null, "", "#" + next);
+    setView(next);
+  }
   const [uncertain, setUncertain] = useState(false);
   const epoch = useRef(0);
   const pending = useRef(new Set<AbortController>());
@@ -132,6 +157,8 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
     const cannotSubmit =
       !status?.enabled ||
       status.stopped ||
+      !status.desk?.account_bound ||
+      !status.desk.dossier_present ||
       uncertain ||
       (operation === "cycle" && status.state !== "ready");
     return (
@@ -142,6 +169,9 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           !status?.configured ||
           (operation !== "initialize" && status.state === "uninitialized") ||
           (order && cannotSubmit) ||
+          (operation === "cancel" && !status.enabled) ||
+          (operation === "preflight" &&
+            (!status.desk?.account_bound || status.stopped || !bench)) ||
           (operation === "preview" && !bench?.study)
         }
         onClick={() => {
@@ -159,12 +189,20 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
       <div className="lab-row">
         <div>
           <p className="eyebrow">
-            {offline
-              ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
-              : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
+            {view === "trading"
+              ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
+              : offline
+                ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
+                : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
           </p>
           <h1 id="paper-heading" tabIndex={-1}>
-            Intraday research
+            {view === "trading"
+              ? "Trading desk"
+              : view === "setup"
+                ? "Paper setup"
+                : status?.configured
+                  ? "Paper controls"
+                  : "Intraday research"}
           </h1>
         </div>
         <div className="actions">
@@ -198,69 +236,139 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
       {busy && <p role="status">Working…</p>}
       {status && (
         <>
-          {offline ? (
-            <p role="status">
-              Local files only · Research model · Orders unavailable
+          {!offline && status.configured && (
+            <p className="mode-banner" role="status">
+              {status.stopped
+                ? "Persistent stop engaged. Reconcile any outstanding paper orders."
+                : status.enabled
+                  ? "Paper submission configured. Every decision requires fresh admission."
+                  : "Read-only profile · Broker submissions and cancellations disabled"}
             </p>
-          ) : (
-            <section className="panel" aria-label="Paper connection">
-              <div className="lab-row">
-                <h2>Alpaca paper</h2>
-                <p role="status">
-                  {status.state} ·{" "}
-                  {status.stopped ? "STOP ENGAGED" : "Stop available"} ·{" "}
-                  {status.orders} {status.orders === 1 ? "order" : "orders"} ·{" "}
-                  {status.paper_sessions} session observations
-                </p>
-              </div>
-              {!status.configured && (
-                <p>
-                  Start the local service with a minute study for offline
-                  training or an Alpaca paper configuration for broker checks.
-                  Keep credentials in Keychain.
-                </p>
-              )}
-              {status.configured && (
-                <>
-                  <p>
-                    Feed {status.feed.toUpperCase()} · Paper limits in USD ·{" "}
-                    {status.maximum_order_notional} per order /{" "}
-                    {status.maximum_position_notional} gross position /{" "}
-                    {status.maximum_session_loss} loss
-                  </p>
-                  <label>
-                    Paper universe symbol
-                    <select
-                      value={selected}
-                      disabled={busy}
-                      onChange={(event) => {
-                        select(event.target.value);
-                      }}
-                    >
-                      {status.symbols.map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              )}
-              <div className="actions">{setup.map(control)}</div>
-              {bench && <Observation bench={bench} />}
-              {accountDigest && (
-                <p>
-                  Observed paper account digest <code>{accountDigest}</code>.
-                  Bind this digest in a new local configuration before starting
-                  a session.
-                </p>
-              )}
-            </section>
           )}
-          {artifact && (
+          <nav className="desk-nav" aria-label="Intraday views">
+            <button
+              aria-pressed={view === "trading"}
+              onClick={() => {
+                visit("trading");
+              }}
+            >
+              Trading desk
+            </button>
+            <button
+              aria-pressed={view === "intraday"}
+              onClick={() => {
+                visit("intraday");
+              }}
+            >
+              {offline ? "Model study" : "Paper controls"}
+            </button>
+            <button
+              aria-pressed={view === "setup"}
+              onClick={() => {
+                visit("setup");
+              }}
+            >
+              Paper setup
+            </button>
+          </nav>
+          {view === "setup" && <PaperSetup status={status} />}
+          {view === "trading" &&
+            (bench?.study ? (
+              <ReplayDesk
+                key={bench.study.artifact}
+                client={client}
+                bench={bench}
+                study={bench.study}
+                selected={selected}
+                select={select}
+              />
+            ) : (
+              <section className="panel">
+                <h2>Rehearse the two paper rules</h2>
+                <p>
+                  First train on your historical minute bars. The same run will
+                  simulate both rules on later dates and store the trade ledger.
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    visit("intraday");
+                  }}
+                >
+                  {offline ? "Open model study" : "Open paper controls"}
+                </button>
+              </section>
+            ))}
+          {view === "intraday" &&
+            (offline ? (
+              <p role="status">
+                Local files only · Research model · Orders unavailable
+              </p>
+            ) : (
+              <section className="panel" aria-label="Paper connection">
+                <div className="lab-row">
+                  <h2>Alpaca paper</h2>
+                  <p role="status">
+                    {status.state} ·{" "}
+                    {status.stopped ? "STOP ENGAGED" : "Stop available"} ·{" "}
+                    {status.orders} {status.orders === 1 ? "order" : "orders"} ·{" "}
+                    {status.paper_sessions} session observations
+                  </p>
+                </div>
+                {!status.configured && (
+                  <p>
+                    Start the local service with a minute study for offline
+                    training or an Alpaca paper configuration for broker checks.
+                    Keep credentials in Keychain.
+                  </p>
+                )}
+                {status.configured && (
+                  <>
+                    <p>
+                      Feed {status.feed.toUpperCase()} · Paper limits in USD ·{" "}
+                      {status.maximum_order_notional} per order /{" "}
+                      {status.maximum_position_notional} gross position /{" "}
+                      {status.maximum_session_loss} loss
+                    </p>
+                    <label>
+                      Paper universe symbol
+                      <select
+                        value={selected}
+                        disabled={busy}
+                        onChange={(event) => {
+                          select(event.target.value);
+                        }}
+                      >
+                        {status.symbols.map((name) => (
+                          <option key={name}>{name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+                <div className="actions">{setup.map(control)}</div>
+                {bench && <Observation bench={bench} />}
+                <PaperChecks
+                  status={status}
+                  selected={selected}
+                  failed={Boolean(error) || busy}
+                />
+                {accountDigest && (
+                  <p>
+                    Observed paper account digest <code>{accountDigest}</code>.
+                    {bench?.connection?.account_matches
+                      ? "The configured account matches."
+                      : "Use the Terminal binding check to verify the dedicated account before continuing."}
+                  </p>
+                )}
+              </section>
+            ))}
+          {view === "intraday" && artifact && (
             <p role="status" className="receipt">
               Verified private artifact <code>{artifact}</code>
             </p>
           )}
-          {bench && (
+          {view === "intraday" && bench && (
             <IntradayView
               bench={bench}
               selected={selected}
@@ -272,7 +380,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               }}
             />
           )}
-          {!offline && (
+          {view === "intraday" && !offline && (
             <section className="panel" aria-label="Qualified paper operations">
               <h2>Paper session</h2>
               <p>

@@ -1,7 +1,7 @@
 {
   "schema": "minute-reference-1",
   "plan": "0c3d86592e162b65a096de99946082af2cd3d4099a76d6922df8c9b7a5343823",
-  "artifact": "96b2a69168624f54d36dcbc536c52f0a12dc31005c43c7d750317907752fe580",
+  "artifact": "029490a8a8f96901a7a9a72e21d3e0e9e598a08dd8d17d354619632929622e39",
   "decision": "NO_GO",
   "experiment": "Historical simulation",
   "cost_bps_per_side": 10,

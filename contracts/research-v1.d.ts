@@ -142,6 +142,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/paper/rehearsal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paper Rehearsal */
+        get: operations["paper_rehearsal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/paper/stop": {
         parameters: {
             query?: never;
@@ -189,7 +206,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "initialize" | "probe" | "acquire" | "train" | "preview" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
+            operation: "initialize" | "probe" | "preflight" | "acquire" | "train" | "preview" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
             /** Symbol */
             symbol?: string | null;
         };
@@ -437,6 +454,29 @@ export interface components {
             /** Symbols */
             symbols: string[];
         };
+        /** Desk */
+        Desk: {
+            /** Account Bound */
+            account_bound: boolean;
+            check: components["schemas"]["Preflight"] | null;
+            /** Dossier Present */
+            dossier_present: boolean;
+            /** Max Orders */
+            max_orders: number;
+            /** Max Spread Bps */
+            max_spread_bps: string;
+            /** Quantity */
+            quantity: string;
+            /** Quote Age Seconds */
+            quote_age_seconds: number;
+            /** Recent */
+            recent: components["schemas"]["OrderView"][];
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "momentum" | "mean_reversion";
+        };
         /** EvidenceTable */
         EvidenceTable: {
             /** Columns */
@@ -534,6 +574,47 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * Limits
+         * @description Independent of account authority. The default matches the paper example.
+         */
+        Limits: {
+            /**
+             * Max Orders
+             * @default 100
+             */
+            max_orders: number;
+            /**
+             * Maximum Order Notional
+             * @default 100
+             */
+            maximum_order_notional: string;
+            /**
+             * Maximum Position Notional
+             * @default 500
+             */
+            maximum_position_notional: string;
+            /**
+             * Maximum Session Loss
+             * @default 25
+             */
+            maximum_session_loss: string;
+            /**
+             * Maximum Spread Bps
+             * @default 25
+             */
+            maximum_spread_bps: string;
+            /**
+             * Quantity
+             * @default 1
+             */
+            quantity: string;
+            /**
+             * Quote Age Seconds
+             * @default 10
+             */
+            quote_age_seconds: number;
+        };
         /** ModelChoice */
         ModelChoice: {
             /**
@@ -546,6 +627,26 @@ export interface components {
              * @default []
              */
             parameters: components["schemas"]["Parameter"][];
+        };
+        /** OrderView */
+        OrderView: {
+            /** Average Price */
+            average_price: string | null;
+            /** Filled */
+            filled: string | null;
+            /** Limit Price */
+            limit_price: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** State */
+            state: ("new" | "accepted" | "pending_new" | "partially_filled" | "filled" | "canceled" | "expired" | "rejected" | "pending_cancel" | "pending_replace" | "replaced" | "done_for_day" | "stopped" | "suspended" | "calculated" | "accepted_for_bidding") | "unknown";
+            /** Symbol */
+            symbol: string;
         };
         /** PaperConnection */
         PaperConnection: {
@@ -591,6 +692,7 @@ export interface components {
             config_identity: string;
             /** Configured */
             configured: boolean;
+            desk?: components["schemas"]["Desk"] | null;
             /** Enabled */
             enabled: boolean;
             /**
@@ -658,6 +760,59 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /**
+         * Preflight
+         * @description Read-only, expiring observation. Never an admission token.
+         */
+        Preflight: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "buy" | "sell" | "hold";
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Estimated Value */
+            estimated_value: number;
+            /** Exit Window */
+            exit_window: boolean;
+            /**
+             * Expires
+             * Format: date-time
+             */
+            expires: string;
+            /**
+             * Feature End
+             * Format: date-time
+             */
+            feature_end: string;
+            /** Held Shares */
+            held_shares: string;
+            /** Open Orders */
+            open_orders: number;
+            /**
+             * Order Authorized
+             * @default false
+             * @constant
+             */
+            order_authorized: false;
+            /**
+             * Quote At
+             * Format: date-time
+             */
+            quote_at: string;
+            /** Size Block */
+            size_block: ("notional_limit" | "order_limit" | "price_tick") | null;
+            /** Spread Bps */
+            spread_bps: number;
+            /** Symbol */
+            symbol: string;
+            /** Target Shares */
+            target_shares: string;
+        };
         /** Problem */
         Problem: {
             /** Code */
@@ -670,6 +825,47 @@ export interface components {
              * @constant
              */
             schema_version: "1.0.0";
+        };
+        /**
+         * Rehearsal
+         * @description Independent simulations, separate from both the forecast and broker ledger.
+         */
+        Rehearsal: {
+            /**
+             * Decision
+             * @default NO_GO
+             * @constant
+             */
+            decision: "NO_GO";
+            /**
+             * Environment
+             * @default historical-simulation
+             * @constant
+             */
+            environment: "historical-simulation";
+            limits: components["schemas"]["Limits"];
+            /**
+             * Order Authorized
+             * @default false
+             * @constant
+             */
+            order_authorized: false;
+            /** Results */
+            results: components["schemas"]["RuleResult"][];
+            /**
+             * Schema Version
+             * @default rule-rehearsal-1
+             * @constant
+             */
+            schema_version: "rule-rehearsal-1";
+            /** Sessions */
+            sessions: number;
+        };
+        /** ReplayView */
+        ReplayView: {
+            /** Artifact */
+            artifact: string;
+            simulation: components["schemas"]["Rehearsal"];
         };
         /** ResearchEvidence */
         ResearchEvidence: {
@@ -836,6 +1032,73 @@ export interface components {
              * @default 0.5
              */
             turnover_cap: number;
+        };
+        /**
+         * RoundTrip
+         * @description A derived result only. Raw bars and account fields remain private.
+         */
+        RoundTrip: {
+            /** Cost */
+            cost: number;
+            /**
+             * Entry
+             * Format: date-time
+             */
+            entry: string;
+            /**
+             * Exit
+             * Format: date-time
+             */
+            exit: string;
+            /** Gross */
+            gross: number;
+            /** Net */
+            net: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "signal" | "close";
+        };
+        /** RuleResult */
+        RuleResult: {
+            /** Budget Blocks */
+            budget_blocks: number;
+            /** Costs */
+            costs: number;
+            /** Decisions */
+            decisions: number;
+            /** Double Cost Net */
+            double_cost_net: number;
+            /** Drawdown */
+            drawdown: number;
+            /** Gross */
+            gross: number;
+            /** Halted */
+            halted: ("gap" | "exit_limit" | "loss_limit") | null;
+            /** Missing */
+            missing: number;
+            /** Net */
+            net: number;
+            /** Open Since */
+            open_since: string | null;
+            /** Passive Net */
+            passive_net: number | null;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "momentum" | "mean_reversion";
+            /** Size Blocks */
+            size_blocks: number;
+            /** Symbol */
+            symbol: string;
+            /** Trades */
+            trades: components["schemas"]["RoundTrip"][];
+            /** Triple Cost Net */
+            triple_cost_net: number;
+            /** Turnover */
+            turnover: number;
         };
         /** SeedAssignment */
         SeedAssignment: {
@@ -2281,6 +2544,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    paper_rehearsal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplayView"];
                 };
             };
             /** @description Bad Request */

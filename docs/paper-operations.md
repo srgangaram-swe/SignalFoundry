@@ -18,45 +18,91 @@ Create two generic-password items in macOS Keychain Access, with service
 repository file, browser form or chat. Broker environment variables are refused.
 The worker reads these two items with a five-second credential lookup deadline.
 
-Copy `configs/paper.example.json` under ignored `var/`, retain `enabled: false`,
-and choose a prospective research plan before acquiring data. The example is a
-schema example, not a selected trading universe or a profitable strategy. Each
-command below uses an explicit config and state root:
+Use a fresh private directory. Leave `enabled` false. The example below
+uses AAPL, MSFT and SPY. To check one-share sizing for BAC, F and T,
+use [the other disabled example](../configs/paper-observation.example.json)
+instead and substitute those symbols throughout. Pick a plan before
+acquiring history. Neither example has passed strategy qualification.
 
 ```bash
 umask 077
 mkdir -p var
-cp -n configs/paper.example.json var/paper-config.json
-chmod 600 var/paper-config.json
-uv run signal-foundry --paper-config var/paper-config.json \
-  --paper-state var/paper-probe paper initialize
-uv run signal-foundry --paper-config var/paper-config.json \
-  --paper-state var/paper-probe paper probe
+checks=$(mktemp -d var/paper-checks.XXXXXXXX)
+cp configs/paper.example.json "$checks/config.json"
+chmod 600 "$checks/config.json"
+probe_profile() {
+  uv run signal-foundry --paper-config "$checks/config.json" \
+    --paper-state "$checks/probe" paper "$@"
+}
+probe_profile initialize
+probe_profile probe
 ```
 
-`probe` returns a digest of the paper account ID. The local status records when
-the clock was checked, market hours, account match and restrictions. The first
-probe against the example's all-zero digest should report a mismatch. Confirm
-the dedicated account independently, then put its digest in a new local
-configuration. Keep the original file and probe journal together. Use a **new**
-state root after binding. Leave `enabled` false for data, training and preview.
-An independently qualified submission campaign needs a separately frozen root
-with `enabled` true and reviewed limits. That switch alone grants no authority.
-Changing enabled, candidate, plan, limits, account or root Python code invalidates
-the frozen identity. Keep the probe root; do not rewrite its history.
-
-Use the following explicit prefix for subsequent commands (ordinary shell
-function, containing no credentials). First save the bound configuration to
-`var/paper-bound.json` with mode 0600.
+With no keys, stop after `initialize`. Use the [offline desk](trading-desk.md)
+for inspection. The first `probe` checks restrictions and the exchange clock.
+Expect an account mismatch against the example's all-zero digest. Keep the
+returned digest private. In a real Terminal, open your Alpaca **paper**
+dashboard and find the account number. Run this in the same shell.
 
 ```bash
+probe_profile bind --file "$checks/bound.json"
+```
+
+Enter the paper account number at the hidden prompt. Never enter an API
+key there. The worker compares a digest with the number from a fresh
+[account read](https://docs.alpaca.markets/us/reference/getaccount-1).
+It refuses restrictions, positions, working orders, stale clock data,
+noninteractive input and existing output paths. Success creates a new
+0600 profile with the matching account ID digest. Submission and cancellation
+remain disabled. Keep the unbound profile and journal together.
+
+Use a **new** journal for the bound account. Save the directory name
+printed below so you can restore `checks` in another shell.
+
+```bash
+printf '%s\n' "$checks"
 paper() {
-  uv run signal-foundry --paper-config var/paper-bound.json \
-    --paper-state var/paper-campaign paper "$@"
+  uv run signal-foundry --paper-config "$checks/bound.json" \
+    --paper-state "$checks/observation" paper "$@"
 }
 paper initialize
 paper probe
 paper status
+```
+
+Start the controls at [Paper controls](http://127.0.0.1:8765/nexus#intraday)
+with the same paths. Opening the page only reads local state. If port 8765
+is occupied, add `--port 8783` after `--nexus` and use that port in the URL.
+
+```bash
+uv run signal-foundry --paper-config "$checks/bound.json" \
+  --paper-state "$checks/observation" serve --nexus
+```
+
+### Check the rule before a session
+
+Choose **Check rule and limits**, or use the command below after stopping
+the web server with Control-C. A check can run without a trained model. Use a
+regular session later than the study interval. With the example window the
+first opportunity is 09:50 Eastern, once 20 complete minutes are available.
+
+```bash
+paper preflight --symbol AAPL
+```
+
+This reads the bound account, open orders, exchange clock, calendar,
+[completed minute bars](https://docs.alpaca.markets/us/reference/stockbars)
+and [latest quote](https://docs.alpaca.markets/us/reference/stocklatestquotesingle-1).
+Inspect the held and target shares, estimated value, spread, open orders
+and size warnings. The quote must still be fresh when the check finishes.
+An expired snapshot is historical. No check records an intent, supplies a
+qualification decision or changes an order. The decision path checks the
+account, risk and prices again. The last ten local intents appear separately.
+An unknown fill stays unknown until reconciliation.
+
+### Acquire the planned history
+
+```bash
 paper acquire --symbol AAPL
 paper acquire --symbol MSFT
 paper acquire --symbol SPY
@@ -108,13 +154,18 @@ missing bar, zero volume, wide spread, stale quote or minute rollover blocks
 the observation. Check the clock, feed entitlement and full window first.
 Never substitute an old quote to make a check pass.
 
-`probe`, `acquire` and `preview` use read-only broker calls. A successful
+`probe`, `bind`, `preflight`, `acquire` and `preview` use read-only broker calls. A successful
 check shows what that account could read at that instant. Neither a forecast
 nor a profitable simulation can qualify, start or change a paper strategy.
 Alpaca's [paper trading guide](https://docs.alpaca.markets/us/docs/paper-trading)
 explains the differences between simulated and real fills.
 
 ## Research and qualification
+
+The [desk rehearsal](trading-desk.md) runs with `train`. It tests each
+rule separately with a processing delay, capped order count and an early
+exit window. The older `paper research` comparison below has a different
+execution convention. Keep the two sets of results separate.
 
 The momentum and mean-reversion candidates compare the last completed close with
 a rolling window mean. Replay executes a signal at the **next** minute open,
@@ -168,6 +219,14 @@ submission. Verified dossier versions are preserved immutably on renewal.
 
 ## Operate, inspect and stop
 
+The observation profile above cannot run a submission campaign. The
+following commands describe an independently reviewed campaign only.
+Use a separate frozen configuration and journal, with approved limits
+and a matching dossier. Changing the enabled flag, candidate, plan,
+limits, account or source code invalidates an existing binding. Define
+`paper` again with the approved paths. Enabling the profile alone gives
+no permission to start. Never edit a running configuration in place.
+
 ```bash
 paper qualify
 paper start
@@ -179,7 +238,7 @@ paper record-session
 paper campaign
 ```
 
-`start` binds a dedicated flat paper account. `run` explicitly performs 1–390
+`start` records the baseline for a dedicated flat paper account. `run` explicitly performs 1–390
 minute iterations across the frozen symbols, never a daemon or automatic startup.
 An overrun, error or interrupt persists a stop; uncertain orders are not retried.
 Normal completion returns to the operator. Begin only after the full causal
@@ -190,7 +249,7 @@ minutes, but limit-order nonfill can leave exposure that requires operator actio
 To use the same service from Nexus:
 
 ```bash
-uv run signal-foundry --paper-config var/paper-bound.json \
+uv run signal-foundry --paper-config var/approved-campaign.json \
   --paper-state var/paper-campaign serve --nexus
 ```
 
@@ -252,7 +311,7 @@ review, baseline and capital checklist remain separate unmet obligations.
 | Input | ≤4 MiB provider response/artifact; bounded strict JSON and Decimal strings |
 | Exposure | Whole-share target; supported fractional partial-fill residuals retained; long/flat only |
 | Limits | ≤10,000 USD gross, ≤1,000 USD loss ceiling; lower configured values apply |
-| Orders | 1–1,000 total intents per root; default 100, never reset automatically |
+| Orders | 1–1,000 total intents per journal, default 100. A buy reserves one exit per open symbol, including the new position. Partial fills can require more slots |
 | Freshness | Clock ≤5 seconds; quotes ≤configured 1–30 seconds; account ≤15 seconds at dispatch |
 | Journal | 64 MiB, 100,000 events with stop reserve; 256 artifacts / 512 MiB |
 

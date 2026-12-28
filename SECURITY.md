@@ -44,6 +44,21 @@ reads the paper clock and current data and never submits an order. The server
 retains the last successful snapshot with its timestamp. Check the timestamp
 before interpreting it. A stale snapshot cannot authorize submission.
 
+The [trading desk](docs/adr/0005-rule-rehearsal.md) reads a saved
+simulation through a separate GET. It never dispatches a broker operation.
+Account binding requires an interactive Terminal and a new private output
+file. Only a digest of the independently entered account number crosses
+the local worker pipe. Treat digests as private identifiers. A check can
+fail even when the credentials work, for example if the account has
+working orders. Never publish a probe response or pass keys in a command.
+
+Transport defaults to GET. A disabled profile cannot submit or cancel.
+An enabled profile scopes POST to a single decision worker and DELETE to a
+separate cancellation worker. Checks cannot inherit either permission.
+The local stop remains independent of broker access. No control here
+revokes requests already in flight or prevents the operator from using
+credentials outside this application.
+
 Only an unclaimed paper intent can cross the submission transport. The
 request must reproduce the saved symbol, direction, quantity, price and
 client ID. SQLite records the single dispatch attempt before the HTTP body

@@ -29,6 +29,7 @@ from signal_foundry.http_security import LocalBoundary
 from signal_foundry.manager import Manager
 from signal_foundry.nexus import NexusBundle, mount
 from signal_foundry.trading.models import PaperStatus
+from signal_foundry.trading.rehearsal import ReplayView
 from signal_foundry.trading.service import (
     Action,
     PaperResult,
@@ -37,6 +38,7 @@ from signal_foundry.trading.service import (
     StudyService,
     unavailable,
 )
+from signal_foundry.trading.study import read_replay
 
 BODY_SCHEMA = {
     "requestBody": {
@@ -140,6 +142,21 @@ def create_app(
     def paper_status(request: Request) -> PaperStatus:
         service: PaperService | StudyService | None = request.app.state.paper
         return service.status() if service else unavailable()
+
+    @app.get(
+        "/api/v1/paper/rehearsal",
+        response_model=ReplayView,
+        operation_id="paper_rehearsal",
+    )
+    def paper_rehearsal(request: Request) -> ReplayView:
+        service: PaperService | StudyService | None = request.app.state.paper
+        if service is None:
+            raise FoundryError(
+                "paper_unavailable",
+                "Choose a minute study or paper configuration.",
+                409,
+            )
+        return read_replay(service.root, service.state, service.config)
 
     @app.post("/api/v1/paper", response_model=PaperResult, operation_id="paper_action")
     def paper_action(request: Request, action: Action) -> PaperResult:

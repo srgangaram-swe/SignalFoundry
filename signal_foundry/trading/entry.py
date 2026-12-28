@@ -33,9 +33,16 @@ class Request(Record):
     config_identity: Digest
     offline: bool
     action: Action
+    expected_number: Digest | None = None
 
 
-def _paper(engine: Engine, action: Action, directory: Path) -> PaperResult:
+def _paper(
+    engine: Engine,
+    action: Action,
+    directory: Path,
+    *,
+    expected_number: str | None = None,
+) -> PaperResult:
     journal = engine.journal
     artifact = account_digest = None
     symbol = action.symbol or ""
@@ -44,7 +51,9 @@ def _paper(engine: Engine, action: Action, directory: Path) -> PaperResult:
     else:
         engine.bound()
         if action.operation == "probe":
-            account_digest = engine.probe()
+            account_digest = engine.probe(expected_number=expected_number)
+        elif action.operation == "preflight":
+            engine.preflight(symbol)
         elif action.operation == "acquire":
             engine.acquire(symbol)
             artifact = journal.get(f"dataset/{symbol}")
@@ -99,7 +108,22 @@ def _operate(journal: Journal, request: Request) -> PaperResult:
         raise FoundryError(
             "paper_identity", "Reload the changed local configuration.", 409
         )
-    return _paper(Engine(root, journal, config), request.action, path.parent)
+    # The worker admits at most one verb. A check, preview or binding cannot
+    # inherit submission authority from another operation in the same journal.
+    operation = request.action.operation
+    engine = Engine(
+        root,
+        journal,
+        config,
+        write=(
+            "POST"
+            if operation == "cycle"
+            else "DELETE" if operation == "cancel" else None
+        ),
+    )
+    return _paper(
+        engine, request.action, path.parent, expected_number=request.expected_number
+    )
 
 
 def main() -> int:

@@ -18,7 +18,7 @@ const tally = (n: number, unit: string) =>
   count.format(n) + " " + unit + (n === 1 ? "" : "s");
 
 // A small simulated gain or loss should never look like a flat day.
-function dollars(value: number) {
+export function dollars(value: number) {
   if (value === 0) return usd.format(0);
   return (Math.abs(value) < 0.01 ? subCent : usd).format(value);
 }
@@ -40,7 +40,7 @@ const timestamp = new Intl.DateTimeFormat("en-US", {
 });
 
 const date = (iso: string) => eastern.format(new Date(iso));
-const stamp = (iso: string) => timestamp.format(new Date(iso));
+export const stamp = (iso: string) => timestamp.format(new Date(iso));
 const bps = (value: number) => value.toFixed(3);
 
 function difference(row: Row) {

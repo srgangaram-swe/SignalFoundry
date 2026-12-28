@@ -4,6 +4,9 @@ Start here to train on local data without an account. The workstation fits
 one small model per instrument and compares it with predicting zero return.
 It also estimates how much a one-share trade would have earned or lost
 after costs. **This is historical simulation.** No order leaves this mode.
+The same run saves a [separate rule rehearsal](trading-desk.md).
+It answers a different question. A fixed rule can enter even when the
+model forecasts no return large enough to cover its cost threshold.
 
 ## Run on your own data
 
@@ -46,7 +49,7 @@ uv run signal-foundry --state var/analysis \
   --minute-study var/minutes/study.json serve --nexus
 ```
 
-Open [Intraday](http://127.0.0.1:8765/nexus#intraday). Choose a symbol to see
+Open [Model study](http://127.0.0.1:8765/nexus#intraday). Choose a symbol to see
 training, validation and test errors, trading costs and recent sessions.
 **Verify by replay** reads the files again and compares the report hash.
 Stop the server with Control-C. The next launch can read the saved report.

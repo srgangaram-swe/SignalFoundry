@@ -12,3 +12,4 @@ export declare function isAuditTrail(value: unknown): value is Resolved<componen
 export declare function isProblem(value: unknown): value is Resolved<components["schemas"]["Problem"]>;
 export declare function isPaperStatus(value: unknown): value is Resolved<components["schemas"]["PaperStatus"]>;
 export declare function isPaperResult(value: unknown): value is Resolved<components["schemas"]["PaperResult"]>;
+export declare function isReplayView(value: unknown): value is Resolved<components["schemas"]["ReplayView"]>;

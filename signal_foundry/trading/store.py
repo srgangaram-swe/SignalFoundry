@@ -261,6 +261,14 @@ class Journal:
             raise FoundryError("paper_integrity", "Artifact digest differs.")
         return decode(payload, 4 << 20)
 
+    def recent_orders(self) -> list[str]:
+        """Newest local intents first. Updates preserve the original rowid."""
+        rows = self.connection.execute(
+            "SELECT key FROM state WHERE key LIKE 'order/%' "
+            "ORDER BY rowid DESC LIMIT 10"
+        )
+        return [row[0] for row in rows]
+
     def order_keys(self) -> list[str]:
         rows = self.connection.execute(
             "SELECT key FROM state WHERE key LIKE 'order/%' ORDER BY key LIMIT 1001"

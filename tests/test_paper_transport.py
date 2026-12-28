@@ -67,7 +67,7 @@ def wire(tmp_path, monkeypatch):
         return connection
 
     monkeypatch.setattr(module.http.client, "HTTPSConnection", connect)
-    transport = HTTPS(journal, Credentials("testkey", "testsecret"))
+    transport = HTTPS(journal, Credentials("testkey", "testsecret"), write="POST")
     yield transport, connection, hosts
     journal.close()
 
@@ -232,7 +232,8 @@ def test_not_found_lookup_cancel_and_bounds(wire):
         is None
     )
     connection.response = Response(204)
-    assert transport.request("paper", "DELETE", "/v2/orders/one") is None
+    cancellation = HTTPS(transport.journal, transport.keys, write="DELETE")
+    assert cancellation.request("paper", "DELETE", "/v2/orders/" + "a" * 36) is None
     connection.response = Response(200, encoding="gzip")
     with pytest.raises(FoundryError, match="provider_encoding"):
         transport.request("paper", "GET", "/v2/account")

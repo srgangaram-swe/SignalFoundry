@@ -78,6 +78,7 @@ export const offline: PaperStatus = {
   account_observed_at: null,
   positions: [],
   live_authorized: false,
+  desk: null,
   workbench: minutes,
 };
 export const trained: PaperStatus = {

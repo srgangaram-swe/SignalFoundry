@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../src/App";
 import { ApiError, ResearchClient, type PaperStatus } from "../src/api";
 import { PaperConsole } from "../src/PaperConsole";
+import { readyDesk } from "./deskFixture";
 import { catalog } from "./fixtures";
 import {
   connected,
@@ -213,7 +214,12 @@ describe("Historical minutes and read-only inference", () => {
     expect(screen.getByText("-$4.20")).toBeInTheDocument();
   });
   it("requires review for the chosen symbol and reconciliation after uncertainty", async () => {
-    const state = { ...connected, enabled: true, state: "ready" };
+    const state = {
+      ...connected,
+      enabled: true,
+      state: "ready",
+      desk: readyDesk,
+    };
     const client = display(state);
     const user = userEvent.setup();
     const mock = vi

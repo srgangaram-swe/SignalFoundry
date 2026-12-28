@@ -2,6 +2,7 @@
 import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
+export type ReplayView = Resolved<components["schemas"]["ReplayView"]>;
 export type PaperStatus = Resolved<components["schemas"]["PaperStatus"]>;
 export type PaperResult = Resolved<components["schemas"]["PaperResult"]>;
 export type PaperAction = Resolved<components["schemas"]["Action"]>;
@@ -200,6 +201,10 @@ async function boundedJson(
 export class ResearchClient {
   async paperStatus(signal: AbortSignal): Promise<PaperStatus> {
     return this.request("paper", guards.isPaperStatus, signal);
+  }
+
+  async rehearsal(signal: AbortSignal): Promise<ReplayView> {
+    return this.request("paper/rehearsal", guards.isReplayView, signal);
   }
 
   async paperAction(

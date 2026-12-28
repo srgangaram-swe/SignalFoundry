@@ -53,6 +53,7 @@ test("paper fixture remains legible and stoppable at both viewport widths", asyn
     account_observed_at: "2026-09-08T15:00:00Z",
     positions: [{ symbol: "AAA", quantity: "1", market_value: "101" }],
     live_authorized: false,
+    desk: null,
     workbench: null,
   };
   await page.route("**/api/v1/catalog", (route) =>

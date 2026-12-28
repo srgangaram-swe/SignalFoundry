@@ -8,8 +8,10 @@ Requests are never retried here, especially when submission outcome is unknown.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import http.client
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -126,7 +128,14 @@ def submission(intent: Intent) -> dict[str, object]:
 class HTTPS:
     """Fixed TLS hosts, no proxy/redirect/cookie handling, 32 requests per worker."""
 
-    def __init__(self, journal: Journal, keys: Credentials) -> None:
+    def __init__(
+        self,
+        journal: Journal,
+        keys: Credentials,
+        *,
+        write: Literal["POST", "DELETE"] | None = None,
+    ) -> None:
+        self._write = write
         self.journal = journal
         self.keys = keys
         self.deadline = time.monotonic() + 25
@@ -181,6 +190,20 @@ class HTTPS:
             raise FoundryError("transport_policy", "Unsupported provider operation.")
         if not path.startswith("/v2/") or any(c in path for c in "?#\\\r\n"):
             raise FoundryError("transport_policy", "Invalid provider path.")
+        if method != "GET" and (
+            method != self._write
+            or (
+                method == "DELETE"
+                and (
+                    query
+                    or body
+                    or not re.fullmatch(r"/v2/orders/[a-fA-F0-9-]{36}", path)
+                )
+            )
+        ):
+            raise FoundryError(
+                "transport_policy", "This operation has no such write authority."
+            )
         if host == "data" and method != "GET":
             raise FoundryError("transport_policy", "Market data is read-only.")
         remaining = self.deadline - time.monotonic()
@@ -313,9 +336,23 @@ class Alpaca:
             }
         )
 
-    def account(self) -> Account:
+    def account(self, *, expected_number: str | None = None) -> Account:
         observed_at = datetime.now(UTC)
         value = self.transport.request("paper", "GET", "/v2/account")
+        if expected_number is not None:
+            number = value.get("account_number")
+            if (
+                not isinstance(number, str)
+                or not 1 <= len(number) <= 64
+                or not hmac.compare_digest(
+                    hashlib.sha256(number.encode()).hexdigest(), expected_number
+                )
+            ):
+                raise FoundryError(
+                    "account_identity",
+                    "Cannot verify the dedicated paper account number.",
+                    409,
+                )
         rows = self.transport.request("paper", "GET", "/v2/positions")
         if not isinstance(rows, list) or len(rows) > 100 or value["currency"] != "USD":
             raise FoundryError(

@@ -13,13 +13,13 @@ export function App({
 }: {
   readonly client?: ResearchClient;
 }) {
-  const [paperOpen, setPaperOpen] = useState(
-    () => window.location.hash === "#intraday",
+  const [paperOpen, setPaperOpen] = useState(() =>
+    ["#intraday", "#trading", "#setup"].includes(window.location.hash),
   );
   useEffect(() => {
     function followLink() {
-      if (!location.hash || location.hash === "#intraday") {
-        setPaperOpen(location.hash === "#intraday");
+      if (["", "#intraday", "#trading", "#setup"].includes(location.hash)) {
+        setPaperOpen(Boolean(location.hash));
       }
     }
     window.addEventListener("hashchange", followLink);

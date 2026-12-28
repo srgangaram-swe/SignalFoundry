@@ -16,9 +16,11 @@ from signal_foundry.manager import Manager
 from signal_foundry.nexus import load_bundle
 from signal_foundry.runner import Runner
 from signal_foundry.store import Store
+from signal_foundry.trading.binding import bind_disabled
 from signal_foundry.trading.service import Action, PaperService, StudyService
 from signal_foundry.trading.session import run_session
 from signal_foundry.trading.store import Journal
+from signal_foundry.trading.study import read_replay
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("catalog")
     commands.add_parser("example", help="Print the complete default synthetic request")
     commands.add_parser("study", help="Train and evaluate the local minute study")
+    commands.add_parser("rehearsal", help="Read the saved historical rule simulations")
     paper = commands.add_parser(
         "paper", help="Explicit bounded Alpaca paper/data operations"
     )
@@ -60,6 +63,8 @@ def main(argv: list[str] | None = None) -> int:
             "status",
             "initialize",
             "probe",
+            "preflight",
+            "bind",
             "acquire",
             "train",
             "preview",
@@ -115,10 +120,32 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return PaperService(args.root, args.paper_state, args.paper_config)
 
+        if args.command == "rehearsal":
+            source: PaperService | StudyService = (
+                paper_factory() if args.paper_config else study_factory()
+            )
+            print(
+                encode(
+                    read_replay(source.root, source.state, source.config).wire()
+                ).decode()
+            )
+            return 0
+
         if args.command == "paper":
             service = paper_factory()
             if args.operation == "status":
                 print(encode(service.status().wire()).decode())
+            elif args.operation == "bind":
+                bind_disabled(service, args.file)
+                print(
+                    encode(
+                        {
+                            "bound": True,
+                            "enabled": False,
+                            "next": "initialize_new_paper_state",
+                        }
+                    ).decode()
+                )
             elif args.operation == "run":
                 print(encode(run_session(service, args.cycles).wire()).decode())
             elif args.operation in {"show-artifact", "import-evidence", "audit"}:

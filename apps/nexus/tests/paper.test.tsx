@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, ResearchClient, type PaperStatus } from "../src/api";
 import { PaperConsole } from "../src/PaperConsole";
+import { readyDesk } from "./deskFixture";
 
 const status: PaperStatus = {
   environment: "alpaca-paper",
@@ -22,6 +23,7 @@ const status: PaperStatus = {
   last_action: "none",
   paper_sessions: 0,
   live_authorized: false,
+  desk: readyDesk,
   workbench: null,
   cash: null,
   equity: null,

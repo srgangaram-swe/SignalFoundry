@@ -21,7 +21,15 @@ It binds only to loopback. API-only `serve` remains supported. Rebuild after
 changing the OpenAPI contract. Startup rejects stale, corrupt, extra or
 symlinked assets.
 
-For the intraday view, open `http://127.0.0.1:8765/nexus#intraday` or
+For the [trading desk](trading-desk.md), open
+`http://127.0.0.1:8765/nexus#trading`. Select a rule and instrument. Use
+Home, End or the arrow keys on the slider to check cumulative gross and
+net dollars at a closed trade. The ledger shows eight trades per page.
+Each change of instrument or rule resets the cursor and page. With no
+fills the desk explains which limits fired. It never draws a made-up
+price path. Use `#setup` to see the next step for the current local profile.
+
+For model training or paper controls, open `http://127.0.0.1:8765/nexus#intraday` or
 choose **Open paper operations** at the bottom of the daily workspace.
 **Daily research** returns to the existing form. The server command selects
 [local minute training](intraday.md) or [Alpaca paper mode](paper-operations.md).
