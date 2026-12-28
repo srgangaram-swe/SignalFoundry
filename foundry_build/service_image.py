@@ -19,11 +19,31 @@ _EXPORT = (
   .
 docker image load --input "$archive"
 docker image inspect --format '{{.Id}}' "$@TAG@"
+docker run --rm --read-only --network none --cap-drop ALL \
+  --security-opt no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \
+  --entrypoint python "$@TAG@" -c 'import quant_platform.service.entrypoint'
 """
 )
 _BIND = r"""revision="$(git rev-parse --verify HEAD)"
 [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
 echo "SERVICE_REVISION=$revision" >> "$GITHUB_ENV"
+recipe="$RUNNER_TEMP/Service.Dockerfile"
+python3 -I - "$recipe" <<'PY'
+import hashlib, pathlib, sys
+source = pathlib.Path("Dockerfile").read_bytes()
+before = "56dd78cb1bd8b1e05f3d3d911a80757642ecd8ed6965353e10a7c66abfbb20f3"
+after = "2e40da36970cb66b9a3c4968afa77e16641919e353f7903381aee8e1702d0249"
+last = b"    && chmod -R go-w /opt/venv /app/src"
+fix = b" \\\n    && find /app/src -type d -exec chmod 0555 {} +"
+recipe = source.replace(last, last + fix)
+hashes = hashlib.sha256(source).hexdigest(), hashlib.sha256(recipe).hexdigest()
+if hashes != (before, after):
+    sys.exit("unreviewed service recipe")
+with open(sys.argv[1], "xb") as file:
+    file.write(recipe)
+print("Upstream and assembly Dockerfile SHA256:", before, after)
+PY
+echo "SERVICE_RECIPE=$recipe" >> "$GITHUB_ENV"
 """
 _SCAN = r"""scan_checkout="$RUNNER_TEMP/service-source"
 git clone --quiet --no-local --no-tags --single-branch . "$scan_checkout"
@@ -170,7 +190,9 @@ def _clean(command: str, suffix: str) -> str:
         for line in preamble.splitlines()
     ):
         raise ValueError("unexpected service build preamble")
-    build = invocation + rest
+    # The 0444 source COPY must leave parent directories searchable by UID
+    # 10001. Bind both recipes and change directory permissions only.
+    build = invocation + ' --file "$SERVICE_RECIPE"' + rest
     return (
         "set -euo pipefail\n"
         f'archive="$RUNNER_TEMP/service-{suffix.lower()}.tar"\n'

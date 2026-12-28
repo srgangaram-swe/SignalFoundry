@@ -914,57 +914,47 @@ jobs:
       run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Establish deterministic build and secret-canary inputs
       shell: bash
-      run: 'set -euo pipefail
-
-        source_date_epoch="$(git show -s --format=%ct HEAD)"
-
-        [[ "$source_date_epoch" =~ ^[0-9]{9,12}$ ]]
-
-        canary="SF_CONTAINER_CANARY_$(openssl rand -hex 32)"
-
-        echo "::add-mask::$canary"
-
-        echo "SOURCE_DATE_EPOCH=$source_date_epoch" >> "$GITHUB_ENV"
-
-        echo "SERVICE_SECRET_CANARY=$canary" >> "$GITHUB_ENV"
-
-        evidence_dir="$RUNNER_TEMP/service-evidence"
-
-        mkdir -p "$evidence_dir"
-
-        chmod 0700 "$evidence_dir"
-
-        echo "EVIDENCE_DIR=$evidence_dir" >> "$GITHUB_ENV"
-
-        revision="$(git rev-parse --verify HEAD)"
-
-        [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-
-        echo "SERVICE_REVISION=$revision" >> "$GITHUB_ENV"
-
-        '
+      run: "set -euo pipefail\nsource_date_epoch=\"$(git show -s --format=%ct HEAD)\"\n[[ \"$source_date_epoch\"\
+        \ =~ ^[0-9]{9,12}$ ]]\ncanary=\"SF_CONTAINER_CANARY_$(openssl rand -hex 32)\"\necho \"::add-mask::$canary\"\
+        \necho \"SOURCE_DATE_EPOCH=$source_date_epoch\" >> \"$GITHUB_ENV\"\necho \"SERVICE_SECRET_CANARY=$canary\"\
+        \ >> \"$GITHUB_ENV\"\nevidence_dir=\"$RUNNER_TEMP/service-evidence\"\nmkdir -p \"$evidence_dir\"\
+        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nrevision=\"\
+        $(git rev-parse --verify HEAD)\"\n[[ \"$revision\" =~ ^[a-f0-9]{40}$ ]]\necho \"SERVICE_REVISION=$revision\"\
+        \ >> \"$GITHUB_ENV\"\nrecipe=\"$RUNNER_TEMP/Service.Dockerfile\"\npython3 -I - \"$recipe\" <<'PY'\n\
+        import hashlib, pathlib, sys\nsource = pathlib.Path(\"Dockerfile\").read_bytes()\nbefore = \"\
+        56dd78cb1bd8b1e05f3d3d911a80757642ecd8ed6965353e10a7c66abfbb20f3\"\nafter = \"2e40da36970cb66b9a3c4968afa77e16641919e353f7903381aee8e1702d0249\"\
+        \nlast = b\"    && chmod -R go-w /opt/venv /app/src\"\nfix = b\" \\\\\\n    && find /app/src -type\
+        \ d -exec chmod 0555 {} +\"\nrecipe = source.replace(last, last + fix)\nhashes = hashlib.sha256(source).hexdigest(),\
+        \ hashlib.sha256(recipe).hexdigest()\nif hashes != (before, after):\n    sys.exit(\"unreviewed\
+        \ service recipe\")\nwith open(sys.argv[1], \"xb\") as file:\n    file.write(recipe)\nprint(\"\
+        Upstream and assembly Dockerfile SHA256:\", before, after)\nPY\necho \"SERVICE_RECIPE=$recipe\"\
+        \ >> \"$GITHUB_ENV\"\n"
     - name: Validate Compose contract
       shell: bash
       run: "set -euo pipefail\nSIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\" \\\n  docker\
         \ compose config --quiet\n"
     - name: Build clean service image A without cache
       shell: bash
-      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker buildx build \\\n  --platform\
-        \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
-        \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
-        \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_A\"\
-        \ \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\" \\\n\
-        \  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\
-        \n"
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker buildx build --file \"$SERVICE_RECIPE\"\
+        \ \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache\
+        \ \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg\
+        \ \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
+        \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
+        \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
+        $SERVICE_IMAGE_A\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_A\"\
+        \ -c 'import quant_platform.service.entrypoint'\n"
     - name: Build clean service image B without cache
       shell: bash
-      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker buildx build \\\n  --platform\
-        \ \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false\
-        \ \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\"\
-        \ \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\" \\\n  --tag \"$SERVICE_IMAGE_B\"\
-        \ \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\" \\\n\
-        \  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_B\"\
-        \n"
+      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker buildx build --file \"$SERVICE_RECIPE\"\
+        \ \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache\
+        \ \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg\
+        \ \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
+        \ \\\n  --tag \"$SERVICE_IMAGE_B\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
+        \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
+        $SERVICE_IMAGE_B\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_B\"\
+        \ -c 'import quant_platform.service.entrypoint'\n"
     - name: Build clean CLI compatibility and size reference
       shell: bash
       run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\

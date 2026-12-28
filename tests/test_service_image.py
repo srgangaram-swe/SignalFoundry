@@ -1,5 +1,7 @@
 """Keep the clean builds, runtime and scanner on one content identity."""
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -23,7 +25,9 @@ def test_archive_identity_and_full_verification() -> None:
         assert "type=docker,oci-mediatypes=true,dest=$archive" in step
         assert "rewrite-timestamp=true" in step
         assert 'docker image load --input "$archive"' in step
-        assert step.count(f"$SERVICE_IMAGE_{suffix}") == 2
+        assert '--file "$SERVICE_RECIPE"' in step
+        assert step.count(f"$SERVICE_IMAGE_{suffix}") == 3
+        assert "import quant_platform.service.entrypoint" in step
     combined = "\n".join(scripts.values())
     assert "$GITHUB_SHA" not in combined
     assert combined.count('--source-revision "$SERVICE_REVISION"') == 2
@@ -71,3 +75,26 @@ def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
             )
     with pytest.raises(ValueError, match="unexpected"):
         adapt_service(job, "packages/signalattice")
+
+
+def test_recipe_is_pinned_and_only_makes_source_directories_searchable(
+    tmp_path: Path,
+) -> None:
+    job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
+    step = next(
+        s["run"]
+        for s in job["steps"]
+        if s.get("name", "").startswith("Establish deterministic")
+    )
+    path = ROOT / "packages/signalattice/Dockerfile"
+    fragment = step.split("<<'PY'\n")[-1].split("\nPY\n")[0]
+    original = path.read_bytes()
+    recipe = tmp_path / "Service.Dockerfile"
+    command = [sys.executable, "-I", "-c", fragment, str(recipe)]
+    subprocess.run(command, cwd=path.parent, check=True, timeout=5)
+    derived = recipe.read_bytes()
+    delta = b" \\\n    && find /app/src -type d -exec chmod 0555 {} +"
+    assert derived.count(delta) == 1 and derived.replace(delta, b"") == original
+    (tmp_path / "Dockerfile").write_bytes(original + b"\n")
+    denied = subprocess.run(command, cwd=tmp_path, capture_output=True, timeout=5)
+    assert denied.returncode != 0 and b"unreviewed service recipe" in denied.stderr
