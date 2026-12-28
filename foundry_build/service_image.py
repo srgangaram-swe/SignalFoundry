@@ -56,6 +56,56 @@ YAML
 )
 compose config --quiet
 """
+_LOCK = """    mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
+    if mode != "delete":
+        raise RuntimeError("unexpected journal mode")
+    connection.execute("PRAGMA locking_mode=EXCLUSIVE")
+    connection.execute("BEGIN EXCLUSIVE")
+"""
+_WAL_LOCK = """    connection.execute("PRAGMA locking_mode=EXCLUSIVE")
+    if connection.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+        raise RuntimeError("the service requires WAL")
+    connection.execute("BEGIN EXCLUSIVE")
+"""
+_REOPEN = """    connection.close()
+    probe = sqlite3.connect(
+        (root / "registry" / "registry.sqlite3").as_uri() + "?mode=ro",
+        uri=True, isolation_level=None, timeout=2.0,
+    )
+    try:
+        if probe.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+            raise RuntimeError("WAL recovery failed")
+    finally:
+        probe.close()
+    ready.unlink(missing_ok=True)
+"""
+_OLD_DB = (
+    "connection=sqlite3.connect('/registry/registry.sqlite3', "
+    "isolation_level=None, timeout=2.0); "
+    "mode=connection.execute('PRAGMA journal_mode=DELETE').fetchone()[0]; "
+    "connection.close(); raise SystemExit(0 if mode == 'delete' else 1)"
+)
+_READ_DB = (
+    "connection=sqlite3.connect('file:/registry/registry.sqlite3?mode=ro', "
+    "uri=True, isolation_level=None, timeout=2.0); "
+    "mode=connection.execute('PRAGMA journal_mode').fetchone()[0]; "
+    "connection.close(); raise SystemExit(0 if mode == 'wal' else 1)"
+)
+_UP = "compose up --no-build --detach --wait --wait-timeout 35 service"
+_DIAGNOSE = _UP + r""" || {
+  # Never publish container logs. Classify common startup failures only.
+  compose logs --no-log-prefix --tail 32 service 2>&1 | python -c '
+import sys
+log = sys.stdin.buffer.read(16384)
+for category in ("ModuleNotFoundError", "PermissionError", "ImportError",
+                 "FileNotFoundError", "OSError", "ValueError", "RuntimeError",
+                 "signalattice-service", "Traceback"):
+    if category.encode() in log:
+        print("service startup failure category: " + category)
+        break
+'
+  exit 1
+}"""
 
 
 def _compose(script: str) -> str:
@@ -68,6 +118,13 @@ def _compose(script: str) -> str:
     cleanup = "  compose down --remove-orphans >/dev/null 2>&1 || true"
     edits = (
         (_SKELETON, _FRESH),
+        # A read-only container cannot create WAL sidecars. A mode=ro reader
+        # on the fixture host opens them before boot and after the lock holder
+        # exits. Set EXCLUSIVE before the first WAL read to block other readers.
+        (_OLD_DB, _READ_DB),
+        (_LOCK, _WAL_LOCK),
+        ("    connection.close()\n    ready.unlink(missing_ok=True)\n", _REOPEN),
+        (_UP, _DIAGNOSE),
         (_ENV, _FILE),
         (
             "compose() {",

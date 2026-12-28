@@ -37,6 +37,14 @@ def test_archive_identity_and_full_verification() -> None:
     assert 'rm -f "$canary_dir/key" "$canary_dir/source.yml"' in runtime
     assert 'SIGNALATTICE_REGISTRY_DIGEST_KEY="$SERVICE_SECRET_CANARY"' not in runtime
     assert "hmac.compare_digest(secret,expected)" in runtime
+    assert "PRAGMA journal_mode=DELETE" not in runtime
+    assert runtime.count("?mode=ro") == 2
+    assert 'connection.execute("BEGIN EXCLUSIVE")' in runtime
+    assert "WAL recovery failed" in runtime
+    assert (
+        "raise RuntimeError" in runtime and 'ready_code != "registry_busy"' in runtime
+    )
+    assert "test -f" in runtime and "runtime-saturation.json" in runtime
     assert 'docker compose -f docker-compose.yml -f "$canary_dir/source.yml"' in runtime
     assert 'mkdir -m 0700 "$runtime_root/registry"' in runtime
     assert '"/state/cas"' in runtime or "'/state/cas'" in runtime
