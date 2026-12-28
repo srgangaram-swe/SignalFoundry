@@ -33,6 +33,8 @@ def test_healthy_locked_recovered(tmp_path: Path) -> None:
         if step.get("name", "").startswith("Exercise read-only")
     )
     subprocess.run(["bash", "-n"], input=runtime, text=True, timeout=5, check=True)
+    assert 'docker run --rm --interactive --name "$lock_container"' in runtime
+    assert '[[ "$exit_code" == 0 ]]' in runtime
     db = tmp_path / "registry" / "registry.sqlite3"
     db.parent.mkdir()
     connection = sqlite3.connect(db, isolation_level=None)

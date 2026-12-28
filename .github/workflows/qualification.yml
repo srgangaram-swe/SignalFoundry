@@ -1037,37 +1037,37 @@ jobs:
         \ result={'schema_version':1,'result':'passed','secret_environment_present':'SIGNALATTICE_REGISTRY_DIGEST_KEY'\
         \ in os.environ,'secret_file':{'regular':stat.S_ISREG(secret_stat.st_mode),'uid':secret_stat.st_uid,'gid':secret_stat.st_gid,'mode':stat.S_IMODE(secret_stat.st_mode),'nlink':secret_stat.st_nlink,'matches_source':hmac.compare_digest(secret,expected)},'socket':{'socket':stat.S_ISSOCK(socket_stat.st_mode),'uid':socket_stat.st_uid,'gid':socket_stat.st_gid,'mode':stat.S_IMODE(socket_stat.st_mode)},'socket_parent':{'directory':stat.S_ISDIR(parent_stat.st_mode),'uid':parent_stat.st_uid,'gid':parent_stat.st_gid,'mode':stat.S_IMODE(parent_stat.st_mode)}};\
         \ print(json.dumps(result,sort_keys=True,separators=(',',':')))\" \\\n  > \"$EVIDENCE_DIR/runtime-probe.json\"\
-        \n\nlock_container=\"${compose_project}-sqlite-lock\"\ndocker run --rm --name \"$lock_container\"\
-        \ \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt\
-        \ no-new-privileges \\\n  --pids-limit 16 \\\n  --memory 128m \\\n  --cpus 0.25 \\\n  --tmpfs\
-        \ /tmp:rw,noexec,nosuid,nodev,size=1048576,mode=1770,uid=10001,gid=10001 \\\n  --mount \"type=bind,src=$runtime_root,dst=/state\"\
-        \ \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\" - > \"$EVIDENCE_DIR/lock-helper.log\" 2>&1 <<'PY'\
-        \ &\nimport sqlite3\nimport time\nfrom pathlib import Path\n\nroot = Path(\"/state\")\nready =\
-        \ root / \"sqlite-lock-ready\"\nready.unlink(missing_ok=True)\nconnection = sqlite3.connect(\n\
-        \    root / \"registry\" / \"registry.sqlite3\",\n    isolation_level=None,\n    timeout=2.0,\n\
-        )\ntry:\n    connection.execute(\"PRAGMA locking_mode=EXCLUSIVE\")\n    if connection.execute(\"\
-        PRAGMA journal_mode\").fetchone()[0] != \"wal\":\n        raise RuntimeError(\"the service requires\
-        \ WAL\")\n    connection.execute(\"BEGIN EXCLUSIVE\")\n    ready.write_text(\"locked\\n\", encoding=\"\
-        ascii\")\n    ready.chmod(0o600)\n    time.sleep(5.0)\nfinally:\n    if connection.in_transaction:\n\
-        \        connection.rollback()\n    connection.close()\n    probe = sqlite3.connect(\n       \
-        \ (root / \"registry\" / \"registry.sqlite3\").as_uri() + \"?mode=ro\",\n        uri=True, isolation_level=None,\
-        \ timeout=2.0,\n    )\n    try:\n        if probe.execute(\"PRAGMA journal_mode\").fetchone()[0]\
-        \ != \"wal\":\n            raise RuntimeError(\"WAL recovery failed\")\n    finally:\n       \
-        \ probe.close()\n    ready.unlink(missing_ok=True)\nPY\nlock_pid=\"$!\"\nlock_deadline=\"$((SECONDS\
-        \ + 8))\"\nwhile ! sudo test -f \"$runtime_root/sqlite-lock-ready\"; do\n  if ! kill -0 \"$lock_pid\"\
-        \ 2>/dev/null; then\n    echo \"bounded SQLite lock helper failed\" >&2\n    exit 1\n  fi\n  if\
-        \ (( SECONDS >= lock_deadline )); then\n    echo \"bounded SQLite lock helper timed out\" >&2\n\
-        \    exit 1\n  fi\n  sleep 0.05\ndone\n\ndocker exec --interactive \"$container_id\" python -\
-        \ \\\n  > \"$EVIDENCE_DIR/runtime-saturation.json\" <<'PY'\nimport asyncio\nimport collections\n\
-        import json\nimport time\nfrom pathlib import Path\n\nSOCKET_PATH = \"/run/signalattice/api.sock\"\
-        \nSUBMITTED = 48\n\n\ndef current_pids() -> tuple[int, int]:\n    for root in (Path(\"/sys/fs/cgroup\"\
-        ), Path(\"/sys/fs/cgroup/pids\")):\n        current_path = root / \"pids.current\"\n        maximum_path\
-        \ = root / \"pids.max\"\n        if current_path.is_file() and maximum_path.is_file():\n     \
-        \       current = int(current_path.read_text(encoding=\"ascii\").strip())\n            maximum\
-        \ = int(maximum_path.read_text(encoding=\"ascii\").strip())\n            return current, maximum\n\
-        \    raise RuntimeError(\"PID controller is unavailable\")\n\n\nasync def request(\n    path:\
-        \ str,\n) -> tuple[int, str | None, bool | None, str | None, float]:\n    started = time.perf_counter_ns()\n\
-        \    reader, writer = await asyncio.wait_for(\n        asyncio.open_unix_connection(SOCKET_PATH),\
+        \n\nlock_container=\"${compose_project}-sqlite-lock\"\ndocker run --rm --interactive --name \"\
+        $lock_container\" \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop\
+        \ ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 16 \\\n  --memory 128m \\\n  --cpus\
+        \ 0.25 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1048576,mode=1770,uid=10001,gid=10001 \\\
+        \n  --mount \"type=bind,src=$runtime_root,dst=/state\" \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\"\
+        \ - > \"$EVIDENCE_DIR/lock-helper.log\" 2>&1 <<'PY' &\nimport sqlite3\nimport time\nfrom pathlib\
+        \ import Path\n\nroot = Path(\"/state\")\nready = root / \"sqlite-lock-ready\"\nready.unlink(missing_ok=True)\n\
+        connection = sqlite3.connect(\n    root / \"registry\" / \"registry.sqlite3\",\n    isolation_level=None,\n\
+        \    timeout=2.0,\n)\ntry:\n    connection.execute(\"PRAGMA locking_mode=EXCLUSIVE\")\n    if\
+        \ connection.execute(\"PRAGMA journal_mode\").fetchone()[0] != \"wal\":\n        raise RuntimeError(\"\
+        the service requires WAL\")\n    connection.execute(\"BEGIN EXCLUSIVE\")\n    ready.write_text(\"\
+        locked\\n\", encoding=\"ascii\")\n    ready.chmod(0o600)\n    time.sleep(5.0)\nfinally:\n    if\
+        \ connection.in_transaction:\n        connection.rollback()\n    connection.close()\n    probe\
+        \ = sqlite3.connect(\n        (root / \"registry\" / \"registry.sqlite3\").as_uri() + \"?mode=ro\"\
+        ,\n        uri=True, isolation_level=None, timeout=2.0,\n    )\n    try:\n        if probe.execute(\"\
+        PRAGMA journal_mode\").fetchone()[0] != \"wal\":\n            raise RuntimeError(\"WAL recovery\
+        \ failed\")\n    finally:\n        probe.close()\n    ready.unlink(missing_ok=True)\nPY\nlock_pid=\"\
+        $!\"\nlock_deadline=\"$((SECONDS + 8))\"\nwhile ! sudo test -f \"$runtime_root/sqlite-lock-ready\"\
+        ; do\n  if ! kill -0 \"$lock_pid\" 2>/dev/null; then\n    echo \"bounded SQLite lock helper failed\"\
+        \ >&2\n    exit 1\n  fi\n  if (( SECONDS >= lock_deadline )); then\n    echo \"bounded SQLite\
+        \ lock helper timed out\" >&2\n    exit 1\n  fi\n  sleep 0.05\ndone\n\ndocker exec --interactive\
+        \ \"$container_id\" python - \\\n  > \"$EVIDENCE_DIR/runtime-saturation.json\" <<'PY'\nimport\
+        \ asyncio\nimport collections\nimport json\nimport time\nfrom pathlib import Path\n\nSOCKET_PATH\
+        \ = \"/run/signalattice/api.sock\"\nSUBMITTED = 48\n\n\ndef current_pids() -> tuple[int, int]:\n\
+        \    for root in (Path(\"/sys/fs/cgroup\"), Path(\"/sys/fs/cgroup/pids\")):\n        current_path\
+        \ = root / \"pids.current\"\n        maximum_path = root / \"pids.max\"\n        if current_path.is_file()\
+        \ and maximum_path.is_file():\n            current = int(current_path.read_text(encoding=\"ascii\"\
+        ).strip())\n            maximum = int(maximum_path.read_text(encoding=\"ascii\").strip())\n  \
+        \          return current, maximum\n    raise RuntimeError(\"PID controller is unavailable\")\n\
+        \n\nasync def request(\n    path: str,\n) -> tuple[int, str | None, bool | None, str | None, float]:\n\
+        \    started = time.perf_counter_ns()\n    reader, writer = await asyncio.wait_for(\n        asyncio.open_unix_connection(SOCKET_PATH),\
         \ timeout=1.0\n    )\n    try:\n        writer.write(\n            f\"GET {path} HTTP/1.1\\r\\\
         nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\".encode(\n                \"ascii\"\n   \
         \         )\n        )\n        await writer.drain()\n        response = bytearray()\n       \
@@ -1130,21 +1130,21 @@ jobs:
         \ not None\n        or ready_status != 503\n        or ready_code != \"registry_busy\"\n     \
         \   or ready_retryable is not True\n        or ready_retry_after != \"1\"\n        or live_latency\
         \ > 250.0\n        or ready_latency > 1_000.0\n        or peak > 60\n    ):\n        raise RuntimeError(\"\
-        container saturation or reserved probe contract failed\")\n    return {\n        \"data_problem_code_counts\"\
-        : dict(sorted(problem_codes.items())),\n        \"data_status_counts\": dict(sorted(counts.items())),\n\
-        \        \"docker_healthcheck_recovered\": False,\n        \"liveness_latency_ms\": live_latency,\n\
-        \        \"liveness_status\": live_status,\n        \"pids_headroom\": maximum - peak,\n     \
-        \   \"pids_limit\": maximum,\n        \"pids_peak\": peak,\n        \"readiness_code\": ready_code,\n\
-        \        \"readiness_latency_ms\": ready_latency,\n        \"readiness_retry_after_seconds\":\
-        \ int(ready_retry_after),\n        \"readiness_retryable\": ready_retryable,\n        \"readiness_status\"\
-        : ready_status,\n        \"result\": \"passed\",\n        \"schema_version\": 1,\n        \"submitted_requests\"\
-        : SUBMITTED,\n    }\n\n\nprint(json.dumps(asyncio.run(main()), sort_keys=True, separators=(\"\
-        ,\", \":\")))\nPY\nchmod 0600 \"$EVIDENCE_DIR/runtime-saturation.json\"\nwait \"$lock_pid\"\n\
-        lock_pid=\"\"\nlock_container=\"\"\n\nhealth_deadline=\"$((SECONDS + 30))\"\nhealth_recovered=\"\
-        false\"\nwhile (( SECONDS < health_deadline )); do\n  read -r health_status health_end health_exit\
-        \ < <(\n    docker container inspect \"$container_id\" | python -c \\\n      \"import json,sys;\
-        \ health=json.load(sys.stdin)[0]['State']['Health']; logs=health.get('Log',[]); last=logs[-1]\
-        \ if logs else {}; print(health.get('Status',''), last.get('End',''), last.get('ExitCode',''))\"\
+        container saturation or reserved probe contract failed\", dict(counts), live_status, ready_status,\
+        \ live_latency, ready_latency, peak)\n    return {\n        \"data_problem_code_counts\": dict(sorted(problem_codes.items())),\n\
+        \        \"data_status_counts\": dict(sorted(counts.items())),\n        \"docker_healthcheck_recovered\"\
+        : False,\n        \"liveness_latency_ms\": live_latency,\n        \"liveness_status\": live_status,\n\
+        \        \"pids_headroom\": maximum - peak,\n        \"pids_limit\": maximum,\n        \"pids_peak\"\
+        : peak,\n        \"readiness_code\": ready_code,\n        \"readiness_latency_ms\": ready_latency,\n\
+        \        \"readiness_retry_after_seconds\": int(ready_retry_after),\n        \"readiness_retryable\"\
+        : ready_retryable,\n        \"readiness_status\": ready_status,\n        \"result\": \"passed\"\
+        ,\n        \"schema_version\": 1,\n        \"submitted_requests\": SUBMITTED,\n    }\n\n\nprint(json.dumps(asyncio.run(main()),\
+        \ sort_keys=True, separators=(\",\", \":\")))\nPY\nchmod 0600 \"$EVIDENCE_DIR/runtime-saturation.json\"\
+        \nwait \"$lock_pid\"\nlock_pid=\"\"\nlock_container=\"\"\n\nhealth_deadline=\"$((SECONDS + 30))\"\
+        \nhealth_recovered=\"false\"\nwhile (( SECONDS < health_deadline )); do\n  read -r health_status\
+        \ health_end health_exit < <(\n    docker container inspect \"$container_id\" | python -c \\\n\
+        \      \"import json,sys; health=json.load(sys.stdin)[0]['State']['Health']; logs=health.get('Log',[]);\
+        \ last=logs[-1] if logs else {}; print(health.get('Status',''), last.get('End',''), last.get('ExitCode',''))\"\
         \n  )\n  if [[ \"$health_status\" == \"healthy\" && \"$health_end\" != \"$baseline_health_end\"\
         \ && \"$health_exit\" == \"0\" ]]; then\n    health_recovered=\"true\"\n    break\n  fi\n  sleep\
         \ 1\ndone\n[[ \"$health_recovered\" == \"true\" ]]\n\npython - \"$EVIDENCE_DIR/runtime-saturation.json\"\
@@ -1157,7 +1157,8 @@ jobs:
         \ --saturation \"$EVIDENCE_DIR/runtime-saturation.json\" \\\n  --canary-env SERVICE_SECRET_CANARY\
         \ \\\n  --summary \"$EVIDENCE_DIR/runtime-summary.json\"\n\nstarted=\"$(date +%s)\"\ncompose stop\
         \ --timeout 15 service >/dev/null\nelapsed=\"$(( $(date +%s) - started ))\"\n[[ \"$elapsed\" -le\
-        \ 16 ]]\n[[ \"$(docker inspect --format '{{.State.ExitCode}}' \"$container_id\")\" == 0 ]]\n"
+        \ 16 ]]\nexit_code=\"$(docker inspect --format '{{.State.ExitCode}}' \"$container_id\")\"\necho\
+        \ \"Compose stop returned $exit_code after $elapsed seconds\"\n[[ \"$exit_code\" == 0 ]]\n"
     - name: Export one immutable scanner input without daemon delegation
       shell: bash
       run: "set -euo pipefail\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\nmkdir -p \"$scan_root\"\n\

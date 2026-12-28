@@ -142,9 +142,29 @@ def _compose(script: str) -> str:
         # on the fixture host opens them before boot and after the lock holder
         # exits. Set EXCLUSIVE before the first WAL read to block other readers.
         (_OLD_DB, _READ_DB),
+        # docker run drops the Python program on stdin without --interactive.
+        (
+            'docker run --rm --name "$lock_container"',
+            'docker run --rm --interactive --name "$lock_container"',
+        ),
         (_LOCK, _WAL_LOCK),
         ("    connection.close()\n    ready.unlink(missing_ok=True)\n", _REOPEN),
         (_UP, _DIAGNOSE),
+        (
+            "[[ \"$(docker inspect --format '{{.State.ExitCode}}' "
+            '"$container_id")" == 0 ]]',
+            "exit_code=\"$(docker inspect --format '{{.State.ExitCode}}' "
+            '"$container_id")"\n'
+            'echo "Compose stop returned $exit_code after $elapsed seconds"\n'
+            '[[ "$exit_code" == 0 ]]',
+        ),
+        (
+            '        raise RuntimeError("container saturation or reserved '
+            'probe contract failed")',
+            '        raise RuntimeError("container saturation or reserved '
+            'probe contract failed", dict(counts), '
+            "live_status, ready_status, live_latency, ready_latency, peak)",
+        ),
         (_ENV, _FILE),
         (
             "compose() {",
