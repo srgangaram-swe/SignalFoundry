@@ -66,9 +66,9 @@ is installed; no warning filter or compatibility gate was weakened. See
 
 Local checks are not remote CI. The MR records the exact head, local suite result
 and remote check URLs. Protected `assembly`, `alphaforge`, `signalattice` and
-`security` gates must all pass before merge. The previously documented,
-non-required Signalattice #67 container metadata failure remains visible and is
-not resolved or relabelled by this API work.
+`security` gates must all pass before merge. At the time of this report,
+Signalattice #67 was a separate check. The [current release procedure](qualification.md)
+requires the service image job.
 
 ## Measured local resource behavior
 

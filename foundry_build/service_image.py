@@ -24,33 +24,55 @@ docker run --rm --read-only --network none --cap-drop ALL \
   --entrypoint python "$@TAG@" -c 'import quant_platform.service.entrypoint'
 """
 )
-_BIND = r"""revision="$(git rev-parse --verify HEAD)"
-[[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-echo "SERVICE_REVISION=$revision" >> "$GITHUB_ENV"
-recipe="$RUNNER_TEMP/Service.Dockerfile"
-python3 -I - "$recipe" <<'PY'
-import hashlib, pathlib, sys
-source = pathlib.Path("Dockerfile").read_bytes()
-before = "56dd78cb1bd8b1e05f3d3d911a80757642ecd8ed6965353e10a7c66abfbb20f3"
-after = "2e40da36970cb66b9a3c4968afa77e16641919e353f7903381aee8e1702d0249"
-last = b"    && chmod -R go-w /opt/venv /app/src"
-fix = b" \\\n    && find /app/src -type d -exec chmod 0555 {} +"
-recipe = source.replace(last, last + fix)
-hashes = hashlib.sha256(source).hexdigest(), hashlib.sha256(recipe).hexdigest()
-if hashes != (before, after):
-    sys.exit("unreviewed service recipe")
-with open(sys.argv[1], "xb") as file:
-    file.write(recipe)
-print("Upstream and assembly Dockerfile SHA256:", before, after)
-PY
-echo "SERVICE_RECIPE=$recipe" >> "$GITHUB_ENV"
+_BIND = r"""source_dir="$RUNNER_TEMP/service-source"
+patch="$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch"
+before=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768
+after=dfad369d04d9bb5d391cb380b593ba3b70cf8c87
+digest=8dc4a49eba44e588c5d7003010988faee8f4387eeb04e5d42b4b08bf73b1b214
+[[ "$(sha256sum < "$patch" | cut -d' ' -f1)" == "$digest" ]]
+[[ "$(git rev-parse HEAD)" == "$before" && ! -e "$source_dir" ]]
+export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
+git -c core.hooksPath=/dev/null clone --quiet --no-local --no-tags \
+  --single-branch . "$source_dir"
+cd "$source_dir"
+[[ "$(git rev-parse HEAD)" == "$before" ]]
+git remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git
+git -c core.hooksPath=/dev/null switch --quiet -c fix/verified-service
+git -c core.hooksPath=/dev/null -c user.name=srgangaram-swe \
+  -c user.email=204621581+srgangaram-swe@users.noreply.github.com \
+  am --committer-date-is-author-date --no-3way "$patch"
+[[ "$(git rev-parse HEAD)" == "$after" && "$(git rev-parse HEAD^)" == "$before" ]]
+[[ -z "$(git status --porcelain --untracked-files=all)" ]]
+echo "Service source: $before + reviewed patch = $after"
+echo "SERVICE_SOURCE=$source_dir" >> "$GITHUB_ENV"
+echo "SERVICE_REVISION=$after" >> "$GITHUB_ENV"
+echo "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"
 """
-_SCAN = r"""scan_checkout="$RUNNER_TEMP/service-source"
-git clone --quiet --no-local --no-tags --single-branch . "$scan_checkout"
-git -C "$scan_checkout" remote set-url origin "$(git remote get-url origin)"
-[[ "$(git -C "$scan_checkout" rev-parse HEAD)" == "$SERVICE_REVISION" ]]
-[[ -z "$(git -C "$scan_checkout" status --porcelain --untracked-files=all)" ]]
-echo "SERVICE_SOURCE=$scan_checkout" >> "$GITHUB_ENV"
+_SCAN = r"""[[ "$(git rev-parse HEAD)" == "$SERVICE_REVISION" ]]
+[[ -z "$(git status --porcelain --untracked-files=all)" ]]
+"""
+_BURST = """    tasks = [
+        asyncio.create_task(request("/api/v1/runs?page_size=1"))
+        for _ in range(SUBMITTED)
+    ]
+    peak, maximum = current_pids()
+    deadline = time.monotonic() + 1.0
+"""
+_SATURATE = """    # Fill the 24 data slots before contending for them. A single
+    # simultaneous burst can trip the 32-connection cap on every request.
+    def burst(count):
+        return [asyncio.create_task(request("/api/v1/runs?page_size=1"))
+                for _ in range(count)]
+
+    deadline = time.monotonic() + 1.0
+    tasks = burst(24)
+    peak, maximum = current_pids()
+    while time.monotonic() < deadline and peak < 26:
+        await asyncio.sleep(0.001)
+        peak = max(peak, current_pids()[0])
+    if peak < 26 or any(task.done() for task in tasks):
+        raise RuntimeError("data slots did not saturate under the lock", peak)
+    tasks.extend(burst(SUBMITTED - len(tasks)))
 """
 _SKELETON = r"""mkdir -p \
   "$runtime_root/registry" \
@@ -148,6 +170,7 @@ def _compose(script: str) -> str:
             'docker run --rm --interactive --name "$lock_container"',
         ),
         (_LOCK, _WAL_LOCK),
+        (_BURST, _SATURATE),
         ("    connection.close()\n    ready.unlink(missing_ok=True)\n", _REOPEN),
         (_UP, _DIAGNOSE),
         (
@@ -210,8 +233,7 @@ def _clean(command: str, suffix: str) -> str:
         for line in preamble.splitlines()
     ):
         raise ValueError("unexpected service build preamble")
-    # The 0444 source COPY must leave parent directories searchable by UID
-    # 10001. Bind both recipes and change directory permissions only.
+    # Use the recipe from the same immutable source revision as the scans.
     build = invocation + ' --file "$SERVICE_RECIPE"' + rest
     return (
         "set -euo pipefail\n"
@@ -221,11 +243,11 @@ def _clean(command: str, suffix: str) -> str:
 
 
 def adapt_service(job: dict[str, Any], prefix: str) -> None:
-    """Bind sources, build labels and scans to the package's verified Git HEAD.
+    """Bind sources, build labels and scans to one reproducible service commit.
 
     A package-local .git file points outside a container's mount namespace.
-    Scan a clean, independent clone of that commit, with its own object store.
-    The original verifier still checks both scanner metadata and checkout state.
+    Build and scan a clean clone with the reviewed service patch applied.
+    The preserved tree and its own tests remain unchanged.
     """
     for step in job["steps"]:
         if step.get("uses", "").startswith("docker/setup-buildx-action@"):
@@ -249,7 +271,23 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     verify = steps["Fail closed on SBOM and scanner evidence"]
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):
         raise ValueError("unexpected service scan root")
-    scan["run"] = (
-        "set -euo pipefail\n" + _SCAN + scan["run"].replace(mount, "$scan_checkout")
+    scan["run"] = _SCAN + scan["run"].removeprefix("set -euo pipefail\n")
+    # Run the verifier, test runner, canary checks and scanner over the same
+    # derived files, leaving the original package checkout untouched.
+    prepared = False
+    for step in job["steps"]:
+        if prepared and "run" in step:
+            command = step["run"].removeprefix("set -euo pipefail\n")
+            step["run"] = 'set -euo pipefail\ncd "$SERVICE_SOURCE"\n' + command.replace(
+                mount, "$SERVICE_SOURCE"
+            )
+        if step is bind:
+            prepared = True
+    job["steps"].insert(
+        job["steps"].index(bind) + 1,
+        {
+            "name": "Test the derived service and its source-bound measurements",
+            "shell": "bash",
+            "run": 'bash "$GITHUB_WORKSPACE/foundry_build/check_service.sh"',
+        },
     )
-    verify["run"] = verify["run"].replace(mount, "$SERVICE_SOURCE")

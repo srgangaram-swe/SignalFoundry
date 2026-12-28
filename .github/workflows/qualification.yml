@@ -918,27 +918,34 @@ jobs:
         \ =~ ^[0-9]{9,12}$ ]]\ncanary=\"SF_CONTAINER_CANARY_$(openssl rand -hex 32)\"\necho \"::add-mask::$canary\"\
         \necho \"SOURCE_DATE_EPOCH=$source_date_epoch\" >> \"$GITHUB_ENV\"\necho \"SERVICE_SECRET_CANARY=$canary\"\
         \ >> \"$GITHUB_ENV\"\nevidence_dir=\"$RUNNER_TEMP/service-evidence\"\nmkdir -p \"$evidence_dir\"\
-        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nrevision=\"\
-        $(git rev-parse --verify HEAD)\"\n[[ \"$revision\" =~ ^[a-f0-9]{40}$ ]]\necho \"SERVICE_REVISION=$revision\"\
-        \ >> \"$GITHUB_ENV\"\nrecipe=\"$RUNNER_TEMP/Service.Dockerfile\"\npython3 -I - \"$recipe\" <<'PY'\n\
-        import hashlib, pathlib, sys\nsource = pathlib.Path(\"Dockerfile\").read_bytes()\nbefore = \"\
-        56dd78cb1bd8b1e05f3d3d911a80757642ecd8ed6965353e10a7c66abfbb20f3\"\nafter = \"2e40da36970cb66b9a3c4968afa77e16641919e353f7903381aee8e1702d0249\"\
-        \nlast = b\"    && chmod -R go-w /opt/venv /app/src\"\nfix = b\" \\\\\\n    && find /app/src -type\
-        \ d -exec chmod 0555 {} +\"\nrecipe = source.replace(last, last + fix)\nhashes = hashlib.sha256(source).hexdigest(),\
-        \ hashlib.sha256(recipe).hexdigest()\nif hashes != (before, after):\n    sys.exit(\"unreviewed\
-        \ service recipe\")\nwith open(sys.argv[1], \"xb\") as file:\n    file.write(recipe)\nprint(\"\
-        Upstream and assembly Dockerfile SHA256:\", before, after)\nPY\necho \"SERVICE_RECIPE=$recipe\"\
-        \ >> \"$GITHUB_ENV\"\n"
+        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nsource_dir=\"\
+        $RUNNER_TEMP/service-source\"\npatch=\"$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch\"\
+        \nbefore=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768\nafter=dfad369d04d9bb5d391cb380b593ba3b70cf8c87\n\
+        digest=8dc4a49eba44e588c5d7003010988faee8f4387eeb04e5d42b4b08bf73b1b214\n[[ \"$(sha256sum < \"\
+        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]]\n[[ \"$(git rev-parse HEAD)\" == \"$before\" &&\
+        \ ! -e \"$source_dir\" ]]\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\ngit -c core.hooksPath=/dev/null\
+        \ clone --quiet --no-local --no-tags \\\n  --single-branch . \"$source_dir\"\ncd \"$source_dir\"\
+        \n[[ \"$(git rev-parse HEAD)\" == \"$before\" ]]\ngit remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git\n\
+        git -c core.hooksPath=/dev/null switch --quiet -c fix/verified-service\ngit -c core.hooksPath=/dev/null\
+        \ -c user.name=srgangaram-swe \\\n  -c user.email=204621581+srgangaram-swe@users.noreply.github.com\
+        \ \\\n  am --committer-date-is-author-date --no-3way \"$patch\"\n[[ \"$(git rev-parse HEAD)\"\
+        \ == \"$after\" && \"$(git rev-parse HEAD^)\" == \"$before\" ]]\n[[ -z \"$(git status --porcelain\
+        \ --untracked-files=all)\" ]]\necho \"Service source: $before + reviewed patch = $after\"\necho\
+        \ \"SERVICE_SOURCE=$source_dir\" >> \"$GITHUB_ENV\"\necho \"SERVICE_REVISION=$after\" >> \"$GITHUB_ENV\"\
+        \necho \"SERVICE_RECIPE=$source_dir/Dockerfile\" >> \"$GITHUB_ENV\"\n"
+    - name: Test the derived service and its source-bound measurements
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/foundry_build/check_service.sh"
     - name: Validate Compose contract
       shell: bash
-      run: "set -euo pipefail\nSIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\" \\\n  docker\
-        \ compose config --quiet\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nSIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\"\
+        \ \\\n  docker compose config --quiet\n"
     - name: Build clean service image A without cache
       shell: bash
-      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker buildx build --file \"$SERVICE_RECIPE\"\
-        \ \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache\
-        \ \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg\
-        \ \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker\
+        \ buildx build --file \"$SERVICE_RECIPE\" \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
+        \ service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
         \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
         \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
         $SERVICE_IMAGE_A\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
@@ -946,10 +953,10 @@ jobs:
         \ -c 'import quant_platform.service.entrypoint'\n"
     - name: Build clean service image B without cache
       shell: bash
-      run: "set -euo pipefail\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker buildx build --file \"$SERVICE_RECIPE\"\
-        \ \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\n  --pull \\\n  --no-cache\
-        \ \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg\
-        \ \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker\
+        \ buildx build --file \"$SERVICE_RECIPE\" \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
+        \ service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
         \ \\\n  --tag \"$SERVICE_IMAGE_B\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
         \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
         $SERVICE_IMAGE_B\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
@@ -957,44 +964,45 @@ jobs:
         \ -c 'import quant_platform.service.entrypoint'\n"
     - name: Build clean CLI compatibility and size reference
       shell: bash
-      run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
-        \ cli \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --tag \"$CLI_IMAGE\" \\\n  --load \\\n\
-        \  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\"\
+        \ \\\n  --target cli \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg\
+        \ \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n\
+        \  --tag \"$CLI_IMAGE\" \\\n  --load \\\n  .\n"
     - name: Build locked non-publishing canary test runner
       shell: bash
-      run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
-        \ test-runner \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --tag \"$TEST_IMAGE\" \\\n  --load \\\n\
-        \  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\"\
+        \ \\\n  --target test-runner \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg\
+        \ \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n\
+        \  --tag \"$TEST_IMAGE\" \\\n  --load \\\n  .\n"
     - name: Prove one marker absent across application disclosure boundaries
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 128 \\\n  --memory\
-        \ 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777 \\\n\
-        \  --env SERVICE_SECRET_CANARY \\\n  --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\"\
-        \ \\\n  \"$TEST_IMAGE\" \\\n  -m pytest -q -p no:cacheprovider \\\n  /workspace/tests/test_service_api.py::test_one_marker_is_absent_across_full_app_disclosure_boundaries\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
+        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  \"\
+        $TEST_IMAGE\" \\\n  -m pytest -q -p no:cacheprovider \\\n  /workspace/tests/test_service_api.py::test_one_marker_is_absent_across_full_app_disclosure_boundaries\n"
     - name: Inject the same marker through bounded malformed-input benchmark evidence
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user \"\
-        $(id -u):$(id -g)\" \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
-        \ 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
-        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --workdir /workspace \\\n  --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user \"$(id -u):$(id -g)\" \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
+        \ \\\n  --pids-limit 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
+        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --workdir /workspace \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\"\
         \ \\\n  --volume \"$EVIDENCE_DIR:/evidence\" \\\n  \"$TEST_IMAGE\" \\\n  scripts/benchmark_service_operability.py\
         \ \\\n  --output /evidence/service-canary-evidence.json\n"
     - name: Verify image parity, history, filesystem, and budgets
       shell: bash
-      run: "set -euo pipefail\npython scripts/verify_service_container.py container \\\n  --service-image-a\
-        \ \"$SERVICE_IMAGE_A\" \\\n  --service-image-b \"$SERVICE_IMAGE_B\" \\\n  --cli-image \"$CLI_IMAGE\"\
-        \ \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\"\
-        \ \\\n  --canary-env SERVICE_SECRET_CANARY \\\n  --source-revision \"$SERVICE_REVISION\" \\\n\
-        \  --summary \"$EVIDENCE_DIR/container-summary.json\"\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\npython scripts/verify_service_container.py container\
+        \ \\\n  --service-image-a \"$SERVICE_IMAGE_A\" \\\n  --service-image-b \"$SERVICE_IMAGE_B\" \\\
+        \n  --cli-image \"$CLI_IMAGE\" \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n\
+        \  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\" \\\n  --canary-env SERVICE_SECRET_CANARY\
+        \ \\\n  --source-revision \"$SERVICE_REVISION\" \\\n  --summary \"$EVIDENCE_DIR/container-summary.json\"\
+        \n"
     - name: Exercise read-only Compose service with a mounted test key
       shell: bash
-      run: "set -euo pipefail\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\ncompose_project=\"\
-        signalattice-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\nmkdir -m 0700 \"$runtime_root\"\nmkdir\
-        \ -m 0700 \"$runtime_root/registry\"\nsudo chown -R 10001:10001 \"$runtime_root\"\n\ncanary_dir=\"\
-        $(mktemp -d \"$RUNNER_TEMP/key.XXXXXXXX\")\"\ncompose() {\n  env \\\n    SIGNALATTICE_DIGEST_FILE=\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\
+        \ncompose_project=\"signalattice-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\nmkdir -m 0700 \"\
+        $runtime_root\"\nmkdir -m 0700 \"$runtime_root/registry\"\nsudo chown -R 10001:10001 \"$runtime_root\"\
+        \n\ncanary_dir=\"$(mktemp -d \"$RUNNER_TEMP/key.XXXXXXXX\")\"\ncompose() {\n  env \\\n    SIGNALATTICE_DIGEST_FILE=\"\
         $canary_dir/key\" \\\n    SIGNALATTICE_REGISTRY_DIR=\"$runtime_root/registry\" \\\n    SIGNALATTICE_CAS_DIR=\"\
         $runtime_root/cas\" \\\n    docker compose -f docker-compose.yml -f \"$canary_dir/source.yml\"\
         \ --project-name \"$compose_project\" \"$@\"\n}\nlock_container=\"\"\nlock_pid=\"\"\ncleanup()\
@@ -1107,12 +1115,17 @@ jobs:
         \ (\n            status,\n            problem_code,\n            retryable,\n            retry_after,\n\
         \            (time.perf_counter_ns() - started) / 1_000_000.0,\n        )\n    finally:\n    \
         \    writer.close()\n        await writer.wait_closed()\n\n\nasync def main() -> dict[str, object]:\n\
-        \    tasks = [\n        asyncio.create_task(request(\"/api/v1/runs?page_size=1\"))\n        for\
-        \ _ in range(SUBMITTED)\n    ]\n    peak, maximum = current_pids()\n    deadline = time.monotonic()\
-        \ + 1.0\n    saw_rejection = False\n    while time.monotonic() < deadline:\n        peak = max(peak,\
-        \ current_pids()[0])\n        for task in tasks:\n            if task.done() and not task.cancelled():\n\
-        \                saw_rejection = saw_rejection or task.result()[0] == 429\n        if saw_rejection\
-        \ and peak >= 26:\n            break\n        await asyncio.sleep(0.001)\n    if not saw_rejection\
+        \    # Fill the 24 data slots before contending for them. A single\n    # simultaneous burst can\
+        \ trip the 32-connection cap on every request.\n    def burst(count):\n        return [asyncio.create_task(request(\"\
+        /api/v1/runs?page_size=1\"))\n                for _ in range(count)]\n\n    deadline = time.monotonic()\
+        \ + 1.0\n    tasks = burst(24)\n    peak, maximum = current_pids()\n    while time.monotonic()\
+        \ < deadline and peak < 26:\n        await asyncio.sleep(0.001)\n        peak = max(peak, current_pids()[0])\n\
+        \    if peak < 26 or any(task.done() for task in tasks):\n        raise RuntimeError(\"data slots\
+        \ did not saturate under the lock\", peak)\n    tasks.extend(burst(SUBMITTED - len(tasks)))\n\
+        \    saw_rejection = False\n    while time.monotonic() < deadline:\n        peak = max(peak, current_pids()[0])\n\
+        \        for task in tasks:\n            if task.done() and not task.cancelled():\n          \
+        \      saw_rejection = saw_rejection or task.result()[0] == 429\n        if saw_rejection and\
+        \ peak >= 26:\n            break\n        await asyncio.sleep(0.001)\n    if not saw_rejection\
         \ or peak < 26 or maximum != 64:\n        raise RuntimeError(\"container did not reach the bounded\
         \ saturation profile\")\n\n    (\n        live_status,\n        live_code,\n        live_retryable,\n\
         \        live_retry_after,\n        live_latency,\n    ) = await request(\"/health/live\")\n \
@@ -1161,45 +1174,42 @@ jobs:
         \ \"Compose stop returned $exit_code after $elapsed seconds\"\n[[ \"$exit_code\" == 0 ]]\n"
     - name: Export one immutable scanner input without daemon delegation
       shell: bash
-      run: "set -euo pipefail\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\nmkdir -p \"$scan_root\"\n\
-        chmod 0700 \"$scan_root\"\ndocker image save --output \"$scan_root/service-image.tar\" \"$SERVICE_IMAGE_A\"\
-        \ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\" \"$scan_root/empty.trivyignore\"\
-        \narchive_bytes=\"$(stat --format=%s \"$scan_root/service-image.tar\")\"\n[[ \"$archive_bytes\"\
-        \ =~ ^[0-9]+$ ]]\n[[ \"$archive_bytes\" -le 1342177280 ]]\nmanifest_digest=\"$(python - \"$EVIDENCE_DIR/container-summary.json\"\
-        \ <<'PY'\nimport json\nimport sys\nfrom pathlib import Path\n\ndocument = json.loads(Path(sys.argv[1]).read_text(encoding=\"\
-        utf-8\"))\nvalue = document[\"oci_manifest_digest\"]\nif not isinstance(value, str) or len(value)\
-        \ != 71 or not value.startswith(\"sha256:\"):\n    raise SystemExit(1)\nprint(value)\nPY\n)\"\n\
-        echo \"SCAN_ROOT=$scan_root\" >> \"$GITHUB_ENV\"\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\"\
-        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\
-        \n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\n\
+        mkdir -p \"$scan_root\"\nchmod 0700 \"$scan_root\"\ndocker image save --output \"$scan_root/service-image.tar\"\
+        \ \"$SERVICE_IMAGE_A\"\ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\"\
+        \ \"$scan_root/empty.trivyignore\"\narchive_bytes=\"$(stat --format=%s \"$scan_root/service-image.tar\"\
+        )\"\n[[ \"$archive_bytes\" =~ ^[0-9]+$ ]]\n[[ \"$archive_bytes\" -le 1342177280 ]]\nmanifest_digest=\"\
+        $(python - \"$EVIDENCE_DIR/container-summary.json\" <<'PY'\nimport json\nimport sys\nfrom pathlib\
+        \ import Path\n\ndocument = json.loads(Path(sys.argv[1]).read_text(encoding=\"utf-8\"))\nvalue\
+        \ = document[\"oci_manifest_digest\"]\nif not isinstance(value, str) or len(value) != 71 or not\
+        \ value.startswith(\"sha256:\"):\n    raise SystemExit(1)\nprint(value)\nPY\n)\"\necho \"SCAN_ROOT=$scan_root\"\
+        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\" >> \"$GITHUB_ENV\"\necho\
+        \ \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\n"
     - name: Generate source- and image-bound SPDX 2.3 SBOM
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 64 \\\n  --memory\
-        \ 768m \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n\
-        \  --env SYFT_CHECK_FOR_APP_UPDATE=false \\\n  --env SYFT_CACHE_DIR=/tmp/syft \\\n  --volume \"\
-        $SCAN_ROOT:/scan:ro\" \\\n  \"$SYFT_IMAGE\" \\\n  scan docker-archive:/scan/service-image.tar\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 64 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --env SYFT_CHECK_FOR_APP_UPDATE=false \\\n  --env SYFT_CACHE_DIR=/tmp/syft \\\n  --volume\
+        \ \"$SCAN_ROOT:/scan:ro\" \\\n  \"$SYFT_IMAGE\" \\\n  scan docker-archive:/scan/service-image.tar\
         \ \\\n  --scope all-layers \\\n  --select-catalogers dpkg,python \\\n  --source-name \"$SERVICE_SBOM_IDENTITY\"\
         \ \\\n  --source-version \"$SERVICE_REVISION\" \\\n  --output spdx-json \\\n  > \"$EVIDENCE_DIR/service.spdx.json\"\
         \n"
     - name: Acquire the pinned vulnerability database without daemon authority
       shell: bash
-      run: "set -euo pipefail\nmkdir -p \"$RUNNER_TEMP/trivy-cache\"\nsudo chown -R 65532:65532 \"$RUNNER_TEMP/trivy-cache\"\
-        \ndocker run --rm \\\n  --network bridge \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop\
-        \ ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 64 \\\n  --memory 768m \\\n  --cpus\
-        \ 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
-        \ \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 10m \\\n  --disable-telemetry\
-        \ \\\n  --no-progress \\\n  --download-db-only\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nmkdir -p \"$RUNNER_TEMP/trivy-cache\"\nsudo chown\
+        \ -R 65532:65532 \"$RUNNER_TEMP/trivy-cache\"\ndocker run --rm \\\n  --network bridge \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 64 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n \
+        \ --cache-dir /cache \\\n  --timeout 10m \\\n  --disable-telemetry \\\n  --no-progress \\\n  --download-db-only\n"
     - name: Scan repository including fixed, unfixed, and suppressed findings
       shell: bash
-      run: "set -euo pipefail\nscan_checkout=\"$RUNNER_TEMP/service-source\"\ngit clone --quiet --no-local\
-        \ --no-tags --single-branch . \"$scan_checkout\"\ngit -C \"$scan_checkout\" remote set-url origin\
-        \ \"$(git remote get-url origin)\"\n[[ \"$(git -C \"$scan_checkout\" rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
-        \ ]]\n[[ -z \"$(git -C \"$scan_checkout\" status --porcelain --untracked-files=all)\" ]]\necho\
-        \ \"SERVICE_SOURCE=$scan_checkout\" >> \"$GITHUB_ENV\"\nset -euo pipefail\ndocker run --rm \\\n\
-        \  --network none \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt\
-        \ no-new-privileges \\\n  --pids-limit 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
-        \ \\\n  --volume \"$scan_checkout:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\n[[ \"$(git rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
+        \ ]]\n[[ -z \"$(git status --porcelain --untracked-files=all)\" ]]\ndocker run --rm \\\n  --network\
+        \ none \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
+        \ \\\n  --pids-limit 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
         \ \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"$TRIVY_IMAGE\" \\\n  filesystem \\\n  --cache-dir\
         \ /cache \\\n  --timeout 15m \\\n  --disable-telemetry \\\n  --skip-version-check \\\n  --skip-db-update\
         \ \\\n  --skip-java-db-update \\\n  --skip-check-update \\\n  --skip-vex-repo-update \\\n  --offline-scan\
@@ -1208,11 +1218,11 @@ jobs:
         \ \\\n  --format json \\\n  /workspace \\\n  > \"$EVIDENCE_DIR/trivy-repository.json\"\n"
     - name: Scan final image and config including fixed, unfixed, and suppressed findings
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"\
-        $TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\
+        \n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
         \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
         \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
         \ \\\n  --show-suppressed \\\n  --quiet \\\n  --input /scan/service-image.tar \\\n  --scanners\
@@ -1220,11 +1230,11 @@ jobs:
         \ \\\n  --format json \\\n  > \"$EVIDENCE_DIR/trivy-image.json\"\n"
     - name: Scan the locked application dependency boundary for full licenses
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"\
-        $TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\
+        \n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
         \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
         \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
         \ \\\n  --show-suppressed \\\n  --quiet \\\n  --input /scan/service-image.tar \\\n  --scanners\
@@ -1235,13 +1245,14 @@ jobs:
         \ json \\\n  > \"$EVIDENCE_DIR/trivy-image-license.json\"\n"
     - name: Fail closed on SBOM and scanner evidence
       shell: bash
-      run: "set -euo pipefail\npython scripts/verify_service_container.py scans \\\n  --sbom \"$EVIDENCE_DIR/service.spdx.json\"\
-        \ \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\" \\\n  --repository-root \"$SERVICE_SOURCE\"\
-        \ \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\" \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\"\
-        \ \\\n  --container-summary \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"\
-        $EVIDENCE_DIR/runtime-summary.json\" \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\"\
-        \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n \
-        \ --canary-env SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\npython scripts/verify_service_container.py scans\
+        \ \\\n  --sbom \"$EVIDENCE_DIR/service.spdx.json\" \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\"\
+        \ \\\n  --repository-root \"$SERVICE_SOURCE\" \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\"\
+        \ \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\" \\\n  --container-summary\
+        \ \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"$EVIDENCE_DIR/runtime-summary.json\"\
+        \ \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\" \\\n  --image-name\
+        \ \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n  --canary-env SERVICE_SECRET_CANARY\
+        \ \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
     - name: Upload verified non-publishing supply-chain evidence
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
@@ -1409,7 +1420,11 @@ jobs:
       with:
         version: 0.11.32
     - run: uv sync --locked --extra dev
+    - name: Audit the workstation runtime separately
+      run: uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/runtime.txt"
+        && uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off --requirement
+        "$RUNNER_TEMP/runtime.txt"
     - run: uv export --locked --no-dev --extra dev --no-emit-project --format requirements-txt --output-file
-        /tmp/foundry-audit.txt
+        "$RUNNER_TEMP/dev.txt"
     - run: uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off --requirement
-        /tmp/foundry-audit.txt
+        "$RUNNER_TEMP/dev.txt"

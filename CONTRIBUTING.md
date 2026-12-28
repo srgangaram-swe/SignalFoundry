@@ -18,7 +18,7 @@ a compatibility view of original history; commit new work only from the root.
 Do not change preserved package trees as incidental cleanup. Such changes require
 a separately reviewed compatibility/provenance design and its own evidence.
 
-Root checks:
+Run these checks at the root.
 
 ```bash
 uv sync --locked --extra dev
@@ -45,6 +45,12 @@ action pins and minimum permissions. Its reviewed adaptations are package workin
 directories, Git compatibility contexts, locked environment bootstrap, prefixed
 cache/artifact paths and explicit timeouts. Source release publication is not
 activated here; the source release dry-run gate remains mandatory.
+
+The [service verification procedure](docs/qualification.md) also builds
+a separate, digest-pinned revision in temporary storage. Review changes
+to the parent, patch, tests and measurements together. Do not apply a
+service patch to either archived package. Run both the runtime and full
+development dependency audits. Passing one does not replace the other.
 
 Research integration tests instrument the real isolated package workers when
 `FOUNDRY_TEST_COVERAGE=1`; this is a test-only boundary, not a runtime feature or

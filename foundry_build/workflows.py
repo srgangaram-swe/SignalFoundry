@@ -274,15 +274,25 @@ def generate(root: Path) -> dict[str, Any]:
             {"uses": UV, "with": {"version": "0.11.32"}},
             {"run": "uv sync --locked --extra dev"},
             {
+                "name": "Audit the workstation runtime separately",
+                "run": (
+                    "uv export --locked --no-dev --no-emit-project "
+                    "--format requirements-txt "
+                    '--output-file "$RUNNER_TEMP/runtime.txt" && '
+                    "uv run pip-audit --strict --require-hashes --disable-pip "
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/runtime.txt"'
+                ),
+            },
+            {
                 "run": (
                     "uv export --locked --no-dev --extra dev --no-emit-project "
-                    "--format requirements-txt --output-file /tmp/foundry-audit.txt"
+                    '--format requirements-txt --output-file "$RUNNER_TEMP/dev.txt"'
                 )
             },
             {
                 "run": (
                     "uv run pip-audit --strict --require-hashes --disable-pip "
-                    "--progress-spinner=off --requirement /tmp/foundry-audit.txt"
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/dev.txt"'
                 )
             },
         ],

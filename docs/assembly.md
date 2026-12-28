@@ -87,10 +87,12 @@ Root assembly tooling adds a 90% coverage gate. Location-dependent paths and
 environment bootstrap are adapted explicitly; separate locked environments avoid
 silently resolving incompatible source dependencies into one environment.
 
-The existing non-required [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
-service-image reproducibility failure remains a visible job and unresolved issue.
-It is not a passing result, not newly waived by import, and not part of a claim of
-deployment readiness. No source-required gate is removed.
+The [service job](qualification.md) now gates the Signalattice aggregate.
+It builds a separate service revision from the preserved commit plus a
+reviewed patch. It checks that exact revision, both actual Docker image IDs,
+the exported filesystems and the original runtime and scanner contracts.
+The original [Signalattice issue](https://github.com/srgangaram-swe/Signalattice/issues/67)
+is independent of this integrated build.
 
 ## Recovery and source independence
 

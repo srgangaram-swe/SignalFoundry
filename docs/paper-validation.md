@@ -54,8 +54,9 @@ labeled fixture balances, not a real account.
 Nexus build: 83,252 bytes gzipped JavaScript, 1,712 bytes gzipped CSS, 407,656 total
 bytes; existing budgets remain unchanged. Required remote gates are reported on
 the implementation/promotion PRs, separately from these local observations.
-The pre-existing non-required Signalattice container defect remains tracked as
-[Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67).
+At the time of these measurements [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
+was separate. The current [Signalattice gate](qualification.md) includes
+the service image job.
 
 The follow-up emergency admission correction (#16) reserves one browser and one
 HTTP stop slot while keeping the four/eight ordinary limits unchanged. Focused

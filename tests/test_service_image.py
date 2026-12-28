@@ -1,7 +1,8 @@
 """Keep the clean builds, runtime and scanner on one content identity."""
 
+import hashlib
+import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -29,10 +30,13 @@ def test_archive_identity_and_full_verification() -> None:
         assert step.count(f"$SERVICE_IMAGE_{suffix}") == 3
         assert "import quant_platform.service.entrypoint" in step
     combined = "\n".join(scripts.values())
+    assert "foundry_build/check_service.sh" in combined
     assert "$GITHUB_SHA" not in combined
     assert combined.count('--source-revision "$SERVICE_REVISION"') == 2
     assert '--repository-root "$SERVICE_SOURCE"' in combined
-    assert '"$scan_checkout:/workspace:ro"' in combined
+    assert combined.count('"$SERVICE_SOURCE:/workspace:ro"') == 3
+    assert '"$(git rev-parse HEAD)" == "$SERVICE_REVISION"' in combined
+    assert "git status --porcelain --untracked-files=all" in combined
     assert "docker image tag" in combined
     runtime = scripts["Exercise read-only Compose service with a mounted test key"]
     assert "registry-digest-key: !override" in runtime
@@ -44,6 +48,11 @@ def test_archive_identity_and_full_verification() -> None:
     assert "PRAGMA journal_mode=DELETE" not in runtime
     assert runtime.count("?mode=ro") == 2
     assert 'connection.execute("BEGIN EXCLUSIVE")' in runtime
+    assert "tasks = burst(24)" in runtime and "SUBMITTED = 48" in runtime
+    assert "tasks.extend(burst(SUBMITTED - len(tasks)))" in runtime
+    assert "any(task.done() for task in tasks)" in runtime
+    assert "peak < 26" in runtime and "peak > 60" in runtime
+    assert 'set(counts) != {"429", "503"}' in runtime
     assert "WAL recovery failed" in runtime
     assert (
         "raise RuntimeError" in runtime and 'ready_code != "registry_busy"' in runtime
@@ -77,7 +86,7 @@ def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
         adapt_service(job, "packages/signalattice")
 
 
-def test_recipe_is_pinned_and_only_makes_source_directories_searchable(
+def test_recipe_delta_and_both_service_fixes_are_pinned(
     tmp_path: Path,
 ) -> None:
     job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
@@ -86,15 +95,55 @@ def test_recipe_is_pinned_and_only_makes_source_directories_searchable(
         for s in job["steps"]
         if s.get("name", "").startswith("Establish deterministic")
     )
-    path = ROOT / "packages/signalattice/Dockerfile"
-    fragment = step.split("<<'PY'\n")[-1].split("\nPY\n")[0]
-    original = path.read_bytes()
-    recipe = tmp_path / "Service.Dockerfile"
-    command = [sys.executable, "-I", "-c", fragment, str(recipe)]
-    subprocess.run(command, cwd=path.parent, check=True, timeout=5)
-    derived = recipe.read_bytes()
+    patch = ROOT / "foundry_build/signalattice-service.patch"
+    assert hashlib.sha256(patch.read_bytes()).hexdigest() in step
+    assert patch.read_text().split()[1] in step
+    files = {
+        "Dockerfile": (
+            "2e40da36970cb66b9a3c4968afa77e16" "641919e353f7903381aee8e1702d0249"
+        ),
+        "src/quant_platform/service/server.py": (
+            "7de21476f58c3de5eb1af92163093a3a" "e160f4a10be405afd6c4f3e648af5992"
+        ),
+        "src/quant_platform/tracking/registry.py": (
+            "02589bd3c3b1f9220f77c1ae8b094f40" "2e487486211a2b94a5f006ea4d730272"
+        ),
+    }
+    assert patch.read_text().count("diff --git ") == len(files)
+    for name in files:
+        target = tmp_path / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(ROOT / "packages/signalattice" / name, target)
+    original = (tmp_path / "Dockerfile").read_bytes()
+    command = ["git", "apply", "--no-index", "--whitespace=error", str(patch)]
+    subprocess.run(command, cwd=tmp_path, check=True, timeout=5)
+    for name, expected in files.items():
+        assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == expected
+    derived = (tmp_path / "Dockerfile").read_bytes()
     delta = b" \\\n    && find /app/src -type d -exec chmod 0555 {} +"
     assert derived.count(delta) == 1 and derived.replace(delta, b"") == original
-    (tmp_path / "Dockerfile").write_bytes(original + b"\n")
     denied = subprocess.run(command, cwd=tmp_path, capture_output=True, timeout=5)
-    assert denied.returncode != 0 and b"unreviewed service recipe" in denied.stderr
+    assert denied.returncode != 0 and b"patch does not apply" in denied.stderr
+
+
+def test_service_measurements_are_current_and_plot_is_repeatable(
+    tmp_path: Path,
+) -> None:
+    from foundry_build.service_plot import REFERENCE, render
+
+    source = REFERENCE / "service.json"
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    render(source, a)
+    render(source, b)
+    assert a.read_bytes() == b.read_bytes() and a.stat().st_size > 20_000
+    with pytest.raises(FileExistsError):
+        render(source, a)
+    stale = tmp_path / "changed.json"
+    stale.write_bytes(source.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="measurement"):
+        render(stale, b)
+    actual = hashlib.sha256((REFERENCE / "service.png").read_bytes()).hexdigest()
+    assert actual in (ROOT / "docs/qualification.md").read_text()
+    subprocess.run(
+        ["bash", "-n", ROOT / "foundry_build/check_service.sh"], check=True, timeout=5
+    )
