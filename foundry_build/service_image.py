@@ -27,8 +27,8 @@ docker run --rm --read-only --network none --cap-drop ALL \
 _BIND = r"""source_dir="$RUNNER_TEMP/service-source"
 patch="$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch"
 before=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768
-after=dfad369d04d9bb5d391cb380b593ba3b70cf8c87
-digest=8dc4a49eba44e588c5d7003010988faee8f4387eeb04e5d42b4b08bf73b1b214
+after=c6985e55aae222d206f5cd321bfe07cff9718b09
+digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985
 [[ "$(sha256sum < "$patch" | cut -d' ' -f1)" == "$digest" ]]
 [[ "$(git rev-parse HEAD)" == "$before" && ! -e "$source_dir" ]]
 export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0

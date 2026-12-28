@@ -1,14 +1,43 @@
-From dfad369d04d9bb5d391cb380b593ba3b70cf8c87 Mon Sep 17 00:00:00 2001
+From c6985e55aae222d206f5cd321bfe07cff9718b09 Mon Sep 17 00:00:00 2001
 From: srgangaram-swe <204621581+srgangaram-swe@users.noreply.github.com>
-Date: Mon, 28 Dec 2026 13:31:20 -0700
-Subject: [PATCH] fix(service): report WAL contention and finish socket cleanup
- on stop
+Date: Mon, 28 Dec 2026 14:04:54 -0700
+Subject: [PATCH] fix(service): pin the December base, handle WAL contention
+ and clean up on stop
 
 
 diff --git a/Dockerfile b/Dockerfile
-index 680a84d8f5b0f8b1dc49793f3f6b5e6d4b84604c..f824c16614330a980ef140f29662de2233b4a908 100644
+index 680a84d8f5b0f8b1dc49793f3f6b5e6d4b84604c..3f9905c729be8afc223551507fd0b548de1680a3 100644
 --- a/Dockerfile
 +++ b/Dockerfile
+@@ -1,8 +1,8 @@
+ # syntax=docker/dockerfile:1.20.0@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
+ # check=error=true
+
+-# Immutable references were resolved from the official Docker Hub and GHCR
+-# repositories on 2026-08-09. Tags remain only as human-readable provenance;
++# Python 3.13.18 was verified on Docker Hub on 2026-12-28. Other references
++# retain their 2026-08-09 provenance. Tags are for human review only and
+ # each build is identity-bound by its sha256 digest.
+ # https://hub.docker.com/r/docker/dockerfile
+ # https://hub.docker.com/_/python
+@@ -12,7 +12,7 @@ ARG VCS_REF=unknown
+
+ FROM ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c AS uv-tool
+
+-FROM python:3.13-slim-bookworm@sha256:67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8 AS builder-base
++FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS builder-base
+
+ ARG SOURCE_DATE_EPOCH
+ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+@@ -60,7 +60,7 @@ COPY pyproject.toml uv.lock ./
+ RUN uv sync --locked --only-group service-runtime --no-install-project
+
+
+-FROM python:3.13-slim-bookworm@sha256:67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8 AS runtime-base
++FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS runtime-base
+
+ ARG VCS_REF
+ ENV HOME=/nonexistent \
 @@ -160,7 +160,8 @@ COPY --chown=0:0 --chmod=0444 \
  # never passed through it. Strip again here, after every COPY.
  RUN --network=none find /opt/venv -type d -path "*.dist-info/sboms" -exec rm -rf {} + \
