@@ -95,8 +95,9 @@ It cannot submit, replace or cancel an order. It refuses a restricted or
 different account, an open position or order, an enabled configuration or
 a stopped journal. A model and a complete window of bars are unnecessary.
 
-The last eligible trade has its own timestamp. It can predate the quote by
-hours and can differ from the official close. A bid or ask without a positive
+Read the status beside each symbol before using the bid and ask. The last
+eligible trade has its own timestamp. It can predate the quote by hours
+and can differ from the official close. A bid or ask without a positive
 price and size cannot establish a two-sided market. Check the instrument,
 the feed and both timestamps. The spread in basis points is 10,000 times
 the ask minus the bid, divided by their midpoint. The display withholds
@@ -106,9 +107,12 @@ Even a fresh quote does not promise a fill.
 **Watch for 15 min** starts one read immediately and waits five seconds
 after each completed response. Pause to finish early. A hidden tab, leaving
 the page, a closed exchange or a failed response ends the watch. An in-flight
-GET can still finish in the worker. A failed check leaves the last good
-observation with its original time. A later request cannot turn it into a
-new price. No background service restarts the watch.
+GET can still finish in the worker. From the start of a new read, the
+previous prices are historical and the spread is unavailable. That stays
+true if the read fails, you leave the view or you try again. Nexus waits
+for a verified observation with a higher read count. It still checks the
+trading session and the age of both sides. No background service restarts
+the watch.
 
 The CLI works with the same bound profile. Run these in the setup shell.
 
@@ -165,6 +169,23 @@ An expired snapshot is historical. No check records an intent, supplies a
 qualification decision or changes an order. The decision path checks the
 account, risk and prices again. The last ten local intents appear separately.
 An unknown fill stays unknown until reconciliation.
+
+#### A fresh quote and a blocked rule check
+
+A bid and an ask can both be current even when the last 20 one-minute
+bars include a gap. The rule needs consecutive bars with positive volume
+through the last completed minute of the regular session. The window length
+comes from your frozen plan. A short window, a late final bar or a minute
+change during the check can all stop it. The message keeps the symbol and
+feed you actually checked, even if you change the selector. It preserves
+the worker's reason and hides the previous rule result. Check manually
+after another minute closes. If gaps persist, check your feed coverage.
+The client never fills missing minutes or switches feeds to obtain a pass.
+
+**Market watch** reports the spread relative to the bid-ask midpoint.
+**Check rule and limits** uses the bid as the denominator for its own quote
+and limit. These observations can also come from different times. A blocked
+rule check leaves the separate market observation subject to its own expiry.
 
 ### Acquire the planned history
 

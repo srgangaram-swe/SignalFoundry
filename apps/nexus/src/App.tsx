@@ -19,6 +19,9 @@ export function App({
   const [leaders, setLeaders] = useState(() => location.hash === "#leaders");
   const [theme, setTheme] = useState<Theme>("dark");
   const [paperOpen, setPaperOpen] = useState(() => Boolean(intradayLocation()));
+  // Leaving paper operations aborts the watch. Keep only its uncertainty
+  // across workspace changes, including failures before journal reservation.
+  const watchState = useState(false);
   useEffect(() => {
     function followLink() {
       if (location.hash === "#workspace") return;
@@ -124,7 +127,7 @@ export function App({
           >
             ← Daily research and leaderboard
           </button>
-          <PaperConsole client={client} />
+          <PaperConsole client={client} watchState={watchState} />
         </main>
       )}
       <main

@@ -15,8 +15,8 @@ const fmt = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 8,
 });
 
-function price(value: string | undefined) {
-  return value ? fmt.format(Number(value)) : "Unavailable";
+function price(value: string) {
+  return fmt.format(Number(value));
 }
 function age(time: string, now: number) {
   return (now - Date.parse(time)) / 1000;
@@ -79,35 +79,50 @@ function Book({
       ? ((20000 * (ask - bid)) / (ask + bid)).toFixed(2) + " bp"
       : "Unavailable";
   return (
-    <article className="quote-card">
+    <article className="quote-row" aria-label={row.symbol}>
       <header>
         <h3>{row.symbol}</h3>
         <span className={quality === "Two sides" ? "positive" : "muted"}>
           {quality}
         </span>
+        <small>
+          {row.at ? "Quoted " + eastern(row.at) : "No timestamp received"}
+        </small>
       </header>
-      <div className="trade-reference">
-        <span>Last eligible trade</span>
-        <strong>{price(row.trade?.price)}</strong>
-        <span>{row.trade ? eastern(row.trade.at) : "No trade reported"}</span>
-      </div>
-      <dl>
-        <div>
-          <dt>Bid</dt>
-          <dd>{price(row.quote?.bid)}</dd>
-        </div>
-        <div>
-          <dt>Ask</dt>
-          <dd>{price(row.quote?.ask)}</dd>
-        </div>
-        <div>
-          <dt>Spread</dt>
-          <dd>{spread}</dd>
+      <dl className={quality === "Two sides" ? "current-quote" : "muted"}>
+        {row.quote ? (
+          <>
+            <div>
+              <dt>Bid</dt>
+              <dd>{price(row.quote.bid)}</dd>
+            </div>
+            <div>
+              <dt>Ask</dt>
+              <dd>{price(row.quote.ask)}</dd>
+            </div>
+            <div>
+              <dt>Spread / midpoint</dt>
+              <dd>{spread}</dd>
+            </div>
+          </>
+        ) : (
+          <div className="missing-pair">
+            <dt>Bid, ask and spread</dt>
+            <dd>No two-sided quote received</dd>
+          </div>
+        )}
+        <div className="trade-reference">
+          <dt>Last eligible trade</dt>
+          {row.trade ? (
+            <>
+              <dd>{price(row.trade.price)}</dd>
+              <dd>{eastern(row.trade.at)}</dd>
+            </>
+          ) : (
+            <dd>No trade reported</dd>
+          )}
         </div>
       </dl>
-      <small>
-        {row.at ? "Quoted " + eastern(row.at) : "No timestamp received"}
-      </small>
     </article>
   );
 }
@@ -116,10 +131,14 @@ function Book({
 export function MarketWatch({
   client,
   state,
+  unverified,
+  onReadStart,
   onRead,
 }: {
   client: ResearchClient;
   state: PaperStatus;
+  unverified: boolean;
+  onReadStart: () => void;
   onRead: (next: PaperStatus) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -140,16 +159,8 @@ export function MarketWatch({
     state.desk?.account_bound &&
     market;
   const expiry = state.desk?.quote_age_seconds ?? 0;
-  const current = Boolean(
-    eligible &&
-    snapshot &&
-    !market.pending_or_failed &&
-    !failure &&
-    age(snapshot.received_at, now) >= 0 &&
-    age(snapshot.received_at, now) < expiry &&
-    age(snapshot.clock.next_close, now) < 0 &&
-    snapshot.clock.is_open,
-  );
+  const historical =
+    unverified || market?.pending_or_failed === true || Boolean(failure);
 
   const cancel = useCallback(() => {
     pending.current?.abort();
@@ -167,6 +178,7 @@ export function MarketWatch({
   useEffect(() => {
     function hide() {
       if (document.hidden) pause("Refresh paused while this tab was hidden.");
+      else setNow(Date.now());
     }
     document.addEventListener("visibilitychange", hide);
     const clock = window.setInterval(() => {
@@ -180,6 +192,7 @@ export function MarketWatch({
   }, [pause, cancel]);
   function start(mode: "once" | "watch") {
     if (!eligible || pending.current || document.hidden) return;
+    let reads = eligible.reads;
     const controller = new AbortController();
     const end = performance.now() + LIMIT_MS;
     pending.current = controller;
@@ -194,6 +207,7 @@ export function MarketWatch({
         return;
       }
       try {
+        onReadStart();
         const { status: next } = await client.paperAction(
           { operation: "market", symbol: null },
           controller.signal,
@@ -208,10 +222,12 @@ export function MarketWatch({
           !next.desk?.account_bound ||
           next.enabled ||
           next.stopped ||
+          display.reads <= reads ||
           display.pending_or_failed
         ) {
           throw new Error("Invalid observation");
         }
+        reads = display.reads;
         onRead(next);
         setNow(Date.now());
         if (mode === "once" || !sample.clock.is_open) {
@@ -240,34 +256,39 @@ export function MarketWatch({
     void read();
   }
   const clock = snapshot?.clock;
-  const opening =
-    clock && (!clock.is_open ? clock.next_open : clock.next_close);
+  const transition =
+    clock && (clock.is_open ? clock.next_close : clock.next_open);
   const delayed = Boolean(
     snapshot &&
-    (age(snapshot.received_at, now) < 0 ||
+    (!eligible ||
+      historical ||
+      !transition ||
+      age(transition, now) >= 0 ||
+      age(snapshot.received_at, now) < 0 ||
       age(snapshot.received_at, now) >= expiry),
   );
+  const current = Boolean(clock?.is_open && !delayed);
   return (
     <section className="panel market" aria-labelledby="quotes-title">
       <div className="lab-row">
         <div>
-          <p className="eyebrow">
-            {state.feed === "iex"
-              ? "IEX / SINGLE EXCHANGE"
-              : state.feed === "sip"
-                ? "SIP / CONSOLIDATED"
-                : "NO PAPER FEED"}
-          </p>
           <h2 id="quotes-title">
             {!clock
               ? "Check the market"
               : (delayed ? "Last check · " : "") +
                 (clock.is_open ? "Market open" : "Market closed")}
           </h2>
+          <p className="market-feed">
+            {state.feed === "iex"
+              ? "IEX · Single exchange"
+              : state.feed === "sip"
+                ? "SIP · Consolidated"
+                : "No paper feed"}
+          </p>
           {clock && (
             <p>
               {clock.is_open ? "Session close" : "Next open"} ·{" "}
-              {eastern(opening)}
+              {eastern(transition)}
             </p>
           )}
         </div>
@@ -312,9 +333,9 @@ export function MarketWatch({
       )}
       {eligible && (
         <p className="muted">
-          Each check reads the paper account, open orders, quotes, recent trades
-          and exchange clock. A watch waits five seconds after each response. It
-          ends on an error, at the close or when you leave this tab.
+          Each check reads the paper account, open orders, quotes, trades and
+          exchange clock. A watch checks again five seconds after each response.
+          It stops if a check fails, the market closes or you leave this tab.
         </p>
       )}
       <div role="status">
@@ -334,8 +355,11 @@ export function MarketWatch({
           The saved quotes disagree with the watchlist.
         </p>
       )}
-      {market?.pending_or_failed && (
-        <p>A newer check is unfinished. Any saved prices are historical.</p>
+      {historical && !failure && !active && (
+        <p>
+          The latest check is unfinished or failed. Any saved prices are
+          historical.
+        </p>
       )}
       {snapshot && (
         <>
@@ -352,10 +376,12 @@ export function MarketWatch({
           </div>
           <p>
             Last receipt · {eastern(snapshot.received_at)}. Prices are in USD.
-            The last eligible trade can be hours old. Use the bid and ask to
-            assess the current market. We show the spread in basis points of the
-            midpoint only while both sides are under {expiry} seconds old during
-            regular hours.
+            The last eligible trade can be hours old.
+          </p>
+          <p>
+            We show the spread in basis points relative to the bid-ask midpoint.
+            The rule check uses the bid. During regular hours, both sides must
+            be verified and less than {expiry} seconds old to show a spread.
           </p>
         </>
       )}
@@ -378,7 +404,7 @@ export function MarketWatch({
           </p>
         </div>
         <div>
-          <h3>Who is in control</h3>
+          <h3>Pausing and stopping</h3>
           <p>
             Pause refresh ends browser checks. Emergency stop permanently blocks
             new decisions in this journal. Neither action cancels an order or

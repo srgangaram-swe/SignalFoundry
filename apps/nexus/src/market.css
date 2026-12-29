@@ -3,7 +3,7 @@
 }
 .market .muted,
 .market dt,
-.quote-card small,
+.quote-row small,
 .market-guide p {
   color: var(--muted);
 }
@@ -13,6 +13,7 @@
 }
 .market h3 {
   margin: 0;
+  text-transform: none;
   letter-spacing: -0.015em;
 }
 .market .actions {
@@ -25,7 +26,6 @@
 .quote-blank {
   background: var(--wash);
   padding: 22px 24px;
-  border-inline-start: 3px solid var(--accent);
 }
 .quote-blank p,
 .market-guide p {
@@ -35,53 +35,89 @@
   font-size: 21px;
   word-spacing: 6px;
 }
-.quote-grid,
-.market-guide {
+.market .market-feed {
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 0;
+}
+.quote-grid {
+  container: quotes / inline-size;
+  font-variant-numeric: tabular-nums;
+  border-block-end: 1px solid var(--hair);
+}
+.quote-row {
   display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(min(282px, 100%), 1fr));
+  gap: 16px;
+  align-items: baseline;
+  padding-block: 18px;
+  border-block-start: 1px solid var(--hair);
 }
-.quote-card {
-  min-width: 0;
-  padding: 18px;
-  background: var(--bg);
-  border: 1px solid var(--hair);
-  border-radius: 10px;
-}
-.quote-card header {
+.quote-row header {
   display: flex;
-  gap: 12px;
-  justify-content: space-between;
+  gap: 5px 14px;
   align-items: baseline;
   flex-wrap: wrap;
 }
-.quote-card h3 {
-  font-size: 24px;
+.quote-row h3 {
+  font-size: 1.38rem;
 }
-.quote-card dl {
-  margin: 12px 0;
+.quote-row small {
+  flex-basis: 100%;
+}
+.quote-row dl {
   display: grid;
-  gap: 8px;
-}
-.quote-card dl div {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: baseline;
-}
-.quote-card dd {
+  gap: 16px;
   margin: 0;
-  font-size: 18px;
+}
+.quote-row dt,
+.quote-row small,
+.trade-reference dd + dd {
+  font-size: 0.85rem;
+}
+.quote-row dd {
+  font: inherit;
+  margin: 5px 0 0;
   font-weight: 600;
 }
-.quote-card small {
-  display: block;
-  border-top: 1px solid var(--hair);
-  padding-top: 14px;
-  font-size: 13px;
+.current-quote dd {
+  font-size: 1.38rem;
+  letter-spacing: -0.02em;
+}
+.trade-reference dd {
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+@container quotes (max-width: 18rem) {
+  .quote-row dl {
+    grid-template-columns: 1fr;
+  }
+  .quote-row dl > div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+}
+@container quotes (min-width: 38rem) {
+  .missing-pair {
+    grid-column: span 3;
+  }
+  .quote-row dl {
+    grid-template-columns: 1fr 1fr 1.25fr 1.5fr;
+  }
+}
+@container quotes (min-width: 55rem) {
+  .quote-row {
+    grid-template-columns: 1fr 3fr;
+  }
 }
 .market-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(282px, 100%), 1fr));
   border-block-start: 1px solid var(--hair);
   padding-block-start: 22px;
   margin-top: 22px;
@@ -98,18 +134,4 @@
 }
 .market .error {
   margin-bottom: 8px;
-}
-.trade-reference {
-  display: grid;
-  gap: 4px;
-  margin: 16px 0;
-  padding: 14px 0;
-  border-block: 1px solid var(--hair);
-  font-size: 13px;
-  color: var(--muted);
-}
-.trade-reference strong {
-  font-size: 26px;
-  letter-spacing: -0.03em;
-  color: var(--text);
 }

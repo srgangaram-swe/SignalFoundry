@@ -214,3 +214,10 @@
     flex: 1 1 auto;
   }
 }
+
+.rule-notice {
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+  max-width: 72ch;
+}

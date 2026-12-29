@@ -58,6 +58,34 @@ function modeLabel(view: View, offline: boolean) {
 }
 
 type Operation = PaperAction["operation"];
+type PaperFailure =
+  string | { attempt: string; detail: string; minutes: number };
+
+/** Keep the failed attempt tied to its original symbol even after selection changes. */
+function operationError(
+  cause: unknown,
+  operation: Operation | "refresh",
+  status: PaperStatus | null,
+  symbol: string,
+): PaperFailure {
+  if (!(cause instanceof ApiError))
+    return "Paper operation failed. Reconcile before another decision.";
+  if (
+    operation !== "preflight" ||
+    !status?.workbench ||
+    (cause.code !== "feature_freshness" && cause.code !== "feature_gap")
+  )
+    return cause.message;
+
+  const source =
+    status.feed === "iex" ? "IEX (one exchange)" : status.feed.toUpperCase();
+  return {
+    attempt: `${symbol} · ${source}`,
+    detail: cause.message,
+    minutes: status.workbench.window,
+  };
+}
+
 const setup: readonly [Operation, string][] = [
   ["initialize", "Freeze configuration"],
   ["probe", "Check paper connection"],
@@ -77,11 +105,17 @@ const actions: readonly [Operation, string][] = [
 ];
 
 /** No orders, credentials, paths or qualification verdicts originate in the UI. */
-export function PaperConsole({ client }: { client: ResearchClient }) {
+export function PaperConsole({
+  client,
+  watchState,
+}: {
+  client: ResearchClient;
+  watchState?: readonly [boolean, (unverified: boolean) => void];
+}) {
   const [status, setStatus] = useState<PaperStatus | null>(null);
   const [symbol, setSymbol] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PaperFailure | null>(null);
   const [artifact, setArtifact] = useState<string | null>(null);
   const [accountDigest, setAccountDigest] = useState<string | null>(null);
   const [review, setReview] = useState(false);
@@ -112,6 +146,8 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
     show(next);
   }
   const [uncertain, setUncertain] = useState(false);
+  const localWatch = useState(false);
+  const [watchUnverified, setWatchUnverified] = watchState ?? localWatch;
   const epoch = useRef(0);
   const pending = useRef(new Set<AbortController>());
 
@@ -192,11 +228,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           ["start", "cycle", "cancel", "stop", "reconcile"].includes(operation)
         )
           setUncertain(true);
-        setError(
-          cause instanceof ApiError
-            ? cause.message
-            : "Paper operation failed. Reconcile before another decision.",
-        );
+        setError(operationError(cause, operation, status, selected));
       }
     } finally {
       pending.current.delete(controller);
@@ -274,7 +306,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           )}
         </div>
       </div>
-      {error && (
+      {typeof error === "string" && (
         <p className="error" role="alert">
           {error}
         </p>
@@ -392,7 +424,12 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               key={status.config_identity}
               state={status}
               client={client}
+              unverified={watchUnverified}
+              onReadStart={() => {
+                setWatchUnverified(true);
+              }}
               onRead={(observation) => {
+                setWatchUnverified(false);
                 setStatus((prior) => (prior?.stopped ? prior : observation));
               }}
             />
@@ -546,6 +583,19 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
                   </>
                 )}
                 <div className="actions">{setup.map(control)}</div>
+                {error && typeof error !== "string" && (
+                  <div className="error rule-notice" role="alert">
+                    <strong>{error.attempt} · Rule check blocked</strong>
+                    <span>{error.detail}</span>
+                    <span>
+                      A quote can be current even when a bar is missing. The
+                      rule needs trades in {error.minutes} consecutive
+                      one-minute bars, ending with the last full minute of this
+                      session.
+                    </span>
+                    <span>Check manually after another minute closes.</span>
+                  </div>
+                )}
                 {bench && <Observation bench={bench} />}
                 <PaperChecks
                   status={status}

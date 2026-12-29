@@ -49,7 +49,7 @@ function QuoteCheck({ check }: { check: Snapshot }) {
           <dd>{dollars(check.estimated_value)}</dd>
         </div>
         <div>
-          <dt>Quoted spread</dt>
+          <dt>Spread vs. bid</dt>
           <dd>{check.spread_bps.toFixed(2)} bp</dd>
         </div>
       </dl>
@@ -89,8 +89,8 @@ export function PaperChecks({
       <p>
         {desk.rule === "momentum" ? "Momentum" : "Mean reversion"} · Target{" "}
         {desk.quantity} {Number(desk.quantity) === 1 ? "share" : "shares"} ·{" "}
-        {status.orders} of {desk.max_orders} order slots used · Spread cap{" "}
-        {desk.max_spread_bps} bp · Quote age limit {desk.quote_age_seconds}s
+        {status.orders} of {desk.max_orders} order slots used · Spread cap vs.
+        bid {desk.max_spread_bps} bp · Quote age limit {desk.quote_age_seconds}s
       </p>
       <p>
         {!desk.account_bound

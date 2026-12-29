@@ -8,7 +8,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { ResearchClient, type PaperStatus, type ReplayView } from "../src/api";
+import {
+  ApiError,
+  ResearchClient,
+  type PaperStatus,
+  type ReplayView,
+} from "../src/api";
 import { PaperConsole } from "../src/PaperConsole";
 import { PaperChecks, PaperSetup } from "../src/PaperChecks";
 import { ReplayDesk } from "../src/ReplayDesk";
@@ -184,6 +189,104 @@ it("displays the selected read-only check, order history and stale indicators", 
     "BBB",
   );
   expect(screen.queryByText(/Snapshot expired/)).toBeNull();
+});
+
+const missingWindow = "A complete current-session window is unavailable.";
+const lastCheck = { name: "Last read-only check" };
+
+it.each([
+  ["feature_freshness", missingWindow],
+  ["feature_freshness", "Minute rolled during acquisition."],
+  ["feature_gap", "A missing or untraded minute blocks the decision."],
+])(
+  "explains %s for the attempted symbol when preflight reports %s",
+  async (code, detail) => {
+    const api = client({
+      ...connected,
+      workbench: { ...minutes, ...connected.workbench, window: 17 },
+      desk,
+    });
+    const action = vi
+      .spyOn(api, "paperAction")
+      .mockRejectedValueOnce(new ApiError(code, detail));
+    render(<PaperConsole client={api} />);
+    expect(await screen.findByRole("region", lastCheck)).toBeVisible();
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(button("Check rule and limits"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole("region", lastCheck)).toBeNull();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(detail);
+    expect(alert).toHaveTextContent(/\bAAA\b/);
+    expect(alert).toHaveTextContent(/\bIEX\b/);
+    expect(alert).toHaveTextContent(/\b17\b/);
+    expect(alert).toHaveTextContent(/consecutive/i);
+    expect(alert).toHaveTextContent(/quote/i);
+    expect(alert).toHaveTextContent(/manually/i);
+    expect(alert).toHaveTextContent(/(next|later|another|after).*minute/i);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(screen.queryByRole("region", lastCheck)).toBeNull();
+    const selector = screen.getByLabelText("Paper universe symbol");
+    fireEvent.change(selector, { target: { value: "BBB" } });
+    expect(selector).toHaveValue("BBB");
+    expect(screen.getByRole("alert")).toHaveTextContent(/\bAAA\b/);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/\bBBB\b/);
+    expect(action).toHaveBeenCalledExactlyOnceWith(
+      { operation: "preflight", symbol: "AAA" },
+      expect.any(AbortSignal),
+    );
+    expect(button("Run one decision")).toBeDisabled();
+    expect(button("Start qualified paper session")).toBeDisabled();
+  },
+);
+
+it("replaces the hidden prior check only after a successful manual retry", async () => {
+  const api = client({ ...connected, desk });
+  const action = vi
+    .spyOn(api, "paperAction")
+    .mockRejectedValueOnce(new ApiError("feature_freshness", missingWindow))
+    .mockResolvedValueOnce({
+      status: {
+        ...connected,
+        desk: { ...desk, check: { ...snapshot, spread_bps: 3.25 } },
+      },
+      artifact: null,
+      account_digest: null,
+    });
+  render(<PaperConsole client={api} />);
+  const user = userEvent.setup();
+  expect(await screen.findByRole("region", lastCheck)).toHaveTextContent(
+    "2.00 bp",
+  );
+  await user.click(button("Check rule and limits"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(missingWindow);
+  expect(screen.queryByRole("region", lastCheck)).toBeNull();
+  await user.click(button("Check rule and limits"));
+  expect(await screen.findByRole("region", lastCheck)).toHaveTextContent(
+    "3.25 bp",
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(button("Run one decision")).toBeDisabled();
+});
+
+it.each([
+  ["Check rule and limits", "stale_quote", "Quote is future-dated or stale."],
+  ["Preview forecast", "feature_freshness", missingWindow],
+])("keeps unrelated errors from %s verbatim", async (label, code, detail) => {
+  const api = client({ ...connected, desk });
+  vi.spyOn(api, "paperAction").mockRejectedValueOnce(
+    new ApiError(code, detail),
+  );
+  render(<PaperConsole client={api} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: label }));
+  expect((await screen.findByRole("alert")).textContent).toBe(detail);
+  expect(screen.queryByRole("region", lastCheck)).toBeNull();
 });
 
 it("retires a fresh observation automatically without polling or refreshing", () => {
