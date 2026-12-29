@@ -6,6 +6,7 @@ import { ConfigurationFields } from "./ConfigurationFields";
 import { DailyLeaders } from "./DailyLeaders";
 import { comparisonSettings, titleFor } from "./modelNames";
 import { useWorkstation } from "./useWorkstation";
+import { ThemeControls, type Theme } from "./ThemeControls";
 
 const DEFAULT_CLIENT = new ResearchClient();
 
@@ -16,6 +17,7 @@ export function App({
   readonly client?: ResearchClient;
 }) {
   const [leaders, setLeaders] = useState(() => location.hash === "#leaders");
+  const [theme, setTheme] = useState<Theme>("dark");
   const [paperOpen, setPaperOpen] = useState(() => Boolean(intradayLocation()));
   useEffect(() => {
     function followLink() {
@@ -62,8 +64,6 @@ export function App({
     setComparison,
     selected,
     setSelected,
-    light,
-    setLight,
     setMonitor,
     operation,
     edit,
@@ -95,24 +95,23 @@ export function App({
     });
   }
   return (
-    <div className={light ? "app light" : "app"}>
+    <div className={"app " + theme}>
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <header>
+      <header className="masthead">
         <a className="brand" href="/nexus">
-          SIGNAL FOUNDRY <strong>NEXUS</strong>
+          <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+            <path d="M3 15v7m7-14v20m8-24v28m8-22v16m7-12v7" />
+          </svg>
+          <span>
+            SIGNAL FOUNDRY <strong>NEXUS</strong>
+          </span>
         </a>
         <span className="badge">
           {paperOpen ? "Intraday workstation" : "Research workstation"}
         </span>
-        <button
-          onClick={() => {
-            setLight(!light);
-          }}
-        >
-          {light ? "Dark theme" : "Light theme"}
-        </button>
+        <ThemeControls theme={theme} select={setTheme} />
       </header>
       {paperOpen && (
         <main id="workspace" tabIndex={-1}>
@@ -128,7 +127,11 @@ export function App({
           <PaperConsole client={client} />
         </main>
       )}
-      <main hidden={paperOpen} id={paperOpen ? undefined : "workspace"}>
+      <main
+        hidden={paperOpen}
+        tabIndex={-1}
+        id={paperOpen ? undefined : "workspace"}
+      >
         <div className="hero">
           <div>
             <p className="eyebrow">RESEARCH WORKSPACE</p>
@@ -137,17 +140,6 @@ export function App({
               Train on earlier dates. Compare returns after costs on later
               dates.
             </p>
-            <nav aria-label="Workspaces" className="actions workspace-links">
-              <a href={leaders ? "#" : "#leaders"}>
-                {leaders ? "Hide daily leaderboard" : "Daily leaderboard"}
-              </a>
-              <a href="#results">Recorded results</a>
-              <a href="#rolling">Rolling models</a>
-              <a href="#backtests">Intraday backtests</a>
-              <a href="#policies">Policy Lab</a>
-              <a href="#portfolio">Portfolio</a>
-              <a href="#readiness">Capital review</a>
-            </nav>
           </div>
           <aside>
             <strong>SIMULATION ONLY</strong>
@@ -157,6 +149,17 @@ export function App({
             </p>
           </aside>
         </div>
+        <nav aria-label="Workspaces" className="workspace-links">
+          <a href={leaders ? "#" : "#leaders"} aria-expanded={leaders}>
+            {leaders ? "Hide daily leaderboard" : "Daily leaderboard"}
+          </a>
+          <a href="#results">Recorded results</a>
+          <a href="#rolling">Rolling models</a>
+          <a href="#backtests">Intraday backtests</a>
+          <a href="#policies">Policy Lab</a>
+          <a href="#portfolio">Portfolio</a>
+          <a href="#readiness">Capital review</a>
+        </nav>
         {error && (
           <div role="alert" className="error">
             {error}

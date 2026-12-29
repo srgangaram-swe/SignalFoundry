@@ -1,0 +1,139 @@
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: auto;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+}
+.themes button {
+  flex: auto;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-color: transparent;
+}
+.themes button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.themes button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-width: 2;
+  width: 1.25em;
+  height: 1.25em;
+}
+.themes .rain-control {
+  min-width: 44px;
+  border-color: var(--line);
+}
+.matrix {
+  --bg: #04120f;
+  --panel: #0a201c;
+  --text: #eefbf5;
+  --muted: #b0cebf;
+  --line: #537f71;
+  --accent: #72ffb3;
+}
+.matrix-rain {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.5;
+}
+.matrix-rain svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: calc(100% + 448px);
+  animation: drift 24s linear infinite;
+}
+.matrix-rain svg:nth-child(2) {
+  animation-duration: 35s;
+}
+.matrix-rain svg:nth-child(3) {
+  animation-duration: 18s;
+}
+.matrix-rain text {
+  font:
+    600 12px ui-monospace,
+    monospace;
+}
+.matrix-rain[data-paused="true"] svg {
+  animation-play-state: paused;
+}
+@keyframes drift {
+  to {
+    transform: translateY(448px);
+  }
+}
+/* Keep all labels and charts on solid surfaces. */
+.matrix main:has(.intraday) {
+  background: var(--bg);
+  background-clip: content-box;
+}
+.matrix .masthead {
+  background: transparent;
+}
+.matrix .brand,
+.matrix .hero,
+.matrix main > :is(.error, [role="status"], footer) {
+  background: var(--bg);
+  box-shadow: 0 0 0 6px var(--bg);
+}
+.matrix .intraday {
+  box-shadow: 0 0 0 8px var(--bg);
+}
+@media (max-width: 48rem) {
+  .matrix .intraday {
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .themes {
+    flex-basis: 100%;
+  }
+  .themes button {
+    padding: 6px;
+  }
+  .masthead .badge {
+    margin-inline-start: auto;
+    font-size: 0.75rem;
+    padding: 6px;
+  }
+}
+@media (max-width: 23rem) {
+  .themes button:not(.rain-control) svg {
+    display: none;
+  }
+}
+@media (forced-colors: active), (prefers-reduced-motion: reduce) {
+  .themes .rain-control {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .matrix-rain {
+    display: none;
+  }
+  .app [aria-pressed="true"] {
+    border-color: Highlight;
+    text-decoration: underline;
+  }
+  .app :focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -8,11 +8,11 @@
 }
 .policies h2 {
   margin: 0;
-  font-size: clamp(19px, 2vw, 24px);
+  font-size: clamp(1.1875rem, 2vw, 1.5rem);
 }
 .policies h3 {
   text-transform: none;
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--accent);
 }
 .policies p {
@@ -21,7 +21,7 @@
 }
 .policies p.policy-note,
 .policies .policy-caption p {
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-bottom: 0;
 }
 .policies :is(code, summary) {
@@ -51,20 +51,22 @@
   scrollbar-color: var(--line) var(--bg);
 }
 .policies table {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .policies :is(th, td) {
   padding: 10px 7px;
   border-bottom: 1px solid var(--hair);
 }
 .policies th:first-child {
+  /* Preserve words while the numeric columns scroll on narrow screens. */
+  min-width: min(8.5em, 42vw);
   position: sticky;
   inset-inline-start: 0;
   box-shadow: 1px 0 var(--hair);
 }
 .policies thead th {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .policies tbody th {
   background: var(--panel);
@@ -126,7 +128,7 @@
 .policy-days span,
 .policy-days small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .policy-days b {
   display: block;
@@ -155,28 +157,31 @@
   }
   .policies th:first-child {
     white-space: normal;
-    overflow-wrap: normal;
-    max-width: 120px;
+    overflow-wrap: break-word;
+    max-width: min(10rem, 44vw);
   }
   .policies th button {
     min-height: 44px;
     min-width: 102px;
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
     white-space: normal;
   }
   .policies .segments {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
     align-items: stretch;
     gap: 3px;
   }
   .policies .segments button {
     padding: 8px 6px;
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .policies .segments:has(button:nth-child(4)) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(max(8.5rem, 49%), 100%), 1fr)
+    );
   }
   .policy-scroll::before {
     content: "Scroll across for more columns";
@@ -208,11 +213,17 @@
   flex-wrap: wrap;
 }
 .period-picks {
-  grid-template-columns: repeat(auto-fit, minmax(min(179px, 100%), 1fr));
+  /* Cap at four columns and leave room for both ISO dates. */
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(13.5rem, (100% - 30px) / 4)), 1fr)
+  );
 }
 .period-picks span {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
+  overflow-wrap: normal;
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
   margin-top: 6px;
 }
@@ -220,7 +231,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(214px, 100%), 1fr));
 }
 .period-blocks button {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .policies h2:focus {
   outline: 2px solid var(--accent);

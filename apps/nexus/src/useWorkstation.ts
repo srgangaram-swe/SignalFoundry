@@ -19,7 +19,6 @@ export function useWorkstation(client: ResearchClient) {
   const [audit, setAudit] = useState<AuditTrail | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [selected, setSelected] = useState<readonly string[]>([]);
-  const [light, setLight] = useState(false);
   const [monitor, setMonitor] = useState(0);
   const lifetime = useRef(new AbortController());
 
@@ -197,8 +196,6 @@ export function useWorkstation(client: ResearchClient) {
     setComparison,
     selected,
     setSelected,
-    light,
-    setLight,
     setMonitor,
     operation,
     edit,

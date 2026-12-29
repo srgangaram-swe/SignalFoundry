@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { catalog } from "../tests/fixtures";
+import { limited } from "../tests/paceFixture";
 import { policyFixture } from "../tests/policyFixture";
 
 async function review(page: Page, name: string) {
@@ -13,6 +14,14 @@ async function review(page: Page, name: string) {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  // A scrollable table can fit the viewport and still crush the sticky
+  // labels to one character per line. Check the column itself.
+  const widths = await page
+    .locator(".policies table:visible thead th:first-child")
+    .evaluateAll((headers) =>
+      headers.map((cell) => cell.getBoundingClientRect().width),
+    );
+  expect(widths.every((width) => width >= 92)).toBe(true);
   await page.screenshot({
     path: test.info().outputPath(name + ".png"),
     fullPage: true,
@@ -104,4 +113,53 @@ test("inspect selection, matched purchases and news in both layouts", async ({
     await review(page, layout + "-forecasts");
   }
   expect(runs).toBe(2);
+});
+
+test("timing results remain legible and fail closed on a corrupt refit", async ({
+  page,
+}) => {
+  const saved = limited();
+  const calls: string[] = [];
+  await page.route("**/api/v1/pace", async (route) => {
+    const refit = route.request().method() === "POST";
+    calls.push(route.request().method());
+    if (refit) expect(route.request().postDataJSON()).toEqual({});
+    await route.fulfill({
+      json: { blocks: [refit ? { ...saved, order_authorized: true } : saved] },
+    });
+  });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  let paperCalls = 0;
+  page.on("request", (r) => {
+    if (r.url().includes("/api/v1/paper")) paperCalls++;
+  });
+  await page.goto("/nexus#policies");
+  await button("Matrix theme").click();
+  await button("Frequency & FFT").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("table", { name: "Turnover by strategy" }),
+  ).toBeVisible();
+  await review(page, "timing-matrix");
+  await button("Immediate reuse").click();
+  await expect(page.getByText(/6 attempts · 0 blocked/)).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("combobox", { name: "Session" }).selectOption("1");
+  await expect(page.getByText("No trades on this date.")).toBeVisible();
+  await review(page, "timing-mobile");
+  await button("FFT & STFT").click();
+  await button("15 min").click();
+  await expect(
+    page.getByRole("table", { name: "Frequency forecast errors" }),
+  ).toContainText("15.6000");
+  await review(page, "timing-errors");
+  await button("Light theme").click();
+  await button("Perfect hindsight").click();
+  await review(page, "timing-oracle");
+  await button("Refit timing block").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  expect(calls).toEqual(["GET", "POST"]);
+  expect(paperCalls).toBe(0);
 });

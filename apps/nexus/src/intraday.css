@@ -10,20 +10,34 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.intraday h1 {
+.app .intraday h1 {
   margin: 8px 0;
-  font-size: clamp(32px, 4vw, 46px);
+  font-size: clamp(1.875rem, 3.5vw, 2.5rem);
 }
 .intraday h2 {
   margin: 8px 0;
 }
 .intraday p {
-  font-size: 14px;
+  font-size: 0.875rem;
   max-width: 85ch;
 }
 .intraday .eyebrow {
-  font-size: 11px;
+  font-size: 0.75rem;
   margin: 0;
+}
+.intraday > .lab-row > .actions:empty {
+  display: none;
+}
+.app main button.back {
+  font-size: 0.875rem;
+  text-align: start;
+}
+.intraday .segments button {
+  min-height: 44px;
+}
+.intraday .segments button[aria-pressed="true"]:hover:enabled {
+  color: var(--bg);
+  text-decoration: underline;
 }
 .intraday .panel {
   margin: 18px 0 24px;
@@ -67,7 +81,7 @@
 .intraday .muted,
 .intraday li,
 .intraday table {
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .sample-plan,
 .ledger {
