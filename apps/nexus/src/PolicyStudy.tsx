@@ -10,13 +10,21 @@ import {
 import { change } from "./performance";
 import { clock, TARGET } from "./policyData";
 import { PolicyTable } from "./PolicyLedger";
-import { bookRows, earlyRows, period, type SeriesRow } from "./policySeries";
+import {
+  bookRows,
+  earlyRows,
+  period,
+  technicalRows,
+  type SeriesRow,
+} from "./policySeries";
+import { TechnicalDiagnostics } from "./TechnicalSignals";
 
 const purpose: Record<StudyWindow["purpose"], string> = {
   development: "Development",
   reserved: "Reserved sample",
   supplement: "News check",
   opening: "Opening study",
+  technical: "Technical signals",
   example: "Synthetic example",
 };
 const outcomes: Record<Early["outcome"], string> = {
@@ -77,7 +85,7 @@ function Totals({ rows, title }: { rows: SeriesRow[]; title: string }) {
               </>
             ) : (
               <td colSpan={11} className="policy-failed">
-                Incomplete. Inspect the five-day blocks for a gap or risk limit.
+                Incomplete. Inspect the block for a gap or risk limit.
               </td>
             )}
           </tr>
@@ -244,6 +252,55 @@ export function OpeningLedger({ data }: { data: PolicyReport }) {
   );
 }
 
+export function TechnicalStudy({
+  blocks,
+  saved,
+}: {
+  blocks: readonly PolicyReport[];
+  saved: boolean;
+}) {
+  const groups = blocks.map((b) => b.technical ?? []);
+  const rows = groups.flat();
+  if (!rows.length) return null;
+  const covered = groups.filter((group) =>
+    group.every((day) => day.orders.every((o) => o.net !== null)),
+  );
+  const common = covered.flat();
+  return (
+    <>
+      <section className="panel">
+        <h3>Do first-hour signals help after costs?</h3>
+        <p>
+          Each rule can buy one share at 10:31 Eastern and sell at 15:50. Fees
+          are 0.10% per side. Cash earns zero. All {rows.length} sessions count,
+          including idle days. A gap or limit breach leaves that strategy
+          unranked for the whole period.
+        </p>
+        <Totals rows={technicalRows(rows)} title="Technical results" />
+      </section>
+      <TechnicalDiagnostics days={rows} />
+      {saved && (
+        <section className="panel">
+          <h3>Same dates for every strategy</h3>
+          <p>
+            {covered.length} of {blocks.length} blocks completed across all ten
+            strategies ({common.length} sessions). Excluded blocks ·{" "}
+            {blocks.length - covered.length}. This subset can favor easier
+            trading conditions. It describes the surviving blocks only and
+            cannot replace the full-period test.
+          </p>
+          {common.length > 0 && (
+            <Totals
+              rows={technicalRows(common)}
+              title="Common complete blocks"
+            />
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
 export function SavedPeriods({
   data,
   inspect,
@@ -295,6 +352,7 @@ export function SavedPeriods({
         </p>
       </section>
       <Openings blocks={blocks} />
+      <TechnicalStudy blocks={blocks} saved />
       <section className="panel">
         <h3>Stock selection · nine decisions per day</h3>
         <p>

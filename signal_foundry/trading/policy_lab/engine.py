@@ -45,6 +45,7 @@ from signal_foundry.trading.policy_lab.plan import (
     Work,
     read_plan,
 )
+from signal_foundry.trading.policy_lab.technical import evaluate_technical
 
 SETTLED = timedelta(minutes=1 + HOLD)
 TRAIN_DAYS = 20
@@ -233,6 +234,11 @@ def evaluate(
         ceiling(day[:, :, 0], last_delay=LAST_DELAY) for day in bars[-plan.test_days :]
     )
     return PolicyReport(
+        technical=(
+            evaluate_technical(plan, bars)
+            if plan.version == "selection-technical-1"
+            else None
+        ),
         opening=(
             evaluate_openings(plan, bars)
             if plan.version == "selection-opening-1"

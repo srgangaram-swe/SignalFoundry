@@ -56,6 +56,9 @@ const schema = {
 const ajv = new Ajv2020({
   strict: true,
   allErrors: false,
+  // Clients only consume boolean guards. Keep schema checks and structured
+  // errors, omit unused prose from every generated branch.
+  messages: false,
   ownProperties: true,
   inlineRefs: false,
   // CommonJS lets the bundler resolve Ajv's small Unicode-length runtime helper

@@ -175,6 +175,9 @@
     padding: 8px 6px;
     font-size: 13px;
   }
+  .policies .segments:has(button:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .policy-scroll::before {
     content: "Scroll across for more columns";
     display: block;
@@ -222,4 +225,31 @@
 .policies h2:focus {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+.technical-evidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(325px, 100%), 1fr));
+  gap: 18px 48px;
+}
+.technical-votes > div,
+.technical-votes dd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin: 8px 0;
+}
+.technical-votes dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5ch;
+  flex: 1;
+  margin: 0;
+  text-align: end;
+}
+.technical-votes svg {
+  fill: var(--ink-blue);
+  background: var(--hair);
+  border-radius: 4px;
 }

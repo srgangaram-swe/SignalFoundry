@@ -116,6 +116,37 @@ def day_draw(days: Array, seed: int) -> np.ndarray[Any, np.dtype[np.int64]]:
     )
 
 
+def bagged[K](
+    backend: Backend, matrices: dict[K, Array], y: Array, days: Array, seed: int
+) -> dict[K, Array]:
+    """Fit each view on the same four draws of earlier dates.
+
+    Training rows come first. Predict the complete matrix once per draw to
+    keep training residuals and unobserved test outcomes strictly separate.
+    """
+    fitted: dict[K, Array] = {}
+    if len(y) < 32 or len(days) != len(y) or not np.isfinite(y).all():
+        raise ValueError("Invalid resampling labels")
+    sub_seeds = np.random.SeedSequence(seed).generate_state(BAGS)
+    draws = [(day_draw(days, int(s)), int(s)) for s in sub_seeds]
+    for name, features in matrices.items():
+        if len(features) < len(y) or not np.isfinite(features).all():
+            raise ValueError("Invalid resampling features")
+        bag = np.zeros(len(features))
+        for sample, child in draws:
+            bag += _predict(
+                backend,
+                features[sample],
+                y[sample],
+                features,
+                clean=True,
+                forest=False,
+                seed=child,
+            )
+        fitted[name] = bag / BAGS
+    return fitted
+
+
 def predict(
     backend: Backend,
     x: Array,
@@ -148,21 +179,7 @@ def predict(
             raise ValueError("Incomplete event signal")
         matrices[NEWS[0]] = np.column_stack([full, aux[:, :2]])
         matrices[NEWS[1]] = np.column_stack([full, aux])
-    sub_seeds = np.random.SeedSequence(seed).generate_state(BAGS)
-    draws = [(day_draw(days, int(s)), int(s)) for s in sub_seeds]
-    for name, features in matrices.items():
-        bag = np.zeros(len(full))
-        for sample, child in draws:
-            bag += _predict(
-                backend,
-                features[sample],
-                y[sample],
-                features,
-                clean=True,
-                forest=False,
-                seed=child,
-            )
-        fitted[name] = bag / BAGS
+    fitted.update(bagged(backend, matrices, y, days, seed))
     return Forecasts(
         {k: v[len(x) :] for k, v in fitted.items()},
         {k: float(np.abs(v[: len(x)] - y).sum()) for k, v in fitted.items()},

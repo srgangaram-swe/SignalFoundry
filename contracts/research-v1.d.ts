@@ -1188,7 +1188,7 @@ export interface components {
              * Method
              * @enum {string}
              */
-            method: "early_hold" | "range" | "volume" | "common" | "graph";
+            method: "early_hold" | "range" | "volume" | "common" | "graph" | "hour_hold" | "rsi" | "macd" | "vwap" | "rvol" | "vote" | "price" | "augmented" | "veto" | "combined";
             /** Net */
             net: number | null;
             /**
@@ -1469,6 +1469,8 @@ export interface components {
             starting_cash: 500;
             /** Symbols */
             symbols: string[];
+            /** Technical */
+            technical?: components["schemas"]["TechnicalDay"][] | null;
             /** Trials */
             trials: components["schemas"]["Trial"][];
             /**
@@ -1621,6 +1623,36 @@ export interface components {
             bid: string;
             /** Bid Size */
             bid_size: string;
+        };
+        /**
+         * Reading
+         * @description Signals at 10:30. Scale MACD and ATR by the last close.
+         */
+        Reading: {
+            /** Atr */
+            atr: number;
+            /** Augmented */
+            augmented: number;
+            /** Close */
+            close: number;
+            /** Gap */
+            gap: number;
+            /** Histogram */
+            histogram: number;
+            /** Macd */
+            macd: number;
+            /** Move */
+            move: number;
+            /** Price */
+            price: number;
+            /** Relative */
+            relative: number | null;
+            /** Rsi */
+            rsi: number;
+            /** Share */
+            share: number;
+            /** Symbol */
+            symbol: string;
         };
         /** Realization */
         Realization: {
@@ -2215,7 +2247,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "development" | "reserved" | "supplement" | "opening" | "example";
+            purpose: "development" | "reserved" | "supplement" | "opening" | "technical" | "example";
         };
         /** SymbolStudy */
         SymbolStudy: {
@@ -2304,6 +2336,40 @@ export interface components {
             times: string[];
             /** Window */
             window: number;
+        };
+        /**
+         * TechnicalDay
+         * @description Label index matches signal index. A missing endpoint is not a flat return.
+         */
+        TechnicalDay: {
+            /** Missing */
+            missing: number;
+            /** Observed */
+            observed: number;
+            /** Orders */
+            orders: components["schemas"]["OpeningOrder"][];
+            /** Realized */
+            realized: (number | null)[];
+            /** Signals */
+            signals: components["schemas"]["Reading"][];
+            test: components["schemas"]["TechnicalFit"] | null;
+            train: components["schemas"]["TechnicalFit"];
+        };
+        /**
+         * TechnicalFit
+         * @description Mean absolute deviations from gross, unclipped labels, in basis points.
+         */
+        TechnicalFit: {
+            /** Augmented */
+            augmented: number;
+            /** Blend */
+            blend: number;
+            /** Price */
+            price: number;
+            /** Rows */
+            rows: number;
+            /** Zero */
+            zero: number;
         };
         /** ThirtyMinutes */
         ThirtyMinutes: {

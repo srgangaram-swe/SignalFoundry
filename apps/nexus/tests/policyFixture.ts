@@ -107,6 +107,7 @@ export function policyFixture({ news = true, count = 2 } = {}): PolicyReport {
     days,
     missing_minutes: 1,
     opening: null,
+    technical: null,
     hindsight: days.map((_, i) => (i === days.length - 1 ? null : 14.2)),
     events: news ? 5 : null,
     scored: news ? 3 : null,

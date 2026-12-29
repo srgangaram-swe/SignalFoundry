@@ -7,11 +7,12 @@ import {
 } from "./api";
 import { PolicyComparison } from "./PolicyComparison";
 import { PolicyForecasts } from "./PolicyForecasts";
-import { OpeningLedger, SavedPeriods } from "./PolicyStudy";
+import { OpeningLedger, SavedPeriods, TechnicalStudy } from "./PolicyStudy";
+import { TechnicalLedger } from "./TechnicalSignals";
 import "./policies.css";
 
 const tabs = ["Stock selection", "Entry timing", "Forecast quality"] as const;
-type View = (typeof tabs)[number] | "Opening trades";
+type View = (typeof tabs)[number] | "Opening trades" | "Technical signals";
 type Run =
   | { phase: "idle" | "pending" | "loading" }
   | { phase: "saved"; data: PolicyHistory }
@@ -79,6 +80,13 @@ function Assumptions({ data }: { data: PolicyReport }) {
   return (
     <details className="policy-assumptions">
       <summary>Study rules, data quality and source identifiers</summary>
+      {(data.technical ?? data.opening) && (
+        <p>
+          The schedule below covers stock selection and entry timing. The{" "}
+          {data.technical ? "Technical signals" : "Opening trades"} view uses
+          its own one-trade schedule.
+        </p>
+      )}
       <p>
         Frozen stock order · {data.symbols.join(", ")}. Missing minutes across
         all stocks and dates · {data.missing_minutes}. The worker uses the prior
@@ -131,7 +139,9 @@ function Results({ data }: { data: PolicyReport }) {
   const [view, select] = useState<View>("Stock selection");
   const views: readonly View[] = data.opening
     ? [...tabs, "Opening trades"]
-    : tabs;
+    : data.technical
+      ? [...tabs, "Technical signals"]
+      : tabs;
   return (
     <>
       <div className="segments" role="group" aria-label="Comparison">
@@ -147,7 +157,12 @@ function Results({ data }: { data: PolicyReport }) {
           </button>
         ))}
       </div>
-      {view === "Opening trades" ? (
+      {view === "Technical signals" ? (
+        <>
+          <TechnicalLedger data={data} />
+          <TechnicalStudy blocks={[data]} saved={false} />
+        </>
+      ) : view === "Opening trades" ? (
         <OpeningLedger data={data} />
       ) : view === "Forecast quality" ? (
         <PolicyForecasts data={data} />

@@ -19,10 +19,12 @@ from signal_foundry.trading.policy_lab.opening_contract import (
     EXIT,
     HISTORY,
     LAST_TRIGGER,
+    LATE,
     LOSS,
     METHODS,
     PRICE_LIMIT,
     RANGES,
+    TECH,
     OpeningDay,
     OpeningMethod,
     OpeningOrder,
@@ -121,7 +123,9 @@ def sale(day: Array, entry: int, stop: float | None) -> tuple[int, bool]:
 
 
 @dataclass
-class _Account:
+class OneTrip:
+    """Settle one trip per day and carry losses within a block."""
+
     method: OpeningMethod
     pnl: Decimal = Decimal(0)
     failed: bool = False
@@ -146,7 +150,8 @@ class _Account:
         self, symbol: str, series: Array, candidate: Candidate | None
     ) -> OpeningOrder:
         name = self.method
-        entry = ENTRY if candidate is None else breakout(series, candidate)
+        fixed = LATE if name in TECH else ENTRY
+        entry = fixed if candidate is None else breakout(series, candidate)
         if entry is None:
             return OpeningOrder(method=name, outcome="no_break", trade=None, net=0.0)
         if entry < 0 or not np.isfinite(series[entry, 0]):
@@ -205,7 +210,7 @@ def evaluate_openings(plan: Plan, bars: Array) -> tuple[OpeningDay, ...]:
         or len(bars) - plan.test_days != HISTORY
     ):
         raise ValueError("Incorrect opening study dimensions")
-    accounts = [_Account(k) for k in METHODS]
+    accounts = [OneTrip(k) for k in METHODS]
     output = []
     for i in range(HISTORY, len(bars)):
         prior = bars[i - HISTORY : i]

@@ -23,8 +23,10 @@ from signal_foundry.trading.models import Record
 from signal_foundry.trading.policy_lab.contracts import PolicyReport
 from signal_foundry.trading.policy_lab.plan import Plan
 
-Purpose = Literal["development", "reserved", "supplement", "opening", "example"]
-MAX_BLOCKS = 64
+Purpose = Literal[
+    "development", "reserved", "supplement", "opening", "technical", "example"
+]
+MAX_BLOCKS = 96
 MAX_WINDOWS = 8
 
 
@@ -39,12 +41,16 @@ class StudyWindow(Record):
         ref = self.blocks[0]
         if (self.purpose == "example") != (ref.source == "fixture") or (
             ref.source == "historical"
-            and (self.purpose == "opening") != (ref.opening is not None)
+            and (
+                (self.purpose == "opening") != (ref.opening is not None)
+                or (self.purpose == "technical") != (ref.technical is not None)
+            )
         ):
             raise ValueError("Wrong label for this study design")
         if any(
             (r.events is None) != (ref.events is None)
             or (r.opening is None) != (ref.opening is None)
+            or (r.technical is None) != (ref.technical is None)
             or len(r.days) != len(ref.days)
             for r in self.blocks
         ):
@@ -120,6 +126,7 @@ def load_history(root: Path, file: Path, plan: Plan) -> PolicyHistory:
             and r.days == plan.days[-plan.test_days :]
             and (r.events is None) == (plan.event_digest is None)
             and (r.opening is not None) == (plan.version == "selection-opening-1")
+            and (r.technical is not None) == (plan.version == "selection-technical-1")
             for w in result.windows
             for r in w.blocks
         )

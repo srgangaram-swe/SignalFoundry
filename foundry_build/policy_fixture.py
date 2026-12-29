@@ -50,14 +50,17 @@ def make_fixture(
     test_days: int = 2,
     news: bool = True,
     opening: bool = False,
+    technical: bool = False,
 ) -> Path:
     """Produce a private, self-contained demonstration. Never overwrite a run."""
+    if opening and technical:
+        raise ValueError("Select one single-trade comparison per panel")
     start = date(2025, 3, 3)
     days = tuple(
         d.isoformat()
         for i in range(35)
         if (d := start + timedelta(days=i)).weekday() < 5
-    )[: (20 if opening else 8) + test_days]
+    )[: (20 if opening or technical else 8) + test_days]
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     prices = tuple(
         _save(folder / f"{name}.csv", _series(days, i, opening=opening))
@@ -78,7 +81,11 @@ def make_fixture(
             events.append(item.wire())
         digest = _save(folder / "events.json", encode(events))
     plan = Plan(
-        version="selection-opening-1" if opening else "selection-execution-1",
+        version=(
+            "selection-technical-1"
+            if technical
+            else "selection-opening-1" if opening else "selection-execution-1"
+        ),
         source="fixture",
         backend=backend,
         symbols=NAMES,
@@ -96,8 +103,14 @@ def make_fixture(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    parser.add_argument(
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--technical", action="store_true", help="Compare indicators on the first hour"
+    )
+    variant.add_argument(
         "--opening", action="store_true", help="Include the longer opening study"
     )
     args = parser.parse_args()
-    print(make_fixture(args.destination, opening=args.opening))
+    print(
+        make_fixture(args.destination, opening=args.opening, technical=args.technical)
+    )

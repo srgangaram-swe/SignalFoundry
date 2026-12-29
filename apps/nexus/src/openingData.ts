@@ -1,17 +1,22 @@
 import type { PolicyReport, PolicyHistory } from "./api";
 import { alignedPolicies } from "./policyData";
+import { alignedTechnical, technicalNames } from "./technicalData";
 
 export type StudyWindow = PolicyHistory["windows"][number];
 export type Morning = NonNullable<PolicyReport["opening"]>[number];
 export type Early = Morning["orders"][number];
-export const openingNames: Record<Early["method"], string> = {
+const morningNames = {
   early_hold: "Morning hold",
   range: "Breakout",
   volume: "Breakout + volume",
   common: "Common mean",
   graph: "Smoothed states",
 };
-const order = Object.keys(openingNames);
+export const openingNames: Record<Early["method"], string> = {
+  ...morningNames,
+  ...technicalNames,
+};
+const order = Object.keys(morningNames);
 const equal = (x: number, y: number) => Math.abs(x - y) < 1e-8;
 
 function valid(
@@ -49,7 +54,7 @@ function valid(
     )
       return false;
   } else if (
-    t.entry !== 6 ||
+    t.entry !== (method in technicalNames ? 61 : 6) ||
     t.exit !== 380 ||
     t.stopped ||
     t.stop !== null ||
@@ -76,7 +81,8 @@ function valid(
 
 /** Match the fixed daily schedule and recompute the cost of both legs. */
 export function alignedOpenings(d: PolicyReport) {
-  const a = d.opening;
+  if (d.opening && d.technical) return false;
+  const a = d.opening ?? d.technical;
   if (!a) return true;
   const n = d.symbols.length;
   if (
@@ -89,15 +95,18 @@ export function alignedOpenings(d: PolicyReport) {
     if (
       day.train.rows < 30 ||
       day.train.rows > 20 * n ||
-      day.test.rows > n ||
-      day.missing > 390 * n
+      (day.test && day.test.rows > n) ||
+      day.missing > 390 * n ||
+      ("signals" in day
+        ? !alignedTechnical(day, d.symbols)
+        : day.orders.length !== order.length)
     )
       return false;
     const prices = new Map<string, number>();
     for (const [i, item] of day.orders.entries()) {
       const prior = previous.get(item.method) ?? 0;
       if (
-        item.method !== order[i] ||
+        (d.opening && item.method !== order[i]) ||
         (item.outcome === "not_run") !== Number.isNaN(prior) ||
         !valid(item, prior, prices, d.symbols, day.observed)
       )
@@ -134,7 +143,8 @@ export function alignedHistory(data: PolicyHistory) {
       !origin ||
       (w.purpose === "example") !== (ref.source === "fixture") ||
       (ref.source === "historical" &&
-        (w.purpose === "opening") !== Boolean(origin.opening))
+        ((w.purpose === "opening") !== Boolean(origin.opening) ||
+          (w.purpose === "technical") !== Boolean(origin.technical)))
     )
       return false;
     for (const panel of w.blocks) {
@@ -144,10 +154,11 @@ export function alignedHistory(data: PolicyHistory) {
         !alignedOpenings(panel) ||
         (panel.events === null) !== (origin.events === null) ||
         Boolean(panel.opening) !== Boolean(origin.opening) ||
+        Boolean(panel.technical) !== Boolean(origin.technical) ||
         panel.days.length !== origin.days.length ||
         (panel.days[0] ?? "") <= through ||
         seen.has(panel.plan_digest) ||
-        seen.size >= 64
+        seen.size >= 96
       )
         return false;
       through = panel.days.at(-1) ?? "";

@@ -2,6 +2,7 @@ import type { PolicyReport } from "./api";
 import { type Early, openingNames } from "./openingData";
 import { TARGET, timingMethods, dayOf } from "./policyData";
 import { policyNames } from "./policyResults";
+import type { TechnicalDay } from "./technicalData";
 
 interface CashFlow {
   daily: readonly number[];
@@ -93,6 +94,14 @@ export function earlyRows(days: readonly (readonly Early[])[]) {
       )
       .sort(byNet) ?? []
   );
+}
+
+/** Match every strategy to cash over exactly the same set of dates. */
+export function technicalRows(days: readonly TechnicalDay[]) {
+  const cash = row(policyNames.cash, [
+    { daily: days.map(() => 0), active: 0, trips: 0, fees: 0 },
+  ]);
+  return [cash, ...earlyRows(days.map((d) => d.orders))].sort(byNet);
 }
 
 export function period(blocks: readonly PolicyReport[]) {

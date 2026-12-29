@@ -45,6 +45,7 @@ def checked(items: Reports) -> None:
             or r.backend != reference.backend
             or r.source != reference.source
             or (r.opening is None) != (reference.opening is None)
+            or (r.technical is None) != (reference.technical is None)
             or (r.events is None) != (reference.events is None)
             or len(r.days) != len(reference.days)
             or r.days[0] <= last

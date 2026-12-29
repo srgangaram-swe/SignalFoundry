@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from foundry_build.policy_fixture import make_fixture
 from signal_foundry.trading.policy_lab.opening import (
     Candidate,
-    _Account,
+    OneTrip,
     breakout,
     evaluate_openings,
     observed_best,
@@ -153,7 +153,7 @@ def test_confirmations_and_stops_wait_one_complete_minute():
     day = bars()[-1, 0]
     choice = Candidate(0, 21, 1, 1.5)
     assert breakout(day, choice) is None
-    a = _Account("volume")
+    a = OneTrip("volume")
     assert a.execute("AAA", day, choice).outcome == "no_break"
     day[5, 3] = 21.2
     day[6, 0] = 2.0
@@ -186,16 +186,16 @@ def test_limits_missing_marks_and_reset():
     ]:
         path = day.copy()
         path[0, pos, 0] = value
-        a = _Account("early_hold")
+        a = OneTrip("early_hold")
         broken = a.decide(("AAA",), path, 0, None)
         assert broken.outcome == problem and broken.net is None
         assert a.decide(("AAA",), day, 0, None).outcome == "not_run"
-    a = _Account("early_hold")
+    a = OneTrip("early_hold")
     for i in range(2):
         day[0, EXIT, 0] = 7
         actual = a.decide(("AAA",), day, 0, None)
         assert actual.outcome == ("closed" if i == 0 else "loss_limit")
-    assert _Account("graph").decide(("AAA",), day, None, None).outcome == "idle"
+    assert OneTrip("graph").decide(("AAA",), day, None, None).outcome == "idle"
 
 
 def test_malformed_report_and_future_day_perturbations(tmp_path):

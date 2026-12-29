@@ -3,14 +3,47 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import Field, StrictInt, model_validator
 
 from signal_foundry.trading.models import Limits, Record, Symbol
 from signal_foundry.trading.policy_lab.plan import FEE
 
-OpeningMethod = Literal["early_hold", "range", "volume", "common", "graph"]
+if TYPE_CHECKING:
+    from signal_foundry.trading.policy_lab.technical_contract import TechnicalDay
+
+OpeningMethod = Literal[
+    "early_hold",
+    "range",
+    "volume",
+    "common",
+    "graph",
+    "hour_hold",
+    "rsi",
+    "macd",
+    "vwap",
+    "rvol",
+    "vote",
+    "price",
+    "augmented",
+    "veto",
+    "combined",
+]
+TECH: tuple[OpeningMethod, ...] = (
+    "hour_hold",
+    "rsi",
+    "macd",
+    "vwap",
+    "rvol",
+    "vote",
+    "price",
+    "augmented",
+    "veto",
+    "combined",
+)
+HOUR = 60
+LATE = HOUR + 1  # 10:31 in New York
 METHODS: tuple[OpeningMethod, ...] = (
     "early_hold",
     "range",
@@ -109,7 +142,7 @@ class OpeningOrder(Record):
             t.relative is not None
             or t.stop is not None
             or t.stopped
-            or t.entry != ENTRY
+            or t.entry != (LATE if self.method in TECH else ENTRY)
             or t.exit != EXIT
         ):
             raise ValueError("Invalid scheduled trade")
@@ -133,16 +166,20 @@ class OpeningDay(Record):
     orders: tuple[OpeningOrder, ...] = Field(min_length=5, max_length=5)
 
 
-def audit_opening(days: tuple[OpeningDay, ...], symbols: tuple[str, ...]) -> None:
+def audit_opening(
+    days: tuple[OpeningDay, ...] | tuple[TechnicalDay, ...],
+    symbols: tuple[str, ...],
+    methods: tuple[OpeningMethod, ...] = METHODS,
+) -> None:
     """Replay hard limits and ensure a failed method stays unranked until reset."""
-    carried = {method: Decimal(0) for method in METHODS}
+    carried = {method: Decimal(0) for method in methods}
     invalid: set[OpeningMethod] = set()
     for day in days:
         if (
-            tuple(o.method for o in day.orders) != METHODS
+            tuple(o.method for o in day.orders) != methods
             or day.train.rows < 30
             or day.train.rows > HISTORY * len(symbols)
-            or day.test.rows > len(symbols)
+            or (day.test is not None and day.test.rows > len(symbols))
             or day.missing > len(symbols) * 390
         ):
             raise ValueError("Inconsistent daily research sample")

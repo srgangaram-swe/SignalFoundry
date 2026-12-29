@@ -72,6 +72,7 @@ class PolicyLab:
             or result.worker.package != package_identity(self.root, "alphaforge")
             or not _within_budget(result, p)
             or (result.opening is not None) != (p.version == "selection-opening-1")
+            or (result.technical is not None) != (p.version == "selection-technical-1")
             or result.source != p.source
             or result.backend != p.backend
             or result.days != p.days[-p.test_days :]

@@ -10,7 +10,11 @@ from pydantic import Field, StrictInt, field_validator, model_validator
 
 from signal_foundry.trading.market_time import EASTERN
 from signal_foundry.trading.models import Digest, Instant, Limits, Record, Symbol
-from signal_foundry.trading.policy_lab.opening_contract import OpeningDay, audit_opening
+from signal_foundry.trading.policy_lab.opening_contract import (
+    TECH,
+    OpeningDay,
+    audit_opening,
+)
 from signal_foundry.trading.policy_lab.plan import (
     ARRIVALS,
     BLOCK,
@@ -22,6 +26,10 @@ from signal_foundry.trading.policy_lab.plan import (
     Day,
     Source,
     validate_days,
+)
+from signal_foundry.trading.policy_lab.technical_contract import (
+    TechnicalDay,
+    audit_technical,
 )
 
 FiniteFloat = Annotated[float, Field(strict=True, allow_inf_nan=False)]
@@ -251,6 +259,9 @@ class PolicyReport(Record):
     opening: tuple[OpeningDay, ...] | None = Field(
         default=None, min_length=1, max_length=5
     )
+    technical: tuple[TechnicalDay, ...] | None = Field(
+        default=None, min_length=1, max_length=5
+    )
     hindsight: tuple[DailyBound | None, ...] = Field(min_length=1, max_length=5)
     events: StrictInt | None = Field(ge=0, le=20000)
     scored: StrictInt | None = Field(ge=0, le=20000)
@@ -288,6 +299,15 @@ class PolicyReport(Record):
             ):
                 raise ValueError("Missing or misaligned opening outcomes")
             audit_opening(self.opening, self.symbols)
+        if self.technical is not None:
+            if (
+                self.opening is not None
+                or len(self.technical) != len(self.days)
+                or sum(d.missing for d in self.technical) > self.missing_minutes
+            ):
+                raise ValueError("Missing or misaligned indicator outcomes")
+            audit_opening(self.technical, self.symbols, TECH)
+            audit_technical(self.technical, self.symbols)
         n = len(self.days) * SLOTS
         extra = NEWS if self.events is not None else ()
         if (
