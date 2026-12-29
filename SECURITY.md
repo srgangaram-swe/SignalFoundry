@@ -140,15 +140,25 @@ quotes, screenshots of a connected account or local state in a bug report.
 
 ## Offline comparison and incident rehearsal
 
-The [policy study](docs/policy-lab.md) runs on one local plan. Only the
-operator can select it at process startup. This mode excludes all paper
-profiles and account monitors. The browser sends an empty JSON object.
-Only one comparison runs at a time. The numerical process receives an
+An operator can select a [stock study](docs/policy-lab.md) and a
+[timing study](docs/frequency-study.md) at startup. Each gets one plan
+and an optional read-only archive. These modes exclude paper profiles
+and account monitors. The browser sends an empty JSON object for a
+refit. The two routes share one comparison slot. The numerical process receives an
 allowlist of settings without account authority. It checks the study
 identity and the digest of each input before use. The parent checks the
 build, requested dates and symbols, fit limits, dollar arithmetic and
 the identities of matched purchases. A missing price can invalidate a
 method. A failed contract invalidates the report.
+
+Read archives from private directories only. The loader checks the
+file's SHA-256 against its name, applies a 4 MiB limit, validates the
+reports and ensures the startup panel is present. Stock history allows
+96 blocks across up to eight periods. Timing history allows twelve
+blocks. The checks reject overlaps within an archive and changes of
+worker, data source, backend or symbol order. A local user who replaces
+both the file and its configured name can still substitute data. Verify
+the evidence against its original receipts before relying on it.
 
 The local response includes simulated prices, symbols, dates and results.
 Treat it as private under the data license. Keep panels in owner-only

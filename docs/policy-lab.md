@@ -13,6 +13,11 @@ distinction visible. Buying immediately on 45 scheduled occasions lost
 loss was \$0.7552. The simulated prices contain persistent trends by design.
 Use this example to check the software. It says nothing about an investment.
 
+For opening breakouts, first-hour signals and faster decisions,
+see [the morning and timing guide](frequency-study.md). It includes a
+five-day example you can refit, an archive you can inspect without training
+again and a comparison of 16, 32 and 64-minute windows.
+
 ## Run the example
 
 Use the repository root, Python 3.13, Node 24 and a new local directory.
@@ -94,7 +99,7 @@ sessions. Set the source to `historical` only for actual historical records.
 
 | Plan field | Meaning |
 | --- | --- |
-| version | selection-execution-1 |
+| version | selection-execution-1 for the original comparison. Add the opening or first-hour test by choosing selection-opening-1 or selection-technical-1 with twenty prior sessions. |
 | backend | xgboost or histogram, selected before the run |
 | symbols, digests | Fixed symbol order and one lower-case SHA-256 of each file's exact bytes in that order |
 | days, test_days | Increasing YYYY-MM-DD dates and number of trailing dates to score |
@@ -233,6 +238,14 @@ limit. Leaving the tab or reaching the browser timeout discards the view
 and can leave the worker occupied until it returns. Restart after correcting
 a changed plan. Keep each prior study alongside its matching source,
 worker environment and output.
+
+Use `GET /api/v1/policy-history` to read the optional stock archive.
+`GET /api/v1/pace` reads the timing archive and `POST /api/v1/pace`
+refits the timing plan using the same empty body. The two refit routes
+share one slot. The client allows 120 seconds for a timing refit and
+30 seconds for a stock comparison. Supply the [plan and archive options](frequency-study.md#open-the-studies)
+on the command line. A missing archive leaves the refit available if its
+plan was configured. The client never picks a server file.
 
 Every book starts with \$500. No leverage, borrowing, shorts or fractional
 shares. Keep one share at a time, at most 90 orders in five test days and

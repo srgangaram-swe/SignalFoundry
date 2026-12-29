@@ -34,12 +34,20 @@ schedules cut purchase costs. All four schedules still lost money. A separate
 hindsight check asks whether the one-share schedule could reach the daily
 target with advance knowledge of every sale price.
 
+**Would more trades help?** In a [five-day synthetic example](docs/frequency-study.md),
+buying dips every minute gained \$0.24 before charges and lost \$2.59 after
+them. The new comparison shows how waiting for cash, changing the decision
+interval and adding short-time Fourier features affect the same test.
+[Rebuild the charts](docs/frequency-study.md#open-the-studies) and check
+each fill in Nexus.
+
 ## Choose a workspace
 
 | Goal | Start here | What can happen |
 | --- | --- | --- |
 | Compare XGBoost, neural networks and trading rules | [Recorded results](docs/paired-research.md) | Inspect costs, forecast errors and held-out results from historical runs |
 | Compare stock rankings, news and execution | [Policy Lab](docs/policy-lab.md#run-the-example) | Offline bagging, boosting, Q-learning, PPO and a check on the daily goal |
+| Compare opening volume, technical indicators and trading frequency | [Morning and timing studies](docs/frequency-study.md#open-the-studies) | Inspect saved blocks, refit a panel and check two cash rules |
 | Practice recovery after a missing receipt | [Paper drill](docs/paper-drill.md) | Two isolated processes replay fills and reconcile cash with a local venue |
 | Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
 | Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
@@ -149,6 +157,10 @@ classDiagram
     StockRanking --> Book : one share or cash
     Timing --> Book : delay only
     Book --> PolicyReport : dollar ledger
+    PolicyWorker --> OpeningStudy : five completed minutes
+    PolicyWorker --> TechnicalStudy : first hour
+    OpeningStudy --> PolicyReport : one trip per day
+    TechnicalStudy --> PolicyReport : votes and model scores
     PolicyWorker --> Feasibility : after simulation
     Feasibility --> PolicyReport : hindsight bound
     PolicyLab --> PolicyReport : verify on return
@@ -158,6 +170,40 @@ The historical news reader uses a separate, disabled profile. The
 [offline scorer](foundry_build/policy_text.py) needs local model files
 and no credentials. Only numerical event records enter the comparison.
 The workstation cannot route a stock pick or change the study file.
+
+### Trading frequency and forecasting
+
+```mermaid
+sequenceDiagram
+    participant N as Nexus
+    participant A as Local API
+    participant P as PaceLab
+    participant W as AlphaForge worker
+    participant C as Cash ledgers
+    N->>A: Read saved timing blocks
+    A->>P: Get validated startup history
+    P-->>N: Dated blocks and limits via API
+    N->>A: Refit timing block with empty JSON
+    A->>P: Claim the shared comparison slot
+    P->>W: Send the pinned plan through Runner
+    loop Each test session
+        W->>W: Fit on 20 earlier days
+        W->>W: Rank from trailing prices and spectra
+        W->>C: Replay the same picks in both books
+        C-->>W: Fills, rejected purchases and balances
+        W->>W: Score future returns and hindsight separately
+    end
+    W-->>P: Report and source identities
+    P->>P: Reconcile the books and verify the plan
+    P-->>A: Return one block or a failure
+    A-->>N: Display the tested dates and outcomes
+```
+
+[Opening and first-hour tests](docs/frequency-study.md#two-ways-to-use-the-morning)
+extend the stock selection report. The [timing study](docs/frequency-study.md#does-checking-every-minute-help)
+uses an independent price-only plan. Select both at startup to inspect them
+together. A request can refit its configured block or read a saved archive.
+No endpoint accepts a new price file, order or brokerage account in this mode.
 
 ### Paper controls and account monitoring
 

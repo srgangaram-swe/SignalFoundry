@@ -11,7 +11,10 @@ The [return study](return-study.md) explains the historical evidence shown here.
 
 [Policy Lab](policy-lab.md) gives the workstation its own historical
 comparison mode. Start with the small synthetic panel to test the workflow
-without credentials or market history.
+without credentials or market history. You can also [open saved blocks and
+refit a timing panel](frequency-study.md#open-the-studies) on the same desk.
+[Appearance controls](operator-workstation.md#choose-a-theme) work across
+daily research, intraday views and the offline studies.
 
 ## Launch from a full clone
 
@@ -128,8 +131,14 @@ uv run python apps/nexus/scripts/plot-evidence.py \
 
 ![Local browser resource samples](evidence/nexus/resources.png)
 
-Local validation: 60 focused Python boundary/CLI/API/real-worker integration tests;
-39 frontend tests with 92.02% branch coverage; real-worker browser workflow,
+The current local run passed 160 frontend tests with 94.37% branch coverage
+and 15 Chromium tests. The new cases cover the Matrix background, keyboard
+controls, contrast, motion settings, compact screens and the study results.
+The bundle used 1,038,659 of 1,048,576 bytes. Generated contract checks run
+before the build. Keep the size limit in mind when adding schemas.
+
+The original workstation validation included 60 focused Python boundary/CLI/API/real-worker integration tests,
+39 frontend tests with 92.02% branch coverage, a real-worker browser workflow,
 axe, four theme/viewport visual goldens, bounded-table resource checks, and a
 four-series chart/legend boundary test (four browser tests total).
 Ten retained AlphaForge dashboard tests and 82 Signalattice console tests passed

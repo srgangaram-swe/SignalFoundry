@@ -5,6 +5,20 @@ cash and holding, and practice an order without an Alpaca account. **Live orders
 are disabled. Authorized capital is $0.** The workstation never starts a trading
 session when it opens.
 
+## Choose a theme
+
+Select **Dark**, **Light** or **Matrix** in the header. You can also use
+Tab to reach a button and Space or Enter to activate it. A highlighted
+button marks the active choice. Reloading starts a fresh view.
+
+Matrix keeps the dark palette. Only the green background pattern uses
+50% opacity. Text, prices and charts keep their normal contrast. Use
+**Pause rain** to freeze the pattern and **Resume rain** to restart it.
+The animation pauses in a hidden tab. With reduced motion enabled the
+pattern stays still and the pause button disappears. Forced colors hide
+the pattern entirely. The symbols are local decoration. They never read
+prices, account activity or keystrokes.
+
 ## Run a stock selection and execution comparison
 
 Open [Policy Lab](policy-lab.md#run-the-example) with a frozen panel. Select
@@ -13,6 +27,13 @@ how much the one-share rule permits even with hindsight. Switch to **Entry
 timing** to compare the same purchases. **Forecast quality** shows the error
 of predicting no change and the effect of including news when available.
 Running this desk excludes both account monitoring and paper controls.
+
+Use the [longer example](frequency-study.md#open-the-studies) for the other
+two views. **All test periods** lets you inspect saved five-day blocks
+without waiting for another fit. Choose **Frequency & FFT** to see what
+extra trading cost and whether shorter windows improved the forecasts.
+Check the dates above the table after each refit. On a phone, scroll
+wide tables sideways to reach the last columns.
 
 For a disconnected practice session, run the [paper recovery drill](paper-drill.md).
 It drops a synthetic receipt, restarts the client and checks cash and inventory.
