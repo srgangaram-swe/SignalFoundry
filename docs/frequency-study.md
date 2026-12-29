@@ -38,7 +38,14 @@ uv run --locked signal-foundry --state "$D/state" --policy-plan "$D/technical/st
   --policy-history "$saved" --pace-plan "$D/pace/study.json" --pace-history "$timing" --nexus
 ```
 
-Open [Policy Lab](http://127.0.0.1:8765/nexus#policies).
+On a fresh installation, finish the CLI runs above before opening
+[Policy Lab](http://127.0.0.1:8765/nexus#policies). The first load of the
+numerical libraries can take longer than a later refit. The browser waits
+up to 30 seconds for a stock comparison and 120 seconds for an explicit
+timing refit. A client timeout clears the result and does not prove the
+worker stopped. Verify that it finished before requesting another run.
+Use the saved comparisons for inspection without fitting anything. For
+shutdown failures, follow the [worker checks](control-plane.md#resource-and-failure-policy).
 
 * **All test periods** opens the saved results. Choose a period and then a
   date range to see its decisions. **Back to periods** returns to the list.

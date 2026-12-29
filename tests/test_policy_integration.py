@@ -119,6 +119,21 @@ def test_http_cli_exact_replay_paired_stocks_and_fees(tmp_path, capsys, monkeypa
             assert post().status_code == 429
             return PolicyReport.model_validate(output)
 
+        # A cleanup error must not reuse the previous evidence or retain the slot.
+        with patch.object(
+            lab,
+            "compare",
+            side_effect=FoundryError(
+                "worker_cleanup", "Worker shutdown could not be confirmed.", 503
+            ),
+        ):
+            failed = post()
+            assert failed.status_code == 503
+            assert failed.json() == {
+                "schema_version": "1.0.0",
+                "code": "worker_cleanup",
+                "detail": "Worker shutdown could not be confirmed.",
+            }
         monkeypatch.setattr(lab, "compare", overlap)
         assert post().status_code == 200
         monkeypatch.setattr(lab, "compare", old)

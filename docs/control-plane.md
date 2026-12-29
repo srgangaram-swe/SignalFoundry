@@ -136,6 +136,21 @@ stop threshold is 2 GiB, sampled every 50 ms; sampling can overshoot. Linux also
 applies an 8 GiB address-space limit. These are workstation limits, not a hardened
 untrusted-code sandbox or a market execution speed claim.
 
+The runner keeps the group leader's process ID reserved until it signals
+the group. Closing the pipes early cannot turn off cancellation or extend
+the work deadline. On macOS the last group member may have already exited
+when the signal arrives. The runner accepts a permission error as that race
+only if it reaps the child and confirms the group has disappeared. It never
+sends a terminating signal to a group ID after reaping its leader.
+
+If the group cannot be stopped, the runner attempts to kill its own child
+and closes all three pipes. Cleanup may add two bounded waits of up to two
+seconds plus a 50 ms exit check. A `worker_cleanup` error (HTTP 503)
+discards the result. Stop the affected service and inspect its workers
+before restarting. Preserve its private state. A signal refusal can leave
+a process running, so check that it has stopped before starting another
+study. A rejected or interrupted run never grants order authority.
+
 SQLite publishes success, canonical evidence, its hash and audit in one FULL-sync
 transaction. A process-lifetime lock excludes a second owner. Interrupted jobs
 fail on restart and are never automatically retrained. Cancellation linearizes
