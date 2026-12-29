@@ -4,8 +4,19 @@ import { dollars } from "./IntradayView";
 import { SessionCheck } from "./SessionCheck";
 import { change, modelLabel, type Model, type Ranking } from "./performance";
 
+const standard = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 3,
+  useGrouping: false,
+});
+const small = new Intl.NumberFormat("en-US", {
+  minimumSignificantDigits: 2,
+  maximumSignificantDigits: 2,
+});
+
 export function percent(n: number) {
-  return n.toFixed(3) + "%";
+  if (n === 0) return "0.000%";
+  return (Math.abs(n) < 0.0005 ? small : standard).format(n) + "%";
 }
 
 export function Target({
@@ -18,15 +29,25 @@ export function Target({
   index: number;
 }) {
   const current = data.dates.findIndex((d) => index <= d.last);
-  const start = focus.run.daily[current]?.opening_equity;
-  if (start === undefined) return null;
-  const net = focus.total - (start - data.starting_equity);
+  const frame = data.dates[current];
+  const day = focus.run.daily[current];
+  if (!frame || !day) return null;
+  const start = day.opening_equity;
+  // Compare two P&L marks directly. Recovering yesterday's mark from a
+  // larger account balance introduces rounding noise on an idle day.
+  const prior = frame.first === 0 ? 0 : focus.run.values[frame.first - 1];
+  if (prior === undefined) return null;
+  const closed = index === frame.last;
+  // Prices carry up to eight decimals and integer basis points add four.
+  // Remove subtraction noise at that scale before formatting half cents.
+  const net = closed ? day.net : Number((focus.total - prior).toFixed(12));
+  const pct = closed ? day.pct : (100 * net) / start;
   const target = (start * data.target_pct) / 100;
   return (
     <div className="session-line">
       <span>Today in replay</span>
       <strong className={change(net)}>
-        {dollars(net)} · {percent((net / start) * 100)}
+        {dollars(net)} · {percent(pct)}
       </strong>
       <span>2% target {dollars(start * 0.02)}</span>
       <span>5% target {dollars(target)}</span>

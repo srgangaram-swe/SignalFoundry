@@ -9,6 +9,7 @@ import {
 import { Backtests } from "../src/Backtests";
 import { CapitalReview } from "../src/CapitalReview";
 import { Portfolio } from "../src/Portfolio";
+import { Target, percent } from "../src/Returns";
 import { SessionCheck } from "../src/SessionCheck";
 import illustration from "../../../docs/evidence/workstation/session-check.json";
 import { elapsed, events, leaderboard, line } from "../src/performance";
@@ -61,6 +62,75 @@ afterEach(() => {
 });
 
 describe("matched historical replays", () => {
+  it.each([-0.1, 0.1])(
+    "starts the next day flat after a %s dollar result and only reveals marks through the cursor",
+    (prior) => {
+      const run = tape.runs[0];
+      const first = run?.daily[0];
+      const frame = tape.dates[0];
+      if (!run || !first || !frame) throw new Error("Missing test session");
+      const balance = tape.starting_equity + prior;
+      const finish = 1.25;
+      const replay = {
+        ...tape,
+        sessions: 2,
+        dates: [
+          { ...frame, last: 1 },
+          { ...frame, day: "2026-11-03", first: 2, last: 5 },
+        ],
+        runs: [
+          {
+            ...run,
+            values: [
+              0,
+              prior,
+              prior,
+              prior - 0.0015,
+              prior - 0.055,
+              prior + finish,
+            ],
+            daily: [
+              { ...first, net: prior, pct: prior / 5 },
+              {
+                ...first,
+                opening_equity: balance,
+                net: finish,
+                pct: (100 * finish) / balance,
+              },
+            ],
+          },
+        ],
+      };
+      const at = (index: number) => {
+        const focus = leaderboard(replay, index)[0];
+        if (!focus) throw new Error("Missing replay row");
+        return <Target data={replay} focus={focus} index={index} />;
+      };
+      const view = render(at(2));
+      const flat = screen.getByText("$0.00 · 0.000%");
+      expect(flat).not.toHaveClass("negative");
+      expect(flat).not.toHaveClass("positive");
+      expect(
+        screen.getByText(prior < 0 ? "5% target $25.00" : "5% target $25.01"),
+      ).toBeVisible();
+      view.rerender(at(3));
+      expect(screen.getByText("-$0.0015 · -0.00030%")).toHaveClass("negative");
+      view.rerender(at(4));
+      expect(screen.getByText("-$0.06 · -0.011%")).toHaveClass("negative");
+      view.rerender(at(5));
+      expect(screen.getByText("$1.25 · 0.250%")).toHaveClass("positive");
+      view.rerender(at(2));
+      expect(screen.getByText("$0.00 · 0.000%")).toBeVisible();
+    },
+  );
+  it("distinguishes small nonzero returns from a flat day", () => {
+    expect(percent(-0)).toBe("0.000%");
+    expect(percent(0.00012)).toBe("0.00012%");
+    expect(percent(-0.00012)).toBe("-0.00012%");
+    expect(percent(0.001)).toBe("0.001%");
+    expect(percent(-0.000365)).toBe("-0.00037%");
+    expect(percent(1.2345)).toBe("1.235%");
+  });
   it("moves ranks using only the visible prefix, charges both legs and treats ties consistently", () => {
     expect(leaderboard(tape, 0).every((r) => r.rank === null)).toBe(true);
     expect(leaderboard(tape, 2)[0]).toMatchObject({

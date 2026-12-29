@@ -152,9 +152,15 @@ stay idle because an order would be too large, it ran out of order slots,
 or the entry condition never fired. A missing entry has no trade P&L.
 Open profit marks the position at the current minute open after the entry
 charge. The exit charge applies on sale. The leaderboard uses only marks
-through the displayed minute. Daily returns use that morning's simulated
-equity, including uninvested cash and prior gains or losses. Changing the
-selected row never changes a strategy, position size or broker setting.
+through the displayed minute.
+
+**Today in replay** compares the current cumulative result with the previous
+session's last mark. That first reference is zero on day one. A quiet morning
+shows zero even if yesterday ended with a fractional cent. At the closing
+minute the display uses the reconciled daily result. Each percentage uses
+that morning's simulated equity, including unused cash and past gains or
+losses. Small returns keep enough digits to show their sign. Changing the
+selected row leaves the strategy, position size and broker settings alone.
 
 If a digest, plan or build changed, preserve the original files and state
 together. Use a fresh state directory and rerun the study. A gap, impossible
