@@ -2,6 +2,8 @@
 import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
+import { validPace } from "./paceData";
+export type PaceHistory = Resolved<components["schemas"]["PaceHistory"]>;
 import { alignedStudy } from "./rollingData";
 import { alignedPolicies } from "./policyData";
 import { alignedHistory, alignedOpenings } from "./openingData";
@@ -32,6 +34,8 @@ export const RESPONSE_BYTES = 8 * 1024 * 1024 + 65536;
 export const REQUEST_BYTES = 16384;
 export const MAX_IN_FLIGHT = 4;
 export const DEADLINE_MS = 30000;
+// Only the bounded timing refit runs fourteen scored tasks per session.
+export const TIMING_REFIT_MS = 120000;
 const MAX_CHUNKS = 4096;
 type Guard<T> = (value: unknown) => value is T;
 
@@ -216,6 +220,21 @@ export class ResearchClient {
 
   async rehearsal(signal: AbortSignal): Promise<ReplayView> {
     return this.request("paper/rehearsal", guards.isReplayView, signal);
+  }
+
+  async pace(signal: AbortSignal, refit = false): Promise<PaceHistory> {
+    const report = await this.request(
+      "pace",
+      guards.isPaceHistory,
+      signal,
+      refit ? { body: {} } : undefined,
+    );
+    if ((refit && report.blocks.length !== 1) || !validPace(report))
+      throw new ApiError(
+        "invalid_response",
+        "The timing study could not be reconciled.",
+      );
+    return report;
   }
 
   async policyHistory(signal: AbortSignal): Promise<PolicyHistory> {
@@ -408,9 +427,12 @@ export class ResearchClient {
     if (emergency) this.stopActive += 1;
     else this.active += 1;
     const deadline = new AbortController();
-    const timer = setTimeout(() => {
-      deadline.abort();
-    }, DEADLINE_MS);
+    const timer = setTimeout(
+      () => {
+        deadline.abort();
+      },
+      path === "pace" && mutation ? TIMING_REFIT_MS : DEADLINE_MS,
+    );
     const combined = AbortSignal.any([signal, deadline.signal]);
     try {
       const headers: Record<string, string> = { Accept: "application/json" };

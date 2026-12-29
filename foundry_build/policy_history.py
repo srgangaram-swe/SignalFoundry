@@ -6,7 +6,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 
 from signal_foundry.boundary import (
     MAX_EVIDENCE_BYTES,
@@ -39,16 +39,60 @@ def pack(destination: Path, windows: list[tuple[str, list[Path]]]) -> Path:
     data = PolicyHistory(windows=tuple(sets))
     encode(data.wire())
     lines = [encode(t.wire()) for t in sets]
+    return publish(destination, lines)
+
+
+def publish_files(files: dict[Path, bytes]) -> None:
+    """Stage complete files and link in order, with the entry point last.
+
+    Only intended for a single operator-owned local directory. Hard links
+    give create-if-absent semantics. A failed batch removes just its own
+    links, leaving a concurrent writer's files in place.
+    """
+    if not files or len({p.parent for p in files}) != 1:
+        raise ValueError("Supply outputs in one folder")
+    parent = next(iter(files)).parent
+    with TemporaryDirectory(dir=parent) as temp:
+        made = []
+        try:
+            for dest, data in files.items():
+                staged = Path(temp) / dest.name
+                with staged.open("xb") as stream:
+                    os.fchmod(stream.fileno(), 0o600)
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.link(staged, dest)
+                made.append((staged, dest))
+        except OSError:
+            for source, dest in made:
+                if dest.exists() and source.samefile(dest):
+                    dest.unlink()
+            raise
+
+
+def publish(
+    destination: Path, lines: list[bytes], *, summary: bytes | None = None
+) -> Path:
+    """Atomically publish an already validated series without replacing a run."""
     for line in lines:
         decode(line, MAX_EVIDENCE_BYTES)
     body = b"\n".join(lines)
     location = private_directory(destination, create=True)
+    if (
+        not lines
+        or len(body) > MAX_EVIDENCE_BYTES
+        or location.stat().st_uid != os.getuid()
+        or location.stat().st_mode & 0o077
+    ):
+        raise ValueError("Use a bounded study in a private destination directory")
     output = location / (hashlib.sha256(body).hexdigest() + ".jsonl")
-    with NamedTemporaryFile(dir=location) as f:
-        f.write(body)
-        f.flush()
-        os.fsync(f.fileno())
-        os.link(f.name, output)
+    batch = {}
+    if summary is not None:
+        decode(summary, MAX_EVIDENCE_BYTES)
+        batch[output.with_suffix(".json")] = summary
+    batch[output] = body
+    publish_files(batch)
     return output
 
 

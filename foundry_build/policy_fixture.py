@@ -51,16 +51,19 @@ def make_fixture(
     news: bool = True,
     opening: bool = False,
     technical: bool = False,
+    pace: bool = False,
 ) -> Path:
     """Produce a private, self-contained demonstration. Never overwrite a run."""
-    if opening and technical:
+    if (opening and technical) or (pace and (technical or opening)):
         raise ValueError("Select one single-trade comparison per panel")
+    if pace:
+        news = False
     start = date(2025, 3, 3)
     days = tuple(
         d.isoformat()
         for i in range(35)
         if (d := start + timedelta(days=i)).weekday() < 5
-    )[: (20 if opening or technical else 8) + test_days]
+    )[: (20 if opening or technical or pace else 8) + test_days]
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     prices = tuple(
         _save(folder / f"{name}.csv", _series(days, i, opening=opening))
@@ -110,7 +113,21 @@ if __name__ == "__main__":
     variant.add_argument(
         "--opening", action="store_true", help="Include the longer opening study"
     )
+    variant.add_argument(
+        "--pace", action="store_true", help="Make twenty prior days without events"
+    )
+    parser.add_argument(
+        "--xgboost", action="store_true", help="Use the locked XGBoost backend"
+    )
+    parser.add_argument("--test-days", type=int, choices=range(1, 6), default=2)
     args = parser.parse_args()
     print(
-        make_fixture(args.destination, opening=args.opening, technical=args.technical)
+        make_fixture(
+            args.destination,
+            opening=args.opening,
+            technical=args.technical,
+            pace=args.pace,
+            test_days=args.test_days,
+            backend="xgboost" if args.xgboost else "histogram",
+        )
     )

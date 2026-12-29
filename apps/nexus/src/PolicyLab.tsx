@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  type PaceHistory,
   type PolicyHistory,
   type PolicyReport,
   type ResearchClient,
 } from "./api";
+import { PaceView } from "./PaceView";
 import { PolicyComparison } from "./PolicyComparison";
 import { PolicyForecasts } from "./PolicyForecasts";
 import { OpeningLedger, SavedPeriods, TechnicalStudy } from "./PolicyStudy";
@@ -16,7 +18,8 @@ type View = (typeof tabs)[number] | "Opening trades" | "Technical signals";
 type Run =
   | { phase: "idle" | "pending" | "loading" }
   | { phase: "saved"; data: PolicyHistory }
-  | { phase: "failed"; error: string }
+  | { phase: "pace"; data: PaceHistory; single: boolean }
+  | { phase: "failed"; error: string; timing: boolean }
   | { phase: "complete"; data: PolicyReport };
 
 function Introduction() {
@@ -204,13 +207,21 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
     },
     [],
   );
-  async function start(saved = false) {
+  async function start(action: "run" | "saved" | "pace" | "refit" = "run") {
     inspect(null);
     const attempt = new AbortController();
     current.current = attempt;
-    setRun({ phase: saved ? "loading" : "pending" });
+    setRun({
+      phase: action === "saved" || action === "pace" ? "loading" : "pending",
+    });
     try {
-      if (saved) {
+      if (action === "pace" || action === "refit") {
+        const single = action === "refit";
+        const data = await client.pace(attempt.signal, single);
+        if (!attempt.signal.aborted) setRun({ phase: "pace", data, single });
+        return;
+      }
+      if (action === "saved") {
         const history = await client.policyHistory(attempt.signal);
         if (!attempt.signal.aborted) setRun({ phase: "saved", data: history });
         return;
@@ -222,27 +233,44 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
         setRun({
           phase: "failed",
           error: failureMessage(cause),
+          timing: action === "pace" || action === "refit",
         });
     }
   }
+  const pace = run.phase === "pace" ? run : null;
   const history = run.phase === "saved" ? run.data : null;
   const data = run.phase === "complete" ? run.data : block;
   const busy = run.phase === "pending" || run.phase === "loading";
   return (
     <section className="policies" aria-label="Offline policy comparison">
-      <div className={data || history ? "policy-caption" : "panel"}>
+      {(pace ?? history ?? data) && (
+        <button
+          className="back"
+          onClick={() => {
+            switchBlock(null);
+            setRun({ phase: "idle" });
+          }}
+        >
+          ← Study overview
+        </button>
+      )}
+      <div className={data || history || pace ? "policy-caption" : "panel"}>
         <div className="lab-row">
           <div>
             <h2 ref={top} tabIndex={-1}>
-              {history && !block
-                ? history.windows[0]?.purpose === "example"
-                  ? "Saved synthetic studies"
-                  : "Saved historical simulations"
-                : data
-                  ? data.source === "fixture"
-                    ? "Synthetic sample"
-                    : "Historical simulation"
-                  : "Can $500 earn $10 a day after costs?"}
+              {pace
+                ? pace.data.blocks[0]?.source === "fixture"
+                  ? "Synthetic timing study"
+                  : "Historical timing simulation"
+                : history && !block
+                  ? history.windows[0]?.purpose === "example"
+                    ? "Saved synthetic studies"
+                    : "Saved historical simulations"
+                  : data
+                    ? data.source === "fixture"
+                      ? "Synthetic sample"
+                      : "Historical simulation"
+                    : "Can $500 earn $10 a day after costs?"}
             </h2>
             {data && (
               <p role="status">
@@ -261,25 +289,36 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
               aria-pressed={Boolean(history && !block)}
               onClick={() => {
                 if (history) switchBlock(null);
-                else void start(true);
+                else void start("saved");
               }}
             >
               {block ? "Back to periods" : "All test periods"}
             </button>
             <button
+              disabled={busy}
+              aria-pressed={Boolean(pace && !pace.single)}
+              onClick={() => {
+                void start("pace");
+              }}
+            >
+              Frequency &amp; FFT
+            </button>
+            <button
               className="primary"
               disabled={busy}
               onClick={() => {
-                void start();
+                void start(pace ? "refit" : "run");
               }}
             >
               {run.phase === "pending"
                 ? "Comparing…"
-                : history
-                  ? "Refit startup panel"
-                  : data
-                    ? "Run again"
-                    : "Run comparison"}
+                : pace
+                  ? "Refit timing block"
+                  : history
+                    ? "Refit startup panel"
+                    : data
+                      ? "Run again"
+                      : "Run comparison"}
             </button>
           </div>
         </div>
@@ -293,16 +332,33 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
           </p>
         )}
         {run.phase === "failed" && (
-          <p role="alert" className="error">
-            {run.error}
-          </p>
+          <>
+            <p role="alert" className="error">
+              {run.error}
+            </p>
+            {run.timing && (
+              <p>
+                With a verified <code>--pace-plan</code>, you can run one timing
+                block without a saved archive.{" "}
+                <button
+                  onClick={() => {
+                    void start("refit");
+                  }}
+                >
+                  Refit timing block
+                </button>
+              </p>
+            )}
+          </>
         )}
-        {!data && !busy && !history && (
+        {!data && !busy && !history && !pace && (
           <>
             <p>
               Choose <strong>All test periods</strong> to inspect saved studies.{" "}
               <strong>Run comparison</strong> refits the one panel selected at
-              startup.
+              startup. <strong>Frequency &amp; FFT</strong> compares checking
+              prices every minute with checking every 40 minutes. Test whether
+              16-, 32- and 64-minute windows help time a trade.
             </p>
             <Introduction />
           </>
@@ -312,6 +368,9 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
         <div hidden={Boolean(block)}>
           <SavedPeriods data={history} inspect={switchBlock} />
         </div>
+      )}
+      {pace && (
+        <PaceView key={pace.single ? "refit" : "history"} data={pace.data} />
       )}
       {data && <Results key={data.plan_digest} data={data} />}
       <p className="policy-note">

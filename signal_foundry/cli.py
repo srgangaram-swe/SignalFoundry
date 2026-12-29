@@ -22,6 +22,7 @@ from signal_foundry.runner import Runner
 from signal_foundry.store import Store
 from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.binding import bind_disabled
+from signal_foundry.trading.pace.service import PaceLab
 from signal_foundry.trading.policy_lab.service import PolicyLab
 from signal_foundry.trading.rolling.service import rolling
 from signal_foundry.trading.service import Action, PaperService, StudyService
@@ -57,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="Serve only http://127.0.0.1:8765")
     serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--pace-plan", type=Path, help="Offline frequency test panel")
+    serve.add_argument("--pace-history", type=Path, help="Verified frequency results")
     serve.add_argument(
         "--policy-history",
         type=Path,
@@ -73,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser(
         "policies", help="Compare stock rankings and simulated timing policies"
     )
+    commands.add_parser("pace", help="Refit the offline turnover comparison")
     commands.add_parser("catalog")
     commands.add_parser(
         "capital-review", help="Inspect all seventeen capital requirements"
@@ -143,9 +147,10 @@ def main(argv: list[str] | None = None) -> int:
         return Manager(Store(args.state), runner)
 
     try:
-        if args.policy_plan and args.command not in {"policies", "serve"}:
+        if args.policy_plan and args.command not in {"policies", "pace", "serve"}:
             raise FoundryError(
-                "policy_mode", "Use the offline panel only with policies or serve."
+                "policy_mode",
+                "Use the offline panel only with policies, pace or serve.",
             )
 
         def study_factory() -> StudyService:
@@ -308,6 +313,12 @@ def main(argv: list[str] | None = None) -> int:
                     ).decode()
                 )
             return 0
+        if args.command == "pace":
+            if not args.policy_plan:
+                raise FoundryError("pace_missing", "Supply --policy-plan FILE.")
+            pace = PaceLab(args.root, args.state, args.policy_plan)
+            print(encode(pace.compare().blocks[0].wire()).decode())
+            return 0
         if args.command == "policies":
             if not args.policy_plan:
                 raise FoundryError("policy_missing", "Supply --policy-plan FILE.")
@@ -329,6 +340,14 @@ def main(argv: list[str] | None = None) -> int:
                 raise FoundryError(
                     "policy_mode", "Open saved results alongside their --policy-plan."
                 )
+            if args.pace_history and not args.pace_plan:
+                raise FoundryError(
+                    "pace_plan", "Specify --pace-plan alongside --pace-history."
+                )
+            if args.pace_plan and (
+                args.monitor_account or args.paper_config or args.minute_study
+            ):
+                raise FoundryError("policy_mode", "Keep the frequency study offline.")
             if args.monitor_account and args.policy_plan:
                 raise FoundryError(
                     "policy_mode", "A policy study cannot monitor an account."
@@ -346,6 +365,13 @@ def main(argv: list[str] | None = None) -> int:
                 create_app(
                     factory,
                     monitor=monitor,
+                    pace=(
+                        PaceLab(
+                            args.root, args.state, args.pace_plan, args.pace_history
+                        )
+                        if args.pace_plan
+                        else None
+                    ),
                     policy_lab=(
                         PolicyLab(
                             args.root, args.state, args.policy_plan, args.policy_history

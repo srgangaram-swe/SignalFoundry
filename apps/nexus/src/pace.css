@@ -1,0 +1,51 @@
+.pace-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pace-pair > div {
+  padding: 18px;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  display: grid;
+  gap: 8px;
+}
+.pace-pair strong {
+  font-size: clamp(1.25rem, 2.3vw, 1.75rem);
+  letter-spacing: -0.03em;
+}
+.pace-pair span,
+.pace-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.pace-range {
+  margin-block: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.pace-range > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(3rem, 1fr) minmax(6rem, auto);
+  align-items: center;
+  gap: 12px;
+  padding-block: 8px;
+}
+.pace-range > div > :last-child {
+  text-align: right;
+}
+.pace-range svg {
+  width: 100%;
+  height: 24px;
+}
+@media (max-width: 740px) {
+  .pace-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pace-range > div {
+    font-size: 0.8125rem;
+    gap: 6px;
+    grid-template-columns: 3.5rem minmax(0, 1fr) 5rem;
+  }
+}

@@ -86,13 +86,8 @@ class PolicyHistory(Record):
         return self
 
 
-def load_history(root: Path, file: Path, plan: Plan) -> PolicyHistory:
-    """One bounded pass. Reject duplicate keys, other builds and missing panels.
-
-    The SHA-256 file name binds the bytes selected on the command line.
-    Require a private parent. Keep the validated immutable snapshot for the
-    lifetime of this server. The browser cannot select a file or start a job.
-    """
+def verified_archive(file: Path) -> bytes:
+    """Check the private directory and full content digest before parsing."""
     parent = private_directory(file.parent)
     meta = parent.stat()
     if meta.st_uid != os.getuid() or meta.st_mode & 0o077:
@@ -100,6 +95,17 @@ def load_history(root: Path, file: Path, plan: Plan) -> PolicyHistory:
     raw = read_file(file)
     if file.name != hashlib.sha256(raw).hexdigest() + ".jsonl":
         raise FoundryError("history_digest", "Verify the saved comparison checksum.")
+    return raw
+
+
+def load_history(root: Path, file: Path, plan: Plan) -> PolicyHistory:
+    """One bounded pass. Reject duplicate keys, other builds and missing panels.
+
+    The SHA-256 file name binds the bytes selected on the command line.
+    Require a private parent. Keep the validated immutable snapshot for the
+    lifetime of this server. The browser cannot select a file or start a job.
+    """
+    raw = verified_archive(file)
     try:
         lines = raw.split(b"\n", MAX_WINDOWS)
         if len(lines) > MAX_WINDOWS:

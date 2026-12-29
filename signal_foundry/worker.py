@@ -40,6 +40,11 @@ def dispatch(source: str, operation: str, payload: dict[str, Any], root: Path) -
         if operation == "validate" and bundles is not None:
             return inspect_bundle(bundles, payload["bundle_id"]).model_dump(mode="json")
     elif source == "alphaforge":
+        if operation == "pace-study":
+            from signal_foundry.trading.pace.engine import compare as pace
+            from signal_foundry.trading.policy_lab.plan import Work
+
+            return pace(root, Work.model_validate(payload["request"])).wire()
         if operation == "policy-lab":
             from signal_foundry.trading.policy_lab.engine import (
                 compare as compare_policies,

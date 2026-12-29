@@ -35,6 +35,8 @@ from signal_foundry.manager import Manager
 from signal_foundry.nexus import NexusBundle, mount
 from signal_foundry.trading.backtest import BacktestRequest, Tape
 from signal_foundry.trading.models import PaperStatus
+from signal_foundry.trading.pace.contracts import PaceHistory
+from signal_foundry.trading.pace.service import PaceLab
 from signal_foundry.trading.policy_lab.contracts import PolicyReport
 from signal_foundry.trading.policy_lab.history import PolicyHistory
 from signal_foundry.trading.policy_lab.service import PolicyLab, PolicyRequest
@@ -86,12 +88,15 @@ def create_app(
     paper_factory: Callable[[], PaperService | StudyService] | None = None,
     monitor: Monitor | None = None,
     policy_lab: PolicyLab | None = None,
+    pace: PaceLab | None = None,
 ) -> FastAPI:
     """Create without IO; only the lifespan acquires state and worker ownership."""
     if not 1024 <= port <= 65535:
         raise FoundryError("port_policy", "Choose an unprivileged local port.")
 
-    if policy_lab is not None and (monitor is not None or paper_factory is not None):
+    if (policy_lab is not None or pace is not None) and (
+        monitor is not None or paper_factory is not None
+    ):
         raise FoundryError(
             "policy_mode", "Keep panel research separate from a trading desk."
         )
@@ -165,6 +170,27 @@ def create_app(
                 "paper_unavailable", "Select a historical or paper profile.", 409
             )
         return service
+
+    @app.get("/api/v1/pace", response_model=PaceHistory, operation_id="pace_history")
+    def saved_pace() -> PaceHistory:
+        if pace is None or pace.history is None:
+            raise FoundryError(
+                "pace_missing", "Start with a verified --pace-history file.", 409
+            )
+        return pace.history
+
+    @app.post("/api/v1/pace", response_model=PaceHistory, operation_id="pace")
+    def refit_pace(selection: PolicyRequest) -> PaceHistory:
+        if pace is None:
+            raise FoundryError(
+                "pace_missing", "Start with a verified --pace-plan file.", 409
+            )
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A desk calculation is in progress.", 429)
+        try:
+            return pace.compare()
+        finally:
+            report_slot.release()
 
     @app.get(
         "/api/v1/policy-history",
