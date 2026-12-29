@@ -36,6 +36,8 @@ it("reprices the two books without altering recorded outcomes or requesting a fi
   expect(chart()).toContain("$0.2700");
   click("9 earlier stocks");
   expect(screen.getByText(/0 of 36 stock-days/)).toBeVisible();
+  expect(screen.getByText("2% of starting equity")).toBeVisible();
+  expect(screen.getByText(/fell short of \$10/)).toBeVisible();
   expect(screen.getByText("$0.99")).toBeVisible();
   expect(screen.getByText(/BAC · F · T/)).toBeVisible();
   click(/Daily · 12 runs/);

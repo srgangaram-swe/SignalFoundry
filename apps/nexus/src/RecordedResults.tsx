@@ -234,7 +234,7 @@ function Opportunity({ data }: { data: Data["hindsight"] }) {
   const target = data.starting_target_usd;
   return (
     <article className="signal-panel">
-      <h2>Could perfect timing earn 5% in a day?</h2>
+      <h2>Could perfect timing reach 2% or 5% in a day?</h2>
       <p className="subline">
         We gave a hypothetical trader every future price. Each run started with
         $500, could hold one share and had to finish the day in cash. We kept
@@ -246,6 +246,7 @@ function Opportunity({ data }: { data: Data["hindsight"] }) {
           [
             ["Best day after fees", data.best_after_fees_usd],
             ["Best day with free trades", data.best_free_usd],
+            ["2% of starting equity", (target * 2) / 5],
             ["5% of starting equity", target],
           ] as const
         ).map(([caption, value]) => (
@@ -259,6 +260,8 @@ function Opportunity({ data }: { data: Data["hindsight"] }) {
         ))}
       </div>
       <p>
+        {data.best_free_usd < (target * 2) / 5 &&
+          "Even the best free-trading day fell short of $10. "}
         {data.days_at_target_free} of {data.stock_days} stock-days reached $25
         even with free trades. At the original 10 bp per side,{" "}
         {data.no_profitable_round_trip} had no profitable round trip within the

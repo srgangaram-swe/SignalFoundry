@@ -473,7 +473,7 @@ export function Backtests({
             </button>
           ))}
         </div>
-        <span>5 models · Identical costs · 5% daily goal</span>
+        <span>5 models · Identical costs · 2% and 5% daily goals</span>
         <button
           className="primary"
           disabled={!result && !error}

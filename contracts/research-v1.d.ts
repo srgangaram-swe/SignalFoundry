@@ -612,6 +612,8 @@ export interface components {
             rank?: number | null;
             /** Target Days */
             target_days: number;
+            /** Two Percent Days */
+            two_percent_days: number;
             /** Worst Day */
             worst_day: number;
         };

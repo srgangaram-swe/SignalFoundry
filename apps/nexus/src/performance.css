@@ -88,6 +88,35 @@
   font-size: 14px;
   color: var(--muted);
 }
+.session-check {
+  padding: 16px;
+  margin: 12px 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.session-check p,
+.date-performance .session-check p {
+  color: var(--muted);
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.session-check dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+.session-check dt {
+  font-size: 14px;
+  color: var(--muted);
+}
+.session-check dd {
+  margin: 4px 0;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .date-performance p {
   max-width: 85ch;
 }

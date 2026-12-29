@@ -20,7 +20,11 @@ test, but its estimated advantage over Ridge was uncertain. In a separate
 four-day test on ten stocks, adding peers to a learned policy earned an
 extra \$1.03 before costs. The extra trades cost \$1.33. None of our models
 earned 5% in a day. [Explore the comparisons](docs/paired-research.md)
-or [check how we counted daily returns](docs/return-study.md).
+or [check the original results](docs/return-study.md).
+
+**How often did a run reach 2%?** The [workstation](docs/operator-workstation.md#check-each-trading-day)
+counts 2% and 5% days separately. It also shows how an intraday result
+changes at twice the cost or without the best day. [See a four-day example](docs/return-study.md#how-to-read-the-two-goals).
 
 ## Choose a workspace
 
@@ -101,6 +105,8 @@ classDiagram
     Rehearsal --> Sizing : limits
     Nexus --> LocalAPI : symbol and artifact
     Nexus --> RecordedResults : frozen aggregates
+    Nexus --> SessionCheck : completed days
+    SessionCheck --> SessionReturns : net and costs
     StudyService --> RollingWorker : offline profile
     RollingWorker --> Backtest : verify history
     RollingWorker --> AlignedGrid : three price series

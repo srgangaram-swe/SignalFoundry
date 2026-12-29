@@ -14,7 +14,7 @@ from signal_foundry.contracts import (
     ModelChoice,
     ResearchRequest,
 )
-from signal_foundry.leaderboard import rank_daily
+from signal_foundry.leaderboard import Cohort, rank_daily
 from signal_foundry.manager import Manager
 from signal_foundry.store import Store
 from tests.research_helpers import FakeRunner, evidence
@@ -67,10 +67,49 @@ def test_cumulative_daily_gains_are_ratios_rank_ties_and_idle_days():
     assert [s.rank for s in group.scores] == [1, 1, 3, 4, None]
     assert [s.model for s in group.scores[:2]] == ["huber", "ridge"]
     assert group.scores[0].target_days == 1
+    assert group.scores[0].two_percent_days == 1
+    assert group.scores[3].two_percent_days == 1
+    assert group.scores[3].target_days == 0
+    assert group.scores[-1].two_percent_days == 0
     assert group.scores[0].best_day == pytest.approx(0.05)
     assert group.scores[2].drawdown == pytest.approx(1.04 / 1.05 - 1)
     assert group.scores[3].worst_day == pytest.approx(0.98 / 1.02 - 1)
     assert group.scores[-1].invested_days == 0 and group.scores[-1].baseline
+
+
+@pytest.mark.parametrize(
+    ("path", "two", "five"),
+    [
+        ([0.02, 0.0404, 0.09242], 3, 1),  # 2%, 2%, 5% compounded
+        ([-0.20, -0.184, -0.1432], 2, 1),  # smaller denominator after loss
+        ([0.019999999, 0.019999999, 0.019999999], 0, 0),
+        ([0.049999999, 0.049999999, 0.049999999], 1, 0),
+        ([0.5, 0.52, 0.52], 1, 1),  # a change of 0.02 here is only 1.33%
+    ],
+)
+def test_net_thresholds_use_each_opening_balance_for_model_and_hold(path, two, five):
+    exp = study()
+    hold = curve("hold", path).model_copy(update={"name": "passive_reference"})
+    updated = exp.model_copy(
+        update={"tables": (curve("ridge", path), *exp.tables[1:], hold)}
+    )
+    (group,) = rank_daily(memory(updated)).cohorts
+    row = next(s for s in group.scores if s.model == "ridge")
+    for item in (row, group.passive):
+        assert item is not None
+        assert item.two_percent_days == two and item.target_days == five
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [("two_percent_days", 0), ("two_percent_days", 4), ("invested_days", 4)],
+)
+def test_reject_impossible_counts_even_if_each_fits_global_limit(column, value):
+    (group,) = rank_daily(memory(study())).cohorts
+    payload = group.model_dump()
+    payload["scores"][0][column] = value
+    with pytest.raises(ValueError, match="Inconsistent daily counts"):
+        Cohort.model_validate(payload)
 
 
 def test_no_cherry_picking_conflicting_repeats_or_cross_environment_rankings():
@@ -118,6 +157,7 @@ def test_verify_the_unranked_passive_reference_across_all_jobs():
     result = rank_daily(memory(control, twin))
     assert result.cohorts[0].passive.net == pytest.approx(0.16)
     assert result.cohorts[0].passive.rank is None
+    assert result.cohorts[0].passive.two_percent_days == 1
     assert len(result.cohorts[0].scores) == 4
     for invalid in (study(), followed(study("lasso"), [0, 0, 0])):
         with pytest.raises(FoundryError, match="ranking_conflict"):

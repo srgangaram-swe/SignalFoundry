@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from signal_foundry.boundary import FoundryError, encode
 from signal_foundry.contracts import (
@@ -41,7 +41,8 @@ class DailyScore(Contract):
     drawdown: float = Field(le=0)
     best_day: float
     worst_day: float
-    target_days: int = Field(ge=0, le=2048)
+    two_percent_days: int = Field(ge=0, le=2048, strict=True)
+    target_days: int = Field(ge=0, le=2048, strict=True)
     invested_days: int = Field(ge=0, le=2048)
     rank: int | None = Field(default=None, ge=1, le=32)
 
@@ -56,6 +57,17 @@ class Cohort(Contract):
     sessions: int = Field(ge=1, le=2048)
     scores: tuple[DailyScore, ...] = Field(min_length=1, max_length=32)
     passive: DailyScore | None
+
+    @model_validator(mode="after")
+    def validate_counts(self) -> Cohort:
+        """Both targets include every session. The 5% days also clear 2%."""
+        for row in (*self.scores, self.passive):
+            if row is not None and (
+                not row.target_days <= row.two_percent_days <= self.sessions
+                or row.invested_days > self.sessions
+            ):
+                raise ValueError("Inconsistent daily counts for this calendar")
+        return self
 
 
 class DailyBoard(Contract):
@@ -89,7 +101,7 @@ def _score(
     changes = []
     prior = peak = Decimal(1)
     drawdown = Decimal(0)
-    active = hits = 0
+    active = hits = two_percent = 0
     for row in curve.rows:
         day = row[columns["date"]]
         if (
@@ -107,7 +119,9 @@ def _score(
         drawdown = min(drawdown, equity / peak - 1)
         change = equity / prior - 1
         changes.append(change)
-        hits += int(change >= Decimal("0.05"))
+        # Compare the original levels, before division or display rounding.
+        two_percent += int(equity >= prior * Decimal("1.02"))
+        hits += int(equity >= prior * Decimal("1.05"))
         active += int(exposure > 0)
         prior = equity
     return dates, DailyScore(
@@ -120,6 +134,7 @@ def _score(
         drawdown=float(drawdown),
         best_day=float(max(changes)),
         worst_day=float(min(changes)),
+        two_percent_days=two_percent,
         target_days=hits,
         invested_days=active,
     )

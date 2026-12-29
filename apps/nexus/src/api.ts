@@ -300,7 +300,27 @@ export class ResearchClient {
     return tape;
   }
   async dailyBoard(signal: AbortSignal): Promise<DailyBoard> {
-    return this.request("daily-leaderboard", guards.isDailyBoard, signal);
+    const board = await this.request(
+      "daily-leaderboard",
+      guards.isDailyBoard,
+      signal,
+    );
+    for (const group of board.cohorts) {
+      for (const row of [...group.scores, group.passive]) {
+        if (
+          row &&
+          (row.target_days > row.two_percent_days ||
+            row.two_percent_days > group.sessions ||
+            row.invested_days > group.sessions)
+        ) {
+          throw new ApiError(
+            "invalid_response",
+            "Return counts do not match the session calendar.",
+          );
+        }
+      }
+    }
+    return board;
   }
   async portfolio(signal: AbortSignal): Promise<Portfolio> {
     return this.request("portfolio", guards.isPortfolio, signal, { body: {} });

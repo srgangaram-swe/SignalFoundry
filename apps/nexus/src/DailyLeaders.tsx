@@ -88,8 +88,9 @@ function Rankings({
               <>
                 Equal-weight hold <strong>{rate(group.passive.net)}</strong> ·
                 Drawdown {rate(group.passive.drawdown)} · Best day{" "}
-                {rate(group.passive.best_day)} · Days at 5% or more{" "}
-                {group.passive.target_days} of {group.sessions}
+                {rate(group.passive.best_day)} · Days at 2% or more{" "}
+                {group.passive.two_percent_days} of {group.sessions} · Days at
+                5% or more {group.passive.target_days} of {group.sessions}
               </>
             ) : (
               "No passive comparison saved for this build."
@@ -110,6 +111,7 @@ function Rankings({
                   <th>Worst drawdown</th>
                   <th>Best day</th>
                   <th>Worst day</th>
+                  <th>Days ≥ 2%</th>
                   <th>Days ≥ 5%</th>
                   <th>Invested days</th>
                   <th>Job</th>
@@ -141,6 +143,9 @@ function Rankings({
                     <td>{rate(s.drawdown)}</td>
                     <td>{rate(s.best_day)}</td>
                     <td>{rate(s.worst_day)}</td>
+                    <td>
+                      {s.two_percent_days} / {group.sessions}
+                    </td>
                     <td>
                       {s.target_days} / {group.sessions}
                     </td>
@@ -174,13 +179,14 @@ function Rankings({
       ))}
       <p>
         Rank uses full-period net return. Gaps to holding are in percentage
-        points (pp). The 5% column counts individual days at or above the goal
-        after modeled costs. Repeated configurations count once. Use the job ID
-        to inspect the full evidence below. A historical result can change on
-        new data. The unranked equal-weight reference holds the initial
-        non-benchmark stocks through the last exit, with the same trading costs
-        and no active model limits. Use settings replaces your draft and leaves
-        the simulation stopped.
+        points (pp). The 2% and 5% columns count days that reached each goal
+        after costs. Each return uses that day's opening equity. Both counts
+        include the full calendar and a 5% day counts toward both. Repeated
+        configurations count once. Use the job ID to inspect the full evidence
+        below. A historical result can change on new data. The unranked
+        equal-weight reference holds the initial non-benchmark stocks through
+        the last exit, with the same trading costs and no active model limits.
+        Use settings replaces your draft and leaves the simulation stopped.
       </p>
     </>
   );

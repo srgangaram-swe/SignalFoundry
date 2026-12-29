@@ -11,6 +11,34 @@ This page covers the original schedules and fixed intraday rules. The
 peer effects and a learned trading policy on additional names. It reports
 those samples separately.
 
+## How to read the two goals
+
+Suppose a simulated account starts with \$500 and earns \$10 after costs.
+Day one cleared 2%. Day two starts with \$510, so the two goals now take
+\$10.20 and \$25.50. The example earns exactly \$25.50 that day, loses
+\$11 the next day and stays in cash on day four. Two of four days
+reached 2%. Only one reached 5%.
+
+![Synthetic four-day example. The net gain falls from \$24.50 to a \$1 loss without day two.](evidence/workstation/session-check.png)
+
+The two checks ask different questions. The original four days cost \$1.75.
+Paying twice that brings the gain down to \$22.75. Keeping the original
+costs and dropping day two turns the gain into a \$1 loss. These are
+calculations on a [fixed example](evidence/workstation/session-check.json).
+No strategy produced these numbers. The earlier historical study below
+retains the 5% threshold it used when we ran it.
+
+The [plot generator](../foundry_build/session_plot.py) and the browser
+component test share those four observations. From the repository root,
+use a fresh output path with the locked development environment.
+
+```bash
+out="$(mktemp -d)"
+uv run python -m foundry_build.session_plot "$out/session-check.png"
+uv run pytest tests/test_session_plot.py tests/test_daily_leaderboard.py
+npm --prefix apps/nexus run test -- tests/performance.test.tsx
+```
+
 ## Was a daily model better than holding the stocks?
 
 A long-only Ridge run finished 42.07% above its starting value. Buying the

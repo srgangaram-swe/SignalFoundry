@@ -127,6 +127,8 @@ it("runs on request and changes the chart, horizon, fit details, ticker and ledg
   click(/Neural net With peers/);
   fireEvent.click(screen.getByText("Trades and daily returns"));
   expect(screen.getByRole("table", { name: "Trade ledger" })).toBeVisible();
+  expect(screen.getByText(/days reached 2%/)).toBeVisible();
+  expect(screen.getByText("Without best day")).toBeVisible();
   click(/Q-learning Stock only/);
   expect(screen.getByText(/No closed trades/)).toBeVisible();
   click(/30 min/);
@@ -138,7 +140,8 @@ it("runs on request and changes the chart, horizon, fit details, ticker and ledg
   expect(
     screen.getByRole("table", { name: "Ensemble components" }),
   ).toBeVisible();
-  expect(screen.queryByText(/completed sessions reached/)).toBeNull();
+  expect(screen.queryByText(/days reached [25]%/)).toBeNull();
+  expect(screen.queryByText("Without best day")).toBeNull();
   click("Next forecast");
   click("Previous forecast");
   fireEvent.change(screen.getByRole("slider"), { target: { value: "2" } });

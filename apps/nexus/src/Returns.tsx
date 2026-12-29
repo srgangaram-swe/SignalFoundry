@@ -1,6 +1,7 @@
 /** Session returns use opening equity. Never display a future close while playing. */
 import type { Tape } from "./api";
 import { dollars } from "./IntradayView";
+import { SessionCheck } from "./SessionCheck";
 import { change, modelLabel, type Model, type Ranking } from "./performance";
 
 export function percent(n: number) {
@@ -27,6 +28,7 @@ export function Target({
       <strong className={change(net)}>
         {dollars(net)} · {percent((net / start) * 100)}
       </strong>
+      <span>2% target {dollars(start * 0.02)}</span>
       <span>5% target {dollars(target)}</span>
     </div>
   );
@@ -104,11 +106,13 @@ export function Returns({
   focus: Ranking[number];
   rows: Ranking;
 }) {
-  const { run, total, fees } = focus;
+  const { run, total } = focus;
   const other = rows.find((r) => r.run.model === pair[run.model]);
-  const hit = run.daily.filter((d) => d.reached).length;
   const active = run.daily.filter((d) => d.trades > 0).length;
   const possible = run.daily.filter((d) => d.possible).length;
+  const possibleTwo = run.daily.filter(
+    (d, i) => (data.dates[i]?.upper_usd ?? 0) >= d.opening_equity * 0.02,
+  ).length;
   const latest = Math.max(...run.daily.map((d) => d.pct));
   return (
     <section className="panel date-performance">
@@ -117,15 +121,8 @@ export function Returns({
       </p>
       <div className="lab-row">
         <h2>Daily returns · {modelLabel[run.model]}</h2>
-        <strong>
-          {hit} of {data.sessions} days reached 5%
-        </strong>
       </div>
-      <p>
-        Each day starts with all cash, including earlier gains and losses. We
-        divide net P&amp;L by that opening balance. The 5% goal includes days
-        with no trades.
-      </p>
+      <SessionCheck days={run.daily} />
       <dl className="compact-stats">
         <div>
           <dt>Full period</dt>
@@ -144,8 +141,8 @@ export function Returns({
           <dd className={change(latest)}>{percent(latest)}</dd>
         </div>
         <div>
-          <dt>Net at 2× costs</dt>
-          <dd className={change(total - fees)}>{dollars(total - fees)}</dd>
+          <dt>Worst day</dt>
+          <dd>{percent(Math.min(...run.daily.map((d) => d.pct)))}</dd>
         </div>
       </dl>
       {other && (
@@ -173,7 +170,8 @@ export function Returns({
               <th>Costs</th>
               <th>Net</th>
               <th>Return</th>
-              <th>Goal</th>
+              <th>≥ 2%</th>
+              <th>≥ 5%</th>
               <th>Passive</th>
               <th>Ceiling</th>
             </tr>
@@ -196,6 +194,7 @@ export function Returns({
                     <td className={change(result.pct)}>
                       {percent(result.pct)}
                     </td>
+                    <td>{result.pct >= 2 ? "Met" : "Missed"}</td>
                     <td>{result.reached ? "Met" : "Missed"}</td>
                     <td>{dollars(date.passive)}</td>
                     <td>{dollars(date.upper_usd)}</td>
@@ -207,21 +206,17 @@ export function Returns({
         </table>
       </div>
       <p>
-        <strong>
-          {possible === 0
-            ? "The target was out of reach on every date."
-            : "The ceiling is an upper bound."}
-        </strong>{" "}
-        Imagine knowing each minute’s next opening price. At the selected size,
-        we add every upward move, avoid every decline and pay nothing to trade.
-        That ceiling shows what the price path allowed. No model gets to see it
-        in advance.
+        <strong>The ceiling is an upper bound.</strong> The ceiling reached 2%
+        on {possibleTwo} of {data.sessions} days and 5% on {possible}. Imagine
+        knowing each minute’s next opening price. At the selected size, we add
+        every upward move, avoid every decline and pay nothing to trade. That
+        ceiling shows what the price path allowed. No model gets to see it in
+        advance.
       </p>
       <p>
         Passive holds one share from the first eligible open to the daily
-        cutoff, after costs and without the size cap. The 2× check doubles costs
-        on the same trades. A simulated fill does not establish the price you
-        could get from a broker.
+        cutoff, after costs and without the size cap. A simulated fill does not
+        establish the price you could get from a broker.
       </p>
       <Validation data={data} />
     </section>

@@ -9,11 +9,33 @@ import {
 import { Backtests } from "../src/Backtests";
 import { CapitalReview } from "../src/CapitalReview";
 import { Portfolio } from "../src/Portfolio";
+import { SessionCheck } from "../src/SessionCheck";
+import illustration from "../../../docs/evidence/workstation/session-check.json";
 import { elapsed, events, leaderboard, line } from "../src/performance";
 import { account, disconnected, review, tape } from "./performanceFixture";
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
+it("counts both boundaries and subtracts the best day once without changing trades", () => {
+  let balance = illustration.opening_usd;
+  const days = illustration.days.map(({ gross, costs }) => {
+    const net = gross - costs;
+    const pct = (100 * net) / balance;
+    balance += net;
+    return { net, costs, pct, reached: pct >= 5 };
+  });
+  const el = render(<SessionCheck days={days} />);
+  expect(screen.getByText("2 of 4 days reached 2%")).toBeVisible();
+  expect(screen.getByText("1 of 4 days reached 5%")).toBeVisible();
+  expect(screen.getByText("$24.50")).toBeVisible();
+  expect(screen.getByText("$22.75")).toBeVisible();
+  expect(screen.getByText("-$1.00")).toBeVisible();
+  const threshold = { net: 25.5, costs: 0.5, pct: 5, reached: true };
+  el.rerender(<SessionCheck days={[threshold, threshold]} />);
+  expect(screen.getByText("$25.50")).toBeVisible();
+  el.rerender(<SessionCheck days={[]} />);
+  expect(el.container).toBeEmptyDOMElement();
+});
 const fixed = Date.parse("2026-11-02T14:31:00Z");
 const tick = async (ms = 0) => {
   await act(async () => {
@@ -92,6 +114,9 @@ describe("matched historical replays", () => {
       ).getAllByRole("row"),
     ).toHaveLength(9);
     expect(screen.getByText("0 of 1 days reached 5%")).toBeVisible();
+    expect(screen.getByText(/of 1 days reached 2%/)).toBeVisible();
+    expect(screen.getByText(/2% target/)).toBeVisible();
+    expect(screen.getByText("No other days")).toBeVisible();
     expect(screen.getByText(/ceiling is an upper bound/)).toBeVisible();
     click("Older");
     expect(
@@ -129,6 +154,7 @@ describe("matched historical replays", () => {
     const slider = screen.getByRole("slider");
     await tick(4999);
     expect(slider).toHaveValue("0");
+    expect(screen.queryByText("Without best day")).toBeNull();
     await tick(1);
     expect(slider).toHaveValue("1");
     expect(screen.getByText(/Cash is ahead/)).toBeVisible();

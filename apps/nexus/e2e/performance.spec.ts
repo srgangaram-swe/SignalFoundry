@@ -71,8 +71,17 @@ test("replay, monitor and capital review stay distinct at both widths", async ({
     ).toBeVisible();
     await button("Run backtest").click();
     await expect(page.getByText("Model leaderboard")).toBeVisible();
+    await expect(page.getByText(/2% target/)).toBeVisible();
+    await expect(page.getByText(/days reached 2%/)).toBeVisible();
+    await expect(page.getByText(/days reached 5%/)).toBeVisible();
+    await expect(
+      page.getByText("Without best day", { exact: true }),
+    ).toBeVisible();
     await accessible(page, width);
     await button("First trade").click();
+    await expect(
+      page.getByText("Without best day", { exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText(/BBB entered at/)).toBeVisible();
     await button("Resume").click();
     await expect(page.getByRole("slider")).toHaveValue("5");
@@ -152,6 +161,8 @@ test("paired forecasts, cost sensitivity and keyboard replay stay accessible", a
     await expect(page.getByText("What each model earned")).toBeVisible();
     await button("Covariance").click();
     await page.getByText("Trades and daily returns", { exact: true }).click();
+    await expect(page.getByText(/days reached 2%/)).toBeVisible();
+    await expect(page.getByText("Double costs", { exact: true })).toBeVisible();
     await page.getByText(/Inspect the forecast/).click();
     await accessible(page, width);
     await button("30 min · Ensemble").click();
@@ -159,6 +170,9 @@ test("paired forecasts, cost sensitivity and keyboard replay stay accessible", a
     await slider.focus();
     await page.keyboard.press("Home");
     await expect(page.getByText(/Current range pending/)).toBeVisible();
+    await expect(
+      page.getByText("Without best day", { exact: true }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("table", { name: "Ensemble components" }),
     ).toBeVisible();

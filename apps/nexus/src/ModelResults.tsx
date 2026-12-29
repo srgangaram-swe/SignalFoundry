@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SessionCheck } from "./SessionCheck";
 import type { RollingReport } from "./api";
 import { change, eastern } from "./performance";
 import { names, type Rated, type Results } from "./rollingData";
@@ -55,6 +56,7 @@ function Fills({
           Break-even cost divides gross profit by dollars traded, per side. A
           negative value means the trades lost money even before costs.
         </p>
+        <SessionCheck days={completed} />
         {completed.length > 0 && (
           <div
             className="ml-scroll"
@@ -88,11 +90,6 @@ function Fills({
                 ))}
               </tbody>
             </table>
-            <p>
-              {completed.filter((day) => day.reached).length} of{" "}
-              {completed.length} completed sessions reached 5% of opening
-              equity.
-            </p>
           </div>
         )}
         {row.closed.length === 0 ? (

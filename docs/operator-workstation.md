@@ -55,8 +55,8 @@ of the non-benchmark names present on the initial decision date. The same
 simulator applies the execution lag, participation limit, carry and trading
 costs. The basket exits with the matched group. It skips active rebalancing and
 model target controls, so its risk can differ. Older jobs can lack this series.
-The gap to holding uses percentage points over the entire period. The 5% column
-counts individual sessions. A four-year gain of 5% would be a different result.
+The gap to holding uses percentage points over the entire period. The
+[2% and 5% columns](#check-each-trading-day) count individual sessions.
 
 The [optional worker setup](paired-research.md#reproduce-the-comparisons)
 adds XGBoost and CatBoost. Select one in **Daily backtests**. The study
@@ -126,6 +126,35 @@ If a digest, plan or build changed, preserve the original files and state
 together. Use a fresh state directory and rerun the study. A gap, impossible
 exit or unreconciled balance blocks the comparison. The [return study](return-study.md)
 explains what the sample can and cannot show.
+
+## Check each trading day
+
+**Daily backtests** counts days at or above 2% and 5% for each model and
+for the passive basket when available. The first day starts with the initial
+balance. Each later day starts at the previous close. Both counts include
+the same dates. We compare equity levels before rounding. A 5% day counts
+toward both goals. An idle day counts in the denominator.
+
+In **Intraday backtests**, look beside today's replay balance to see both
+dollar amounts. At the end, the daily table shows which dates reached
+each goal. In **Rolling models**, open **Trades and daily returns**.
+The totals there include only sessions that have closed by the replay
+cursor. Rewind to the first minute and those checks disappear.
+
+**Double costs** deducts the original charges a second time from the same
+gross fills. **Without best day** removes one day's highest net contribution
+and changes nothing else. Tied highs lose one occurrence. A single close
+leaves no other days to compare. Neither check changes future signals or
+models the prices a broker would actually fill. See the
+[four-day example](return-study.md#how-to-read-the-two-goals).
+
+The daily leaderboard adds `two_percent_days` alongside `target_days`
+for 5%. A count above the session length, or more days at 5% than at 2%,
+invalidates the comparison. The service makes one pass over each verified
+curve. The intraday checks use one pass and constant extra space over the
+completed days. Original recorded studies keep their published 5% counts.
+You need the matched daily curves to count 2% hits. Rebuild the service
+and client together. No order request accepts a return goal.
 
 ## Watch one account
 

@@ -377,6 +377,13 @@ review, baseline and capital checklist remain separate unmet obligations.
 | Freshness | Clock ≤5 seconds; quotes ≤configured 1–30 seconds; account ≤15 seconds at dispatch |
 | Journal | 64 MiB, 100,000 events with stop reserve; 256 artifacts / 512 MiB |
 
+The per-order cap applies to sales too. A share bought below the cap can
+rise above it before the planned exit. A reserved order slot cannot fix
+that. If the exit fails, stop the session and inspect orders, positions
+and fills directly with the broker. Preserve the journal and reconcile
+any exposure before proceeding. Do not mark a blocked sale as closed,
+raise the cap or retry blindly. A stop alone cannot liquidate a position.
+
 `submission_unknown` preserves ambiguous intent; locate it at the broker and
 reconcile, never resubmit. `account_divergence`, `external_order` and
 `order_divergence` require accounting investigation. `stale_quote`,

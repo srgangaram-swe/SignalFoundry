@@ -15,6 +15,7 @@ const first = {
   drawdown: -0.02,
   best_day: 0.06,
   worst_day: -0.02,
+  two_percent_days: 2,
   target_days: 1,
   invested_days: 2,
   rank: 1,
@@ -48,6 +49,7 @@ const board: DailyBoard = {
           drawdown: 0,
           best_day: 0,
           worst_day: 0,
+          two_percent_days: 0,
           target_days: 0,
           invested_days: 0,
         },
@@ -55,6 +57,25 @@ const board: DailyBoard = {
     },
   ],
 };
+it.each([
+  { two_percent_days: 0 },
+  { two_percent_days: 5 },
+  { invested_days: 5 },
+])(
+  "rejects inconsistent calendar counts in a passive reference %j",
+  async (delta) => {
+    const cohorts = board.cohorts.map((group) => ({
+      ...group,
+      passive: { ...first, ...delta, rank: null },
+    }));
+    const client = new ResearchClient(
+      vi.fn(async () => Response.json({ ...board, cohorts })),
+    );
+    await expect(
+      client.dailyBoard(new AbortController().signal),
+    ).rejects.toMatchObject({ code: "invalid_response" });
+  },
+);
 const page = { schema_version: "1.0.0", jobs: [job] } as const;
 const tick = async (ms = 0) => {
   await act(async () => {
@@ -86,6 +107,8 @@ it("checks the index every five seconds and updates on a new completed report", 
   expect(screen.getByText("6.00%")).toBeVisible();
   expect(screen.getByText("Idle")).toBeVisible();
   expect(screen.getByText("1 / 4")).toBeVisible();
+  expect(screen.getByText("2 / 4")).toBeVisible();
+  expect(screen.getByRole("columnheader", { name: "Days ≥ 2%" })).toBeVisible();
   expect(screen.getByText(/Rebalance every 5 sessions/)).toBeVisible();
   expect(screen.getByText("alpha = 2")).toBeVisible();
   expect(refresh).toHaveBeenCalledTimes(2);
