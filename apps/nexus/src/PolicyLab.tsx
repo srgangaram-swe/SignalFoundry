@@ -1,0 +1,243 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError, type PolicyReport, type ResearchClient } from "./api";
+import { PolicyComparison } from "./PolicyComparison";
+import { PolicyForecasts } from "./PolicyForecasts";
+import "./policies.css";
+
+const views = ["Stock selection", "Entry timing", "Forecast quality"] as const;
+type Run =
+  | { phase: "idle" | "pending" }
+  | { phase: "failed"; error: string }
+  | { phase: "complete"; data: PolicyReport };
+
+function Introduction() {
+  return (
+    <div className="policy-intro">
+      <p>
+        Test a 2% daily target on a fixed set of stocks and dates. Each strategy
+        starts with the same amount. Days in cash count too.
+      </p>
+      <dl className="desk-totals">
+        <div>
+          <dt>Starting cash</dt>
+          <dd>$500</dd>
+        </div>
+        <div>
+          <dt>Daily target</dt>
+          <dd>$10 net</dd>
+        </div>
+        <div>
+          <dt>Order size</dt>
+          <dd>1 share</dd>
+        </div>
+        <div>
+          <dt>Fee per side</dt>
+          <dd>0.10%</dd>
+        </div>
+      </dl>
+      <div className="policy-questions">
+        <div>
+          <h3>01 · Stock selection</h3>
+          <p>
+            Compare boosted and bagged trees with momentum, a passive hold and
+            cash. Inspect every purchase, missed trade and idle day.
+          </p>
+        </div>
+        <div>
+          <h3>02 · Entry timing</h3>
+          <p>
+            Give Q-learning and proximal policy optimization (PPO) the same
+            purchases. Does waiting up to five minutes lower the cost?
+          </p>
+        </div>
+        <div>
+          <h3>03 · Forecast quality</h3>
+          <p>
+            Check errors and rankings on later dates. With timestamped news,
+            separate the effect of story counts from sentiment.
+          </p>
+        </div>
+      </div>
+      <p className="policy-note">
+        Start the local service with a frozen study, for example{" "}
+        <code>signal-foundry --policy-plan study.json serve --nexus</code>. The
+        browser sends no file path or trading instructions.
+      </p>
+    </div>
+  );
+}
+
+function Assumptions({ data }: { data: PolicyReport }) {
+  return (
+    <details className="policy-assumptions">
+      <summary>Study rules, data quality and source identifiers</summary>
+      <p>
+        Frozen stock order · {data.symbols.join(", ")}. Missing minutes across
+        all stocks and dates · {data.missing_minutes}. The worker uses the prior
+        20 completed minutes, allows one minute to process them and schedules
+        nine arrivals from 09:51 to 15:11 Eastern, 40 minutes apart.
+      </p>
+      <p>
+        The last observed close must be at most $90 for selection. A forecast
+        must clear about 30.02 bp to qualify. Tree models rank the expected
+        dollar gain above that threshold. Momentum uses the prior 20-minute
+        move. Passive hold uses the first stock from 09:51 to 15:41 each day.
+      </p>
+      <p>
+        Robust boosting limits outliers using earlier examples. Bagged boosting
+        averages four fits that resample whole dates. The Q-learning and
+        proximal policy optimization (PPO) variants keep the bagged picks and
+        choose a wait of zero to five minutes. The entry timing test uses a
+        separate fixed list of purchases.
+      </p>
+      <p>
+        One share at a time. The scheduled exit stays 30 minutes after arrival
+        even if entry is delayed, except for the passive hold. Each side costs{" "}
+        {data.fee_bps} bp. A missing price, an order over $100 or a $25 loss
+        limit breach interrupts that method. An interrupted method receives no
+        rank.
+      </p>
+      <dl>
+        <dt>Study plan</dt>
+        <dd>{data.plan_digest}</dd>
+        <dt>Application build</dt>
+        <dd>{data.build}</dd>
+        <dt>Worker source and lock</dt>
+        <dd>{data.worker.package}</dd>
+        <dt>Runtime</dt>
+        <dd>
+          Python {data.worker.python} · NumPy {data.worker.numpy} · scikit-learn{" "}
+          {data.worker.sklearn}
+          {data.worker.xgboost && " · XGBoost " + data.worker.xgboost}
+        </dd>
+        <dt>Protocol and seed</dt>
+        <dd>
+          {data.version} · {data.seed}
+        </dd>
+      </dl>
+    </details>
+  );
+}
+
+function Results({ data }: { data: PolicyReport }) {
+  const [view, select] = useState<(typeof views)[number]>("Stock selection");
+  return (
+    <>
+      <div className="segments" role="group" aria-label="Comparison">
+        {views.map((label) => (
+          <button
+            key={label}
+            aria-pressed={view === label}
+            onClick={() => {
+              select(label);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "Forecast quality" ? (
+        <PolicyForecasts data={data} />
+      ) : (
+        <PolicyComparison
+          key={view}
+          data={data}
+          timing={view === "Entry timing"}
+        />
+      )}
+      <Assumptions data={data} />
+    </>
+  );
+}
+
+function failureMessage(cause: unknown) {
+  if (!(cause instanceof ApiError))
+    return "The comparison failed. Check the local study and try again.";
+  // This synchronous comparison never appears in the daily research queue.
+  if (cause.code === "deadline")
+    return "The comparison timed out. The worker may still be running. Wait for it to finish before retrying.";
+  return cause.message;
+}
+
+/** Runs are deliberate. A failed or interrupted attempt never shows a stale ranking. */
+export function PolicyLab({ client }: { client: ResearchClient }) {
+  const [run, setRun] = useState<Run>({ phase: "idle" });
+  const current = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      current.current?.abort();
+    },
+    [],
+  );
+  async function start() {
+    const attempt = new AbortController();
+    current.current = attempt;
+    setRun({ phase: "pending" });
+    try {
+      const data = await client.policies(attempt.signal);
+      if (!attempt.signal.aborted) setRun({ phase: "complete", data });
+    } catch (cause) {
+      if (!attempt.signal.aborted)
+        setRun({
+          phase: "failed",
+          error: failureMessage(cause),
+        });
+    }
+  }
+  const data = run.phase === "complete" ? run.data : null;
+  const busy = run.phase === "pending";
+  return (
+    <section className="policies" aria-label="Offline policy comparison">
+      <div className={data ? "policy-caption" : "panel"}>
+        <div className="lab-row">
+          <div>
+            <h2>
+              {data
+                ? data.source === "fixture"
+                  ? "Synthetic sample"
+                  : "Historical simulation"
+                : "Can $500 earn $10 a day after costs?"}
+            </h2>
+            {data && (
+              <p role="status">
+                {data.days[0]}
+                {data.days.length > 1 &&
+                  " to " + String(data.days.at(-1))} · {data.symbols.length}{" "}
+                stocks ·{" "}
+                {data.backend === "xgboost" ? "XGBoost" : "Histogram boosting"}{" "}
+                · {data.refits.length} fits
+              </p>
+            )}
+          </div>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => {
+              void start();
+            }}
+          >
+            {busy ? "Comparing…" : data ? "Run again" : "Run comparison"}
+          </button>
+        </div>
+        {busy && (
+          <p role="status">
+            Checking the frozen inputs and fitting models in time order. No
+            orders are sent.
+          </p>
+        )}
+        {run.phase === "failed" && (
+          <p role="alert" className="error">
+            {run.error}
+          </p>
+        )}
+        {!data && !busy && <Introduction />}
+      </div>
+      {data && <Results data={data} />}
+      <p className="policy-note">
+        Simulated minute prices cannot establish actual fills. Spreads, market
+        impact and partial fills may change outcomes. One to five test days
+        cannot establish a repeatable daily return. No orders are sent.
+      </p>
+    </section>
+  );
+}

@@ -3,8 +3,10 @@ import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
 import { alignedStudy } from "./rollingData";
+import { alignedPolicies } from "./policyData";
 export type DailyBoard = Resolved<components["schemas"]["DailyBoard"]>;
 export type RollingReport = Resolved<components["schemas"]["RollingReport"]>;
+export type PolicyReport = Resolved<components["schemas"]["PolicyReport"]>;
 export type Tape = Resolved<components["schemas"]["Tape"]>;
 export type Portfolio = Resolved<components["schemas"]["Portfolio"]>;
 export type Review = Resolved<components["schemas"]["Review"]>;
@@ -212,6 +214,23 @@ export class ResearchClient {
 
   async rehearsal(signal: AbortSignal): Promise<ReplayView> {
     return this.request("paper/rehearsal", guards.isReplayView, signal);
+  }
+
+  async policies(signal: AbortSignal): Promise<PolicyReport> {
+    const report = await this.request(
+      "policies",
+      guards.isPolicyReport,
+      signal,
+      {
+        body: {},
+      },
+    );
+    if (!alignedPolicies(report))
+      throw new ApiError(
+        "invalid_response",
+        "The dates, orders or totals disagree. Check the local study before retrying.",
+      );
+    return report;
   }
 
   async rolling(

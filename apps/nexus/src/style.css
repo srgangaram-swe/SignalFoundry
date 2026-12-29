@@ -251,13 +251,13 @@ button:disabled {
 }
 .workspace-links {
   margin-top: 24px;
-  gap: 10px;
+  gap: 8px;
 }
 .workspace-links a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 11px 14px;
+  padding: 11px 9px;
   min-height: 44px;
   border-radius: 8px;
   color: var(--text);
@@ -290,6 +290,9 @@ footer {
   .workspace-links a {
     text-align: center;
     padding: 10px 5px;
+  }
+  .workspace-links a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 .jobs {
