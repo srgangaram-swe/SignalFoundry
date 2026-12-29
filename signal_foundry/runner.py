@@ -58,6 +58,7 @@ class Runner:
             "paper-qualification",
             "capital-review",
             "rolling-study",
+            "policy-lab",
         }:
             raise FoundryError("unknown_operation", "Unregistered worker request.")
         if not self._capacity.acquire(blocking=False):
