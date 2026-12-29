@@ -230,6 +230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compare Policies */
+        post: operations["policies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolio": {
         parameters: {
             query?: never;
@@ -794,6 +811,28 @@ export interface components {
             /** Training Mae Bps */
             training_mae_bps: number[] | null;
         };
+        /**
+         * Fill
+         * @description A selected parent. Keep a failed observation, never invent its price.
+         */
+        Fill: {
+            /** Buy */
+            buy: number | null;
+            /** Delay */
+            delay: number;
+            /** Low */
+            low: number | null;
+            /** Net */
+            net: number | null;
+            /** Problem */
+            problem: ("missing_entry" | "entry_limit" | "gap" | "exit_limit" | "loss_limit" | "not_run") | null;
+            /** Sell */
+            sell: number | null;
+            /** Slot */
+            slot: number;
+            /** Symbol */
+            symbol: string;
+        };
         /** Fold */
         Fold: {
             /** Band Bps */
@@ -844,6 +883,24 @@ export interface components {
              * @default 252
              */
             train_days: number;
+        };
+        /** Forecast */
+        Forecast: {
+            /** Mae */
+            mae: number;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "cash" | "passive" | "momentum" | "boost" | "robust" | "forest" | "bag" | "counts" | "tone" | "bag_q" | "bag_ppo" | "immediate" | "midpoint" | "q_timing" | "ppo_timing";
+            /** Rank Correlation */
+            rank_correlation: number | null;
+            /** Ranked Slots */
+            ranked_slots: number;
+            /** Rows */
+            rows: number;
+            /** Train Mae */
+            train_mae: number;
         };
         /**
          * ForecastScore
@@ -1230,6 +1287,110 @@ export interface components {
              */
             scheduled: number;
         };
+        /** PolicyRefit */
+        PolicyRefit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Episodes */
+            episodes: number;
+            /** Examples */
+            examples: number;
+            /** Ppo Kl */
+            ppo_kl: number;
+            /** Ppo Updates */
+            ppo_updates: number;
+            /** Q Observed */
+            q_observed: number;
+            /** Reward Bps */
+            reward_bps: number;
+            /**
+             * Through
+             * Format: date-time
+             */
+            through: string;
+        };
+        /** PolicyReport */
+        PolicyReport: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "xgboost" | "histogram";
+            /** Build */
+            build: string;
+            /** Days */
+            days: string[];
+            /**
+             * Environment
+             * @default offline-simulation
+             * @constant
+             */
+            environment: "offline-simulation";
+            /** Events */
+            events: number | null;
+            /**
+             * Fee Bps
+             * @default 10
+             * @constant
+             */
+            fee_bps: 10;
+            /** Hindsight */
+            hindsight: (number | null)[];
+            /** Missing Minutes */
+            missing_minutes: number;
+            /**
+             * Order Authorized
+             * @default false
+             * @constant
+             */
+            order_authorized: false;
+            /** Plan Digest */
+            plan_digest: string;
+            /** Refits */
+            refits: components["schemas"]["PolicyRefit"][];
+            /** Scored */
+            scored: number | null;
+            /** Scores */
+            scores: components["schemas"]["Forecast"][];
+            /**
+             * Seed
+             * @default 17
+             * @constant
+             */
+            seed: 17;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "fixture" | "historical";
+            /**
+             * Starting Cash
+             * @default 500
+             * @constant
+             */
+            starting_cash: 500;
+            /** Symbols */
+            symbols: string[];
+            /** Trials */
+            trials: components["schemas"]["Trial"][];
+            /**
+             * Version
+             * @default policy-lab-1
+             * @constant
+             */
+            version: "policy-lab-1";
+            worker: components["schemas"]["Toolchain"];
+            /** Zero Mae */
+            zero_mae: number;
+        };
+        /**
+         * PolicyRequest
+         * @description Empty by design. Use only the panel chosen at server startup.
+         */
+        PolicyRequest: Record<string, never>;
         /** Portfolio */
         Portfolio: {
             /**
@@ -2044,6 +2205,48 @@ export interface components {
             points: components["schemas"]["EnsemblePoint"][];
             /** Policies */
             policies: components["schemas"]["DecisionRule"][];
+        };
+        /**
+         * Toolchain
+         * @description Actual worker versions plus the implementation and lockfile digest.
+         */
+        Toolchain: {
+            /** Numpy */
+            numpy: string;
+            /** Package */
+            package: string;
+            /** Python */
+            python: string;
+            /** Sklearn */
+            sklearn: string;
+            /** Xgboost */
+            xgboost: string | null;
+        };
+        /** Totals */
+        Totals: {
+            /** Costs */
+            costs: number;
+            /** Daily */
+            daily: number[];
+            /** Drawdown */
+            drawdown: number;
+            /** Exposed */
+            exposed: number;
+            /** Gross */
+            gross: number;
+            /** Net */
+            net: number;
+        };
+        /** Trial */
+        Trial: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "cash" | "passive" | "momentum" | "boost" | "robust" | "forest" | "bag" | "counts" | "tone" | "bag_q" | "bag_ppo" | "immediate" | "midpoint" | "q_timing" | "ppo_timing";
+            /** Orders */
+            orders: components["schemas"]["Fill"][];
+            totals: components["schemas"]["Totals"] | null;
         };
         /** Validation */
         Validation: {
@@ -4083,6 +4286,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    policies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyReport"];
                 };
             };
             /** @description Bad Request */

@@ -22,6 +22,7 @@ from signal_foundry.runner import Runner
 from signal_foundry.store import Store
 from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.binding import bind_disabled
+from signal_foundry.trading.policy_lab.service import PolicyLab
 from signal_foundry.trading.rolling.service import rolling
 from signal_foundry.trading.service import Action, PaperService, StudyService
 from signal_foundry.trading.session import run_session
@@ -44,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Frozen local minute CSV plan, no broker access",
     )
+    market.add_argument(
+        "--policy-plan", type=Path, help="Pinned multi-stock panel for offline research"
+    )
     parser.add_argument("--paper-state", type=Path, default=Path("var/paper"))
     parser.add_argument(
         "--bundles",
@@ -60,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
         "--monitor-account",
         choices=["alpaca-paper", "alpaca-live"],
         help="Opt into read-only account polling from the Portfolio tab",
+    )
+    commands.add_parser(
+        "policies", help="Compare stock rankings and simulated timing policies"
     )
     commands.add_parser("catalog")
     commands.add_parser(
@@ -131,6 +138,10 @@ def main(argv: list[str] | None = None) -> int:
         return Manager(Store(args.state), runner)
 
     try:
+        if args.policy_plan and args.command not in {"policies", "serve"}:
+            raise FoundryError(
+                "policy_mode", "Use the offline panel only with policies or serve."
+            )
 
         def study_factory() -> StudyService:
             if args.minute_study is None:
@@ -292,6 +303,12 @@ def main(argv: list[str] | None = None) -> int:
                     ).decode()
                 )
             return 0
+        if args.command == "policies":
+            if not args.policy_plan:
+                raise FoundryError("policy_missing", "Supply --policy-plan FILE.")
+            lab = PolicyLab(args.root, args.state, args.policy_plan)
+            print(encode(lab.compare().wire()).decode())
+            return 0
         if args.command == "serve":
             import uvicorn
 
@@ -303,6 +320,10 @@ def main(argv: list[str] | None = None) -> int:
                 if args.nexus
                 else None
             )
+            if args.monitor_account and args.policy_plan:
+                raise FoundryError(
+                    "policy_mode", "A policy study cannot monitor an account."
+                )
             if args.monitor_account and args.paper_config:
                 raise FoundryError(
                     "monitor_mode", "Separate account monitoring from paper controls."
@@ -316,6 +337,11 @@ def main(argv: list[str] | None = None) -> int:
                 create_app(
                     factory,
                     monitor=monitor,
+                    policy_lab=(
+                        PolicyLab(args.root, args.state, args.policy_plan)
+                        if args.policy_plan
+                        else None
+                    ),
                     port=args.port,
                     nexus=bundle,
                     paper_factory=(

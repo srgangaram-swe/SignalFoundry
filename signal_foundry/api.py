@@ -35,6 +35,8 @@ from signal_foundry.manager import Manager
 from signal_foundry.nexus import NexusBundle, mount
 from signal_foundry.trading.backtest import BacktestRequest, Tape
 from signal_foundry.trading.models import PaperStatus
+from signal_foundry.trading.policy_lab.contracts import PolicyReport
+from signal_foundry.trading.policy_lab.service import PolicyLab, PolicyRequest
 from signal_foundry.trading.rehearsal import ReplayView
 from signal_foundry.trading.rolling.contracts import RollingReport
 from signal_foundry.trading.rolling.service import rolling
@@ -82,10 +84,16 @@ def create_app(
     nexus: NexusBundle | None = None,
     paper_factory: Callable[[], PaperService | StudyService] | None = None,
     monitor: Monitor | None = None,
+    policy_lab: PolicyLab | None = None,
 ) -> FastAPI:
     """Create without IO; only the lifespan acquires state and worker ownership."""
     if not 1024 <= port <= 65535:
         raise FoundryError("port_policy", "Choose an unprivileged local port.")
+
+    if policy_lab is not None and (monitor is not None or paper_factory is not None):
+        raise FoundryError(
+            "policy_mode", "Keep panel research separate from a trading desk."
+        )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -156,6 +164,21 @@ def create_app(
                 "paper_unavailable", "Select a historical or paper profile.", 409
             )
         return service
+
+    @app.post("/api/v1/policies", response_model=PolicyReport, operation_id="policies")
+    def compare_policies(selection: PolicyRequest) -> PolicyReport:
+        if policy_lab is None:
+            raise FoundryError(
+                "policy_missing",
+                "Start the offline desk with --policy-plan and a verified panel.",
+                409,
+            )
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A desk calculation is in progress.", 429)
+        try:
+            return policy_lab.compare()
+        finally:
+            report_slot.release()
 
     @app.post("/api/v1/rolling", response_model=RollingReport, operation_id="rolling")
     def rolling_models(request: Request, selection: BacktestRequest) -> RollingReport:
