@@ -19,6 +19,7 @@ export function App({
   const [paperOpen, setPaperOpen] = useState(() =>
     [
       "#intraday",
+      "#market",
       "#trading",
       "#setup",
       "#backtests",
@@ -40,6 +41,7 @@ export function App({
         [
           "",
           "#intraday",
+          "#market",
           "#trading",
           "#setup",
           "#backtests",

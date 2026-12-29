@@ -5,6 +5,7 @@ import { RecordedResults } from "./RecordedResults";
 import { RollingStudy } from "./RollingStudy";
 import { Backtests } from "./Backtests";
 import { Portfolio } from "./Portfolio";
+import { MarketWatch } from "./MarketWatch";
 import { CapitalReview } from "./CapitalReview";
 import { ReplayDesk } from "./ReplayDesk";
 import { PaperChecks, PaperSetup } from "./PaperChecks";
@@ -16,6 +17,7 @@ import {
 } from "./api";
 
 function locationView() {
+  if (location.hash === "#market") return "market";
   if (location.hash === "#results") return "results";
   if (location.hash === "#rolling") return "rolling";
   if (location.hash === "#portfolio") return "portfolio";
@@ -199,50 +201,56 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
       <div className="lab-row">
         <div>
           <p className="eyebrow">
-            {view === "portfolio"
-              ? "ACCOUNT MONITOR / READ ONLY"
-              : view === "readiness"
-                ? "CAPITAL REVIEW / NO ORDER ROUTING"
-                : view === "trading" ||
-                    view === "backtests" ||
-                    view === "rolling" ||
-                    view === "results"
-                  ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
-                  : offline
-                    ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
-                    : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
+            {view === "market"
+              ? "PAPER FEED / READ ONLY"
+              : view === "portfolio"
+                ? "ACCOUNT MONITOR / READ ONLY"
+                : view === "readiness"
+                  ? "CAPITAL REVIEW / NO ORDER ROUTING"
+                  : view === "trading" ||
+                      view === "backtests" ||
+                      view === "rolling" ||
+                      view === "results"
+                    ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
+                    : offline
+                      ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
+                      : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
           </p>
           <h1 id="paper-heading" tabIndex={-1}>
-            {view === "portfolio"
-              ? "Portfolio"
-              : view === "results"
-                ? "Recorded results"
-                : view === "rolling"
-                  ? "Rolling models"
-                  : view === "backtests"
-                    ? "Model backtests"
-                    : view === "readiness"
-                      ? "Capital review"
-                      : view === "trading"
-                        ? "Trading desk"
-                        : view === "setup"
-                          ? "Paper setup"
-                          : status?.configured
-                            ? "Paper controls"
-                            : "Intraday research"}
+            {view === "market"
+              ? "Market watch"
+              : view === "portfolio"
+                ? "Portfolio"
+                : view === "results"
+                  ? "Recorded results"
+                  : view === "rolling"
+                    ? "Rolling models"
+                    : view === "backtests"
+                      ? "Model backtests"
+                      : view === "readiness"
+                        ? "Capital review"
+                        : view === "trading"
+                          ? "Trading desk"
+                          : view === "setup"
+                            ? "Paper setup"
+                            : status?.configured
+                              ? "Paper controls"
+                              : "Intraday research"}
           </h1>
         </div>
         <div className="actions">
-          {view !== "portfolio" && view !== "readiness" && (
-            <button
-              disabled={busy}
-              onClick={() => {
-                void operate("refresh");
-              }}
-            >
-              {offline ? "Refresh study" : "Refresh paper state"}
-            </button>
-          )}
+          {view !== "portfolio" &&
+            view !== "readiness" &&
+            view !== "market" && (
+              <button
+                disabled={busy}
+                onClick={() => {
+                  void operate("refresh");
+                }}
+              >
+                {offline ? "Refresh study" : "Refresh paper state"}
+              </button>
+            )}
           {!offline && (
             <button
               className="danger"
@@ -275,6 +283,16 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             </p>
           )}
           <nav className="desk-nav" aria-label="Intraday views">
+            {!offline && status.configured && !status.enabled && (
+              <button
+                aria-pressed={view === "market"}
+                onClick={() => {
+                  visit("market");
+                }}
+              >
+                Market watch
+              </button>
+            )}
             {offline && (
               <button
                 aria-pressed={view === "results"}
@@ -344,6 +362,16 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               Capital review
             </button>
           </nav>
+          {view === "market" && !busy && (
+            <MarketWatch
+              key={status.config_identity}
+              state={status}
+              client={client}
+              onRead={(observation) => {
+                setStatus((prior) => (prior?.stopped ? prior : observation));
+              }}
+            />
+          )}
           {view === "portfolio" && (
             <Portfolio
               client={client}

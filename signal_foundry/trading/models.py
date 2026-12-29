@@ -218,6 +218,73 @@ class Clock(Record):
     next_close: Instant
 
 
+class ReportedTrade(Record):
+    """Last eligible print on the selected feed, never an executable price."""
+
+    at: Instant
+    price: Positive
+
+
+class MarketRow(Record):
+    """A quote can be unavailable even for a valid watchlist member."""
+
+    symbol: Symbol
+    state: Literal["missing", "one_sided", "empty", "two_sided"]
+    at: Instant | None
+    quote: Quote | None
+    trade: ReportedTrade | None = None
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if (
+            (self.at is None) != (self.state == "missing")
+            or (self.quote is not None) != (self.state == "two_sided")
+            or (self.quote is not None and self.at != self.quote.at)
+        ):
+            raise ValueError("Inconsistent book observation")
+        return self
+
+
+class MarketSnapshot(Record):
+    """Private display data only. This is never a trading or admission input."""
+
+    requested_at: Instant
+    received_at: Instant
+    clock: Clock
+    feed: Literal["iex", "sip"]
+    rows: tuple[MarketRow, ...] = Field(min_length=3, max_length=5)
+
+    @model_validator(mode="after")
+    def coherent(self) -> Self:
+        clock = self.clock
+        if (
+            self.received_at < self.requested_at
+            or (self.received_at - self.requested_at).total_seconds() > 30
+            or abs((self.received_at - clock.at).total_seconds()) > 5
+            or min(clock.next_open, clock.next_close) <= max(clock.at, self.received_at)
+            or (clock.next_close < clock.next_open) != clock.is_open
+            or clock.next_open == clock.next_close
+            or len({item.symbol for item in self.rows}) != len(self.rows)
+            or any(
+                item.trade and item.trade.at > self.received_at for item in self.rows
+            )
+            or any(
+                item.at is not None and item.at > self.received_at for item in self.rows
+            )
+        ):
+            raise ValueError("Inconsistent market observation")
+        return self
+
+
+class MarketView(Record):
+    """An interrupted request never silently becomes a fresh saved quote."""
+
+    snapshot: MarketSnapshot | None
+    pending_or_failed: bool
+    reads: int = Field(ge=0, le=5000, strict=True)
+    order_authorized: Literal[False] = False
+
+
 class Position(Record):
     symbol: Symbol
     quantity: Nonnegative
@@ -408,6 +475,7 @@ class Desk(Record):
     dossier_present: bool
     recent: tuple[OrderView, ...] = Field(max_length=10)
     check: Preflight | None
+    market: MarketView | None = None
 
 
 class PaperStatus(Record):

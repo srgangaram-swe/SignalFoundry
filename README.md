@@ -34,6 +34,7 @@ or [check how we counted daily returns](docs/return-study.md).
 | Inspect simulated trades and blocked entries | [Trading desk](docs/trading-desk.md) | Offline history, two fixed rules, separate budgets |
 | Train and compare a model on one-minute bars | [Offline study](docs/intraday.md) | Local simulation, no broker access |
 | Validate a daily dataset or compare research runs | [Research guide](docs/control-plane.md) | Isolated Signalattice and AlphaForge workers |
+| Check the exchange clock and the latest trades and quotes | [Market watch](docs/paper-operations.md#watch-the-market-without-order-permission) | Operator starts each read or 15-minute watch. Requires a disabled paper profile |
 | Check a paper account, spread and order size | [Read-only setup](docs/paper-operations.md#setup-and-account-binding) | Explicit broker reads. Submission and cancellation disabled |
 | Rehearse a separately qualified strategy | [Paper controls](docs/paper-operations.md#operate-inspect-and-stop) | Journaled, risk-limited paper orders only after all gates pass |
 
@@ -118,6 +119,7 @@ classDiagram
     direction TB
     class Engine {
         +probe()
+        +market()
         +preview()
         +preflight()
         +cycle()
@@ -135,6 +137,10 @@ classDiagram
     Qualification --> Runner
     Engine --> Journal : decisions and fills
     Engine --> Alpaca : paper REST
+    Engine --> MarketWatch : disabled profile
+    MarketWatch --> Alpaca : fixed GETs
+    MarketWatch --> Journal : timestamped snapshot
+    CLI --> PaperService : saved market status
     LocalAPI --> Monitor : read only
     Monitor --> CapitalWorker : bound account
     CapitalWorker --> Portfolio : FIFO ledger
@@ -165,6 +171,9 @@ classDiagram
 one study or paper profile. [MinuteWorker](signal_foundry/trading/entry.py)
 keeps the [forecast](signal_foundry/trading/forecast.py) separate from
 the two [eligible paper rules](signal_foundry/trading/research.py).
+[MarketWatch](signal_foundry/trading/market.py) reads the configured feed
+without a model. A saved trade never supplies a missing bid or ask.
+The local status command reads the journal without using broker credentials.
 [CapitalWorker](signal_foundry/capital/entry.py) handles historical comparison
 and account reads. There is no path from a ranking or monitor to the dormant
 order transport. [ADR 0006](docs/adr/0006-manual-capital-review.md) explains

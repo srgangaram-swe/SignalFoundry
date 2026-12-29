@@ -75,6 +75,7 @@ export const desk: NonNullable<PaperStatus["desk"]> = {
   max_spread_bps: "25",
   quote_age_seconds: 10,
   account_bound: true,
+  market: null,
   dossier_present: false,
   recent: [
     {

@@ -53,6 +53,23 @@ the local worker pipe. Treat digests as private identifiers. A check can
 fail even when the credentials work, for example if the account has
 working orders. Never publish a probe response or pass keys in a command.
 
+The [market watch](docs/paper-operations.md#watch-the-market-without-order-permission)
+uses only a disabled, bound paper profile. Its single batch per data type is
+limited to the configured symbols and feed. A watch cannot run alongside an
+order session on the same journal. Missing, stale and one-sided quotes
+cannot become order inputs. A successful feed check cannot authorize a
+decision. The last eligible trade can be much older than a current quote.
+An account can change between REST reads. Verify directly with the broker
+before acting on any external activity.
+
+Keep the watch local. The market-status command projects saved prices and
+timestamps without calling Keychain. This limits which fields appear.
+A process with general shell access as the owner may have other
+permissions. Do not give an untrusted client the owner account, credentials,
+configuration or journal. The five-second admission limit is per journal.
+Separate programs and state roots can share a provider quota. Pause before
+other checks. Never open another profile to work around a limit or a stop.
+
 Transport defaults to GET. A disabled profile cannot submit or cancel.
 An enabled profile scopes POST to a single decision worker and DELETE to a
 separate cancellation worker. Checks cannot inherit either permission.

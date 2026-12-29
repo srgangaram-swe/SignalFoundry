@@ -90,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
             "status",
             "initialize",
             "probe",
+            "market",
+            "market-status",
             "preflight",
             "bind",
             "acquire",
@@ -202,6 +204,28 @@ def main(argv: list[str] | None = None) -> int:
             service = paper_factory()
             if args.operation == "status":
                 print(encode(service.status().wire()).decode())
+            elif args.operation == "market-status":
+                state = service.status()
+                if (
+                    not state.desk
+                    or state.desk.market is None
+                    or state.state != "initialized"
+                ):
+                    raise FoundryError(
+                        "market_profile",
+                        "Select a bound, disabled observation profile.",
+                        409,
+                    )
+                print(
+                    encode(
+                        {
+                            "environment": state.environment,
+                            "stopped": state.stopped,
+                            "quote_age_seconds": state.desk.quote_age_seconds,
+                            "market": state.desk.market.wire(),
+                        }
+                    ).decode()
+                )
             elif args.operation == "bind":
                 bind_disabled(service, args.file)
                 print(

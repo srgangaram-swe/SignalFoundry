@@ -79,6 +79,68 @@ uv run signal-foundry --paper-config "$checks/bound.json" \
   --paper-state "$checks/observation" serve --nexus
 ```
 
+### Watch the market without order permission
+
+Start the bound, disabled server above and open
+[Market watch](http://127.0.0.1:8765/nexus#market). Opening the tab reads
+local state. **Check once** reads the account and positions, open orders,
+[latest quotes](https://docs.alpaca.markets/us/reference/stocklatestquotes-1),
+[latest eligible trades](https://docs.alpaca.markets/us/reference/stocklatesttrades-1)
+and exchange clock. The worker makes six GET requests for the whole list.
+It cannot submit, replace or cancel an order. It refuses a restricted or
+different account, an open position or order, an enabled configuration or
+a stopped journal. A model and a complete window of bars are unnecessary.
+
+The last eligible trade has its own timestamp. It can predate the quote by
+hours and can differ from the official close. A bid or ask without a positive
+price and size cannot establish a two-sided market. Check the instrument,
+the feed and both timestamps. The spread in basis points is 10,000 times
+the ask minus the bid, divided by their midpoint. The display withholds
+that calculation outside a fresh, two-sided regular-session observation.
+Even a fresh quote does not promise a fill.
+
+**Watch for 15 min** starts one read immediately and waits five seconds
+after each completed response. Pause to finish early. A hidden tab, leaving
+the page, a closed exchange or a failed response ends the watch. An in-flight
+GET can still finish in the worker. A failed check leaves the last good
+observation with its original time. A later request cannot turn it into a
+new price. No background service restarts the watch.
+
+The CLI works with the same bound profile. Run these in the setup shell.
+
+```bash
+paper market
+paper market-status
+```
+
+The first command contacts Alpaca. The second returns only saved market
+data, the stale-price limit and stop state. For a local assistant, share
+only the status output needed for the task. Do not hand over credentials,
+the state directory, a general shell or write access. Keep prices private
+under the provider agreement. To block future checks and new decisions
+for this journal, choose **Emergency stop** or run `paper stop`. This is
+permanent for the journal. It cannot recall bytes already sent, cancel
+an order or flatten an account. Check the broker directly if the local
+app cannot verify the account. Never launch another profile to bypass a stop.
+
+The existing POST /api/v1/paper action accepts `{"operation":"market"}`.
+A symbol, endpoint or alternate feed is refused. GET /api/v1/paper
+includes the cached view under desk.market. A pending or failed attempt,
+the stopped flag or an expired timestamp makes a previous sample historical.
+The operation uses the paper worker lock and existing 30-second deadline.
+One read costs O(n) time and space for three to five symbols, excluding the
+bounded account checks. The private journal reserves attempts before
+Keychain access, at most one per five seconds and 5,000 per journal. The
+existing 100 requests per minute and storage caps still apply. Preserve a
+full journal with its matching release. To roll back the feature, stop
+the viewer and reopen earlier evidence only with its original build.
+
+IEX covers a single exchange. A missing bar can break a forecast window
+even when the consolidated feed reports trades. [Alpaca's data guide](https://docs.alpaca.markets/us/docs/market-data-faq)
+distinguishes delayed SIP history from current SIP access. Keep separate
+profiles and journals for each feed. Never use historical SIP access as
+proof that a current SIP quote is available.
+
 ### Check the rule before a session
 
 Choose **Check rule and limits**, or use the command below after stopping

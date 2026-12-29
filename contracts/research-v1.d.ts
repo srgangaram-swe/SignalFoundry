@@ -291,7 +291,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "initialize" | "probe" | "preflight" | "acquire" | "train" | "preview" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
+            operation: "initialize" | "probe" | "market" | "preflight" | "acquire" | "train" | "preview" | "research" | "qualify" | "start" | "cycle" | "reconcile" | "record-session" | "campaign" | "stop" | "cancel";
             /** Symbol */
             symbol?: string | null;
         };
@@ -436,6 +436,26 @@ export interface components {
             schema_version: "1.0.0";
             /** Strategies */
             strategies: components["schemas"]["Capability"][];
+        };
+        /** Clock */
+        Clock: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Is Open */
+            is_open: boolean;
+            /**
+             * Next Close
+             * Format: date-time
+             */
+            next_close: string;
+            /**
+             * Next Open
+             * Format: date-time
+             */
+            next_open: string;
         };
         /** Cohort */
         Cohort: {
@@ -685,6 +705,7 @@ export interface components {
             check: components["schemas"]["Preflight"] | null;
             /** Dossier Present */
             dossier_present: boolean;
+            market?: components["schemas"]["MarketView"] | null;
             /** Max Orders */
             max_orders: number;
             /** Max Spread Bps */
@@ -949,6 +970,64 @@ export interface components {
             size_blocks: number;
             /** Values */
             values: number[];
+        };
+        /**
+         * MarketRow
+         * @description A quote can be unavailable even for a valid watchlist member.
+         */
+        MarketRow: {
+            /** At */
+            at: string | null;
+            quote: components["schemas"]["Quote"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "missing" | "one_sided" | "empty" | "two_sided";
+            /** Symbol */
+            symbol: string;
+            trade?: components["schemas"]["ReportedTrade"] | null;
+        };
+        /**
+         * MarketSnapshot
+         * @description Private display data only. This is never a trading or admission input.
+         */
+        MarketSnapshot: {
+            clock: components["schemas"]["Clock"];
+            /**
+             * Feed
+             * @enum {string}
+             */
+            feed: "iex" | "sip";
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Rows */
+            rows: components["schemas"]["MarketRow"][];
+        };
+        /**
+         * MarketView
+         * @description An interrupted request never silently becomes a fresh saved quote.
+         */
+        MarketView: {
+            /**
+             * Order Authorized
+             * @default false
+             * @constant
+             */
+            order_authorized: false;
+            /** Pending Or Failed */
+            pending_or_failed: boolean;
+            /** Reads */
+            reads: number;
+            snapshot: components["schemas"]["MarketSnapshot"] | null;
         };
         /** ModelChoice */
         ModelChoice: {
@@ -1269,6 +1348,22 @@ export interface components {
              */
             schema_version: "1.0.0";
         };
+        /** Quote */
+        Quote: {
+            /** Ask */
+            ask: string;
+            /** Ask Size */
+            ask_size: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Bid */
+            bid: string;
+            /** Bid Size */
+            bid_size: string;
+        };
         /** Realization */
         Realization: {
             /**
@@ -1369,6 +1464,19 @@ export interface components {
             /** Artifact */
             artifact: string;
             simulation: components["schemas"]["Rehearsal"];
+        };
+        /**
+         * ReportedTrade
+         * @description Last eligible print on the selected feed, never an executable price.
+         */
+        ReportedTrade: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Price */
+            price: string;
         };
         /** ResearchEvidence */
         ResearchEvidence: {

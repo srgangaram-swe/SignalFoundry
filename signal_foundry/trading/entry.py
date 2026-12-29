@@ -52,6 +52,12 @@ def _paper(
         engine.bound()
         if action.operation == "probe":
             account_digest = engine.probe(expected_number=expected_number)
+        elif action.operation == "market":
+            if action.symbol is not None:
+                raise FoundryError(
+                    "market_symbol", "The configured watchlist is fixed."
+                )
+            engine.market()
         elif action.operation == "preflight":
             engine.preflight(symbol)
         elif action.operation == "acquire":

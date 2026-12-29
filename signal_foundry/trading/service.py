@@ -35,6 +35,7 @@ class Action(Record):
     operation: Literal[
         "initialize",
         "probe",
+        "market",
         "preflight",
         "acquire",
         "train",

@@ -1,0 +1,115 @@
+.market {
+  padding: clamp(14px, 2.8vw, 30px);
+}
+.market .muted,
+.market dt,
+.quote-card small,
+.market-guide p {
+  color: var(--muted);
+}
+.market h2 {
+  font-size: clamp(22px, 3.2vw, 33px);
+  letter-spacing: -0.03em;
+}
+.market h3 {
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+.market .actions {
+  flex-wrap: wrap;
+}
+.quote-blank,
+.quote-grid {
+  margin: 22px 0;
+}
+.quote-blank {
+  background: var(--wash);
+  padding: 22px 24px;
+  border-inline-start: 3px solid var(--accent);
+}
+.quote-blank p,
+.market-guide p {
+  margin-bottom: 0;
+}
+.quote-blank strong {
+  font-size: 21px;
+  word-spacing: 6px;
+}
+.quote-grid,
+.market-guide {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(282px, 100%), 1fr));
+}
+.quote-card {
+  min-width: 0;
+  padding: 18px;
+  background: var(--bg);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+}
+.quote-card header {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.quote-card h3 {
+  font-size: 24px;
+}
+.quote-card dl {
+  margin: 12px 0;
+  display: grid;
+  gap: 8px;
+}
+.quote-card dl div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.quote-card dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.quote-card small {
+  display: block;
+  border-top: 1px solid var(--hair);
+  padding-top: 14px;
+  font-size: 13px;
+}
+.market-guide {
+  border-block-start: 1px solid var(--hair);
+  padding-block-start: 22px;
+  margin-top: 22px;
+  gap: 24px;
+}
+.market-guide p {
+  line-height: 1.55;
+  margin-top: 6px;
+}
+.market [role="status"]:not(:empty) {
+  color: var(--accent);
+  margin-top: 10px;
+  font-size: 14px;
+}
+.market .error {
+  margin-bottom: 8px;
+}
+.trade-reference {
+  display: grid;
+  gap: 4px;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--hair);
+  font-size: 13px;
+  color: var(--muted);
+}
+.trade-reference strong {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}

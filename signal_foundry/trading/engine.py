@@ -22,6 +22,7 @@ from signal_foundry.trading.alpaca import HTTPS, Alpaca, credentials
 from signal_foundry.trading.campaign import campaign, record_session
 from signal_foundry.trading.data import acquire, research, session
 from signal_foundry.trading.forecast import feature, hurdle, on_schedule
+from signal_foundry.trading.market import cached, refresh
 from signal_foundry.trading.market_time import EASTERN, MINUTE
 from signal_foundry.trading.models import (
     TERMINAL,
@@ -184,6 +185,11 @@ class Engine:
             quote_age_seconds=self.config.quote_age_seconds,
             account_bound=self.config.account_digest != "0" * 64,
             dossier_present=dossier,
+            market=(
+                cached(self.journal, self.config)
+                if not self.config.enabled and self.config.account_digest != "0" * 64
+                else None
+            ),
             recent=tuple(recent),
             check=(
                 Preflight.model_validate(check)
@@ -191,6 +197,11 @@ class Engine:
                 else None
             ),
         )
+
+    def market(self) -> None:
+        """Inspect the fixed watchlist independently of the decision engine."""
+        self.bound()
+        refresh(self.journal, self.config, lambda: self.broker)
 
     def probe(self, *, expected_number: str | None = None) -> str:
         """Read restrictions and a fresh clock without changing the paper account."""
