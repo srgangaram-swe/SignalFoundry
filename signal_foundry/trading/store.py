@@ -37,9 +37,11 @@ class Journal:
     of rewriting both data and hashes. No SQL transaction spans network I/O.
     """
 
+    database_name = "paper.sqlite"
+
     def __init__(self, root: Path) -> None:
         self.root = private_directory(root, create=True)
-        path = self.root / "paper.sqlite"
+        path = self.root / self.database_name
         new = not path.exists()
         if new:
             try:

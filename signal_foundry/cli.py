@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 import uuid
 from pathlib import Path
@@ -11,11 +12,15 @@ from pydantic import ValidationError
 
 from signal_foundry.api import create_app
 from signal_foundry.boundary import FoundryError, decode, encode, read_file
+from signal_foundry.capital.drill import SCENARIOS, exercise
+from signal_foundry.capital.gateway import Monitor, backtest
+from signal_foundry.capital.review import review
 from signal_foundry.contracts import JobState, Problem, ResearchRequest
 from signal_foundry.manager import Manager
 from signal_foundry.nexus import load_bundle
 from signal_foundry.runner import Runner
 from signal_foundry.store import Store
+from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.binding import bind_disabled
 from signal_foundry.trading.service import Action, PaperService, StudyService
 from signal_foundry.trading.session import run_session
@@ -50,7 +55,25 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument(
         "--nexus", action="store_true", help="Mount the verified local Nexus build"
     )
+    serve.add_argument(
+        "--monitor-account",
+        choices=["alpaca-paper", "alpaca-live"],
+        help="Opt into read-only account polling from the Portfolio tab",
+    )
     commands.add_parser("catalog")
+    commands.add_parser(
+        "capital-review", help="Inspect all seventeen capital requirements"
+    )
+    commands.add_parser("inspect-live", help="Terminal-only, read-only live inspection")
+    history = commands.add_parser(
+        "backtest", help="Reproduce all frozen intraday models"
+    )
+    history.add_argument("--symbol", required=True)
+    drill = commands.add_parser("drill", help="Synthetic order rehearsal. No account.")
+    drill.add_argument(
+        "step", choices=["begin", "confirm", "status", "reconcile", "audit", "stop"]
+    )
+    drill.add_argument("--scenario", choices=SCENARIOS, default="filled")
     commands.add_parser("example", help="Print the complete default synthetic request")
     commands.add_parser("study", help="Train and evaluate the local minute study")
     commands.add_parser("rehearsal", help="Read the saved historical rule simulations")
@@ -120,6 +143,41 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return PaperService(args.root, args.paper_state, args.paper_config)
 
+        if args.command == "drill":
+            if args.paper_config or args.minute_study:
+                raise FoundryError("drill_mode", "A drill uses no account or study.")
+            print(encode(exercise(args.state, args.step, args.scenario)).decode())
+            return 0
+        if args.command == "inspect-live":
+            if args.paper_config or args.minute_study:
+                raise FoundryError("live_mode", "Start the inspection by itself.")
+            print(
+                encode(
+                    Monitor(args.root, args.state, "alpaca-live").inspect_live().wire()
+                ).decode()
+            )
+            return 0
+        if args.command in {"capital-review", "backtest"}:
+            desk = (
+                paper_factory()
+                if args.paper_config
+                else study_factory() if args.minute_study else None
+            )
+            if args.command == "capital-review":
+                print(
+                    encode(
+                        review(args.root, args.state / "review", desk).wire()
+                    ).decode()
+                )
+                return 0
+            study = desk.status().workbench if desk else None
+            if not desk or not study or not study.study:
+                raise FoundryError("study_missing", "First train a frozen study.")
+            record = backtest(
+                desk, BacktestRequest(symbol=args.symbol, artifact=study.study.artifact)
+            )
+            print(encode(record.wire()).decode())
+            return 0
         if args.command == "rehearsal":
             source: PaperService | StudyService = (
                 paper_factory() if args.paper_config else study_factory()
@@ -204,9 +262,19 @@ def main(argv: list[str] | None = None) -> int:
                 if args.nexus
                 else None
             )
+            if args.monitor_account and args.paper_config:
+                raise FoundryError(
+                    "monitor_mode", "Separate account monitoring from paper controls."
+                )
+            monitor = (
+                Monitor(args.root, args.state, args.monitor_account)
+                if args.monitor_account
+                else None
+            )
             uvicorn.run(
                 create_app(
                     factory,
+                    monitor=monitor,
                     port=args.port,
                     nexus=bundle,
                     paper_factory=(
@@ -246,6 +314,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if completed.state == JobState.SUCCEEDED else 1
         finally:
             manager.close()
+    except (OSError, sqlite3.Error):
+        print(
+            Problem(
+                code="operator_storage",
+                detail="Cannot verify local storage. Preserve the journal.",
+            )
+            .canonical()
+            .decode(),
+            file=sys.stderr,
+        )
+        return 1
     except (FoundryError, ValidationError) as exc:
         problem = (
             Problem(code=exc.code, detail=exc.detail)

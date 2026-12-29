@@ -249,6 +249,49 @@ button:disabled {
   gap: 12px;
   flex-wrap: wrap;
 }
+.workspace-links {
+  margin-top: 24px;
+  gap: 10px;
+}
+.workspace-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 14px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.workspace-links a:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+.workspace-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .workspace-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace-links a {
+    text-align: center;
+    padding: 10px 5px;
+  }
+}
 .jobs {
   list-style: none;
   padding: 0;
@@ -374,4 +417,58 @@ footer {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.daily-leaders {
+  margin: 0 0 24px;
+}
+.daily-leaders .actions {
+  justify-content: space-between;
+  align-items: center;
+}
+.daily-leaders h2 {
+  margin: 0;
+}
+.daily-leaders .leader-group {
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
+}
+.daily-leaders th,
+.daily-leaders td {
+  white-space: nowrap;
+}
+.daily-leaders .comparison-select {
+  display: block;
+  max-width: min(30rem, 100%);
+}
+.daily-leaders .comparison-select select {
+  width: 100%;
+  min-width: 0;
+}
+.daily-leaders .leader-group h3 {
+  text-transform: none;
+}
+.daily-leaders small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.daily-leaders .table-scroll {
+  max-height: 35rem;
+}
+.daily-leaders .passive-reference {
+  font-size: 0.94rem;
+  padding-left: 12px;
+  border-left: 3px solid currentColor;
+}
+.daily-leaders .reuse-job {
+  display: block;
+  margin-top: 5px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.forest-option {
+  margin-bottom: 16px;
 }

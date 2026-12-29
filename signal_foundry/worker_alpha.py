@@ -267,7 +267,11 @@ def table(
 
 
 def _backtest(
-    panel: pd.DataFrame, weights: pd.DataFrame, request: ResearchRequest
+    panel: pd.DataFrame,
+    weights: pd.DataFrame,
+    request: ResearchRequest,
+    *,
+    single_hold_days: int | None = None,
 ) -> Any:
     from alphaforge.backtesting import run_backtest
 
@@ -277,7 +281,11 @@ def _backtest(
         benchmark_symbol=request.data.benchmark,
         initial_capital=CAPITAL,
         execution_lag=request.costs.execution_lag,
-        rebalance_frequency=request.costs.rebalance_days,
+        rebalance_frequency=(
+            request.costs.rebalance_days
+            if single_hold_days is None
+            else single_hold_days
+        ),
         costs={
             "commission_bps": request.costs.commission_bps,
             "half_spread_bps": request.costs.half_spread_bps,
@@ -297,6 +305,48 @@ def _backtest(
             "cash_financing_bps_annual": request.costs.cash_financing_bps_annual,
         },
         liquidate_at_end=True,
+    )
+
+
+def _passive_reference(
+    panel: pd.DataFrame, dates: pd.Series[Any], request: ResearchRequest
+) -> EvidenceTable:
+    """One lagged entry and liquidation, using the same AlphaForge ledger.
+
+    Allocate across names present at the first decision. Never condition on
+    future availability or on the model's selections. Outside model ranking,
+    this comparator shares execution frictions but has no active risk overlay.
+    """
+    first = dates.iloc[0]
+    symbols = sorted(
+        panel.loc[
+            panel["date"].eq(first) & panel["symbol"].ne(request.data.benchmark),
+            "symbol",
+        ].unique()
+    )
+    # The ledger adds execution lag after the terminal decision.
+    hold = len(dates) - 1 - request.costs.execution_lag
+    if not symbols or hold < 1:
+        raise FoundryError("passive_calendar", "No comparable passive holding window.")
+    static = pd.DataFrame(
+        {"date": first, "symbol": symbols, "target_weight": 1.0 / len(symbols)}
+    )
+    result = _backtest(panel, static, request, single_hold_days=hold)
+    curve = result.equity_curve
+    held = curve.loc[curve["date"].ge(first)].copy()
+    if held["date"].tolist() != dates.tolist():
+        raise FoundryError("passive_calendar", "Passive and model dates differ.")
+    held["cumulative_return"] = held["equity"] / CAPITAL - 1.0
+    return table(
+        "passive_reference",
+        held,
+        {
+            "date": "market date",
+            "cumulative_return": "net return fraction",
+            "gross_exposure": "capital fraction",
+        },
+        "Buy the initial non-benchmark names in equal weights and hold until "
+        "the common exit. Same execution assumptions, no active target controls.",
     )
 
 
@@ -598,6 +648,7 @@ def research(
         )
         if name == request.model.name:
             tables.extend(_diagnostics(result, predictions, features, request, curve))
+            tables.append(_passive_reference(prepared.panel, curve["date"], request))
     tables.extend(
         [
             table(

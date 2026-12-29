@@ -92,6 +92,12 @@ def test_real_registry_preflight_and_repeatable_research(runner: Runner) -> None
     )
     curve = tables["equity_ridge"]
     assert any(row[1] != 0 for row in curve.rows)
+    passive = tables["passive_reference"].rows
+    assert [r[0] for r in passive] == [r[0] for r in curve.rows]
+    assert passive[0][1:] == (0.0, 0.0)
+    assert passive[1][2] > 0
+    assert passive[-1][2] == 0
+    assert any(r[1] != 0 for r in passive)
     assert tables["equity_historical_mean"].rows[0][0] == curve.rows[0][0]
     assert tables["equity_momentum_baseline"].rows[-1][0] == curve.rows[-1][0]
 

@@ -1,8 +1,9 @@
-import { ResearchClient } from "./api";
+import { ApiError, ResearchClient } from "./api";
 import { PaperConsole } from "./PaperConsole";
 import { useEffect, useState } from "react";
 import { EvidenceView } from "./EvidenceView";
 import { ConfigurationFields } from "./ConfigurationFields";
+import { DailyLeaders } from "./DailyLeaders";
 import { useWorkstation } from "./useWorkstation";
 
 const DEFAULT_CLIENT = new ResearchClient();
@@ -13,12 +14,36 @@ export function App({
 }: {
   readonly client?: ResearchClient;
 }) {
+  const [leaders, setLeaders] = useState(() => location.hash === "#leaders");
   const [paperOpen, setPaperOpen] = useState(() =>
-    ["#intraday", "#trading", "#setup"].includes(window.location.hash),
+    [
+      "#intraday",
+      "#trading",
+      "#setup",
+      "#backtests",
+      "#portfolio",
+      "#readiness",
+    ].includes(window.location.hash),
   );
   useEffect(() => {
     function followLink() {
-      if (["", "#intraday", "#trading", "#setup"].includes(location.hash)) {
+      if (location.hash === "#workspace") return;
+      setLeaders(location.hash === "#leaders");
+      if (location.hash === "#leaders") {
+        setPaperOpen(false);
+        return;
+      }
+      if (
+        [
+          "",
+          "#intraday",
+          "#trading",
+          "#setup",
+          "#backtests",
+          "#portfolio",
+          "#readiness",
+        ].includes(location.hash)
+      ) {
         setPaperOpen(Boolean(location.hash));
       }
     }
@@ -29,6 +54,7 @@ export function App({
   }, []);
   function switchMode(open: boolean) {
     setPaperOpen(open);
+    setLeaders(false);
     history.replaceState(null, "", open ? "#intraday" : location.pathname);
     requestAnimationFrame(() => {
       document
@@ -65,6 +91,27 @@ export function App({
     locked,
     draft,
   } = useWorkstation(client);
+  const dataset = catalog?.datasets.find(
+    (item) => item.bundle_id === draft?.data.bundle_id,
+  );
+  function loadSettings(id: string) {
+    void operation(async (signal) => {
+      const page = await client.jobs(signal);
+      const saved = page.jobs.find(
+        (job) => job.job_id === id && job.state === "succeeded",
+      );
+      if (!saved)
+        throw new ApiError(
+          "job_missing",
+          "This run is no longer available. Recheck the leaderboard.",
+        );
+      const record = await client.evidence(saved, signal);
+      if (signal.aborted || location.hash !== "#leaders") return;
+      setJobs(page.jobs);
+      edit(JSON.stringify(record.request, null, 2));
+      switchMode(false);
+    });
+  }
   return (
     <div className={light ? "app light" : "app"}>
       <a className="skip" href="#workspace">
@@ -94,7 +141,7 @@ export function App({
               switchMode(false);
             }}
           >
-            ← Daily research
+            ← Daily research and leaderboard
           </button>
           <PaperConsole client={client} />
         </main>
@@ -102,20 +149,26 @@ export function App({
       <main hidden={paperOpen} id={paperOpen ? undefined : "workspace"}>
         <div className="hero">
           <div>
-            <p className="eyebrow">LOCAL RESEARCH / EVIDENCE FIRST</p>
-            <h1 tabIndex={-1}>
-              Test the thesis.
-              <br />
-              Inspect the evidence.
-            </h1>
-            <p>Configure → validate → run → compare → inspect</p>
+            <p className="eyebrow">RESEARCH WORKSPACE</p>
+            <h1 tabIndex={-1}>Daily backtests</h1>
+            <p>
+              Train on earlier dates. Compare returns after costs on later
+              dates.
+            </p>
+            <nav aria-label="Workspaces" className="actions workspace-links">
+              <a href={leaders ? "#" : "#leaders"}>
+                {leaders ? "Hide daily leaderboard" : "Daily leaderboard"}
+              </a>
+              <a href="#backtests">Intraday backtests</a>
+              <a href="#portfolio">Portfolio</a>
+              <a href="#readiness">Capital review</a>
+            </nav>
           </div>
           <aside>
-            <strong>NOT_READY</strong>
-            <p>Development simulation</p>
+            <strong>SIMULATION ONLY</strong>
             <p>
-              No live execution. A completed run does not establish a trading
-              edge.
+              Live orders are disabled. Past performance cannot tell us what a
+              model will earn tomorrow.
             </p>
           </aside>
         </div>
@@ -124,11 +177,22 @@ export function App({
             {error}
           </div>
         )}
+        {!paperOpen && leaders && (
+          <DailyLeaders
+            client={client}
+            loadSettings={loadSettings}
+            locked={locked}
+          />
+        )}
         {!catalog && !error && <p role="status">Loading local capabilities…</p>}
         {catalog && (
           <div className="workspace-grid">
             <section className="panel">
               <h2>01 / Configure research</h2>
+              <p>
+                Choose a model, validate the inputs and select Run simulation to
+                backtest. Compare completed runs in the queue.
+              </p>
               <p>
                 Defaults and available capabilities come from the local service.
                 Edit the complete configuration for parameters, folds, costs,
@@ -189,6 +253,68 @@ export function App({
                     ))}
                   </select>
                 </label>
+                {dataset && draft && (
+                  <>
+                    <label>
+                      Benchmark symbol
+                      <select
+                        value={draft.data.benchmark}
+                        onChange={(event) => {
+                          choose("benchmark", event.target.value);
+                        }}
+                      >
+                        {!dataset.symbols.includes(draft.data.benchmark) && (
+                          <option value={draft.data.benchmark} disabled>
+                            Choose a symbol
+                          </option>
+                        )}
+                        {dataset.symbols.map((symbol) => (
+                          <option key={symbol} value={symbol}>
+                            {symbol}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>
+                      {dataset.date_min} to {dataset.date_max} ·{" "}
+                      {dataset.symbols.length} symbols. The benchmark is
+                      excluded from trading.
+                    </p>
+                  </>
+                )}
+                {draft?.model.name === "random_forest" && (
+                  <div className="forest-option">
+                    <p>
+                      Large forests can exceed the worker time limit. Use a
+                      smaller run to check the pipeline first.
+                    </p>
+                    <button
+                      onClick={() => {
+                        const parameters = draft.model.parameters.filter(
+                          (p) => p.name !== "n_estimators",
+                        );
+                        edit(
+                          JSON.stringify(
+                            {
+                              ...draft,
+                              model: {
+                                ...draft.model,
+                                parameters: [
+                                  ...parameters,
+                                  { name: "n_estimators", value: 24 },
+                                ],
+                              },
+                            },
+                            null,
+                            2,
+                          ),
+                        );
+                      }}
+                    >
+                      Use 24 trees
+                    </button>
+                  </div>
+                )}
                 {draft && <ConfigurationFields request={draft} change={edit} />}
                 <label>
                   Complete research configuration
@@ -412,9 +538,10 @@ export function App({
           >
             Open paper operations
           </button>
-          Loopback only · No credentials in the browser; live capability absent
-          · Legacy research and data consoles remain available through their
-          documented launch commands.
+          <span>
+            Local access only · No broker keys in the browser · Live orders
+            disabled
+          </span>
         </footer>
       </main>
     </div>

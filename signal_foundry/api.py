@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -14,6 +15,9 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from signal_foundry.boundary import FoundryError, decode
+from signal_foundry.capital.gateway import Monitor, backtest
+from signal_foundry.capital.performance import Portfolio, SnapshotRequest
+from signal_foundry.capital.review import Review, review
 from signal_foundry.contracts import (
     AuditTrail,
     Catalog,
@@ -26,8 +30,10 @@ from signal_foundry.contracts import (
     Validation,
 )
 from signal_foundry.http_security import LocalBoundary
+from signal_foundry.leaderboard import DailyBoard, rank_daily
 from signal_foundry.manager import Manager
 from signal_foundry.nexus import NexusBundle, mount
+from signal_foundry.trading.backtest import BacktestRequest, Tape
 from signal_foundry.trading.models import PaperStatus
 from signal_foundry.trading.rehearsal import ReplayView
 from signal_foundry.trading.service import (
@@ -73,6 +79,7 @@ def create_app(
     port: int = 8765,
     nexus: NexusBundle | None = None,
     paper_factory: Callable[[], PaperService | StudyService] | None = None,
+    monitor: Monitor | None = None,
 ) -> FastAPI:
     """Create without IO; only the lifespan acquires state and worker ownership."""
     if not 1024 <= port <= 65535:
@@ -95,7 +102,7 @@ def create_app(
         version="1.0.0",
         description=(
             "Local research and explicit Alpaca paper operations."
-            " Live-order capability is absent."
+            " Historical comparisons and optional read-only monitoring. No live orders."
         ),
         lifespan=lifespan,
         docs_url=None,
@@ -137,6 +144,44 @@ def create_app(
     def owner(request: Request) -> Manager:
         manager: Manager = request.app.state.manager
         return manager
+
+    report_slot = threading.BoundedSemaphore(1)
+
+    def desk(request: Request) -> PaperService | StudyService:
+        service: PaperService | StudyService | None = request.app.state.paper
+        if service is None:
+            raise FoundryError(
+                "paper_unavailable", "Select a historical or paper profile.", 409
+            )
+        return service
+
+    @app.post("/api/v1/backtests", response_model=Tape, operation_id="backtest")
+    def compare_models(request: Request, selection: BacktestRequest) -> Tape:
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A desk calculation is in progress.", 429)
+        try:
+            return backtest(desk(request), selection)
+        finally:
+            report_slot.release()
+
+    @app.get(
+        "/api/v1/capital-review", response_model=Review, operation_id="capital_review"
+    )
+    def capital_review(request: Request) -> Review:
+        service = desk(request)
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A desk calculation is in progress.", 429)
+        try:
+            return review(service.root, service.state / "review", service)
+        finally:
+            report_slot.release()
+
+    @app.post(
+        "/api/v1/portfolio", response_model=Portfolio, operation_id="portfolio_snapshot"
+    )
+    def portfolio_snapshot(body: SnapshotRequest) -> Portfolio:
+        # Closed empty JSON requires the same trusted-client checks as research.
+        return monitor.read() if monitor else Portfolio(environment="disconnected")
 
     @app.get("/api/v1/paper", response_model=PaperStatus, operation_id="paper_status")
     def paper_status(request: Request) -> PaperStatus:
@@ -209,6 +254,19 @@ def create_app(
     @app.get("/api/v1/jobs", response_model=JobPage, operation_id="jobs")
     def jobs(request: Request) -> JobPage:
         return owner(request).store.list()
+
+    @app.get(
+        "/api/v1/daily-leaderboard",
+        response_model=DailyBoard,
+        operation_id="daily_leaderboard",
+    )
+    def daily_leaderboard(request: Request) -> DailyBoard:
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A calculation is in progress.", 429)
+        try:
+            return rank_daily(owner(request).store)
+        finally:
+            report_slot.release()
 
     @app.get("/api/v1/jobs/{job_id}", response_model=Job, operation_id="status")
     def status(request: Request, job_id: str) -> Job:

@@ -84,9 +84,10 @@ class ReplayView(Record):
 
 
 @dataclass(slots=True)
-class _Book:
+class ExecutionBook:
+    """One independent historical budget shared by all intraday simulators."""
+
     limits: Limits
-    rule: Rule
     fee: Decimal
     entry: tuple[datetime, Decimal] | None = None
     trades: list[RoundTrip] = field(default_factory=list)
@@ -159,10 +160,10 @@ class _Book:
         self.peak = max(self.peak, self.net)
         self.drawdown = min(self.drawdown, self.net - self.peak)
 
-    def result(self, symbol: str, passive: Decimal | None) -> RuleResult:
+    def result(self, symbol: str, passive: Decimal | None, rule: Rule) -> RuleResult:
         return RuleResult(
             symbol=symbol,
-            rule=self.rule,
+            rule=rule,
             decisions=self.decisions,
             missing=self.missing,
             size_blocks=self.size_blocks,
@@ -181,8 +182,14 @@ class _Book:
         )
 
 
-def _session(
-    book: _Book, day: Session, indexed: dict[datetime, Bar], plan: StudyPlan
+def replay_session(
+    book: ExecutionBook,
+    day: Session,
+    indexed: dict[datetime, Bar],
+    plan: StudyPlan,
+    rule: Rule,
+    *,
+    research_band: int | None = None,
 ) -> None:
     """O(scheduled minutes) time, O(window) extra memory, no cross-day state."""
     prices: deque[Decimal] = deque()
@@ -206,11 +213,16 @@ def _session(
                     book.decisions += 1
                     book.mark(bar.open, anchor)
                     # prices ends with the one-minute processing interval.
+                    # The optional research band only changes the historical
+                    # entry and exit thresholds. Original rule defaults stay fixed.
+                    threshold = plan.threshold_bps
+                    if research_band is not None:
+                        threshold = 0 if book.entry else research_band
                     signal = at < finish and signal_target(
                         prices[-2],
                         (total - prices[-1]) / plan.window,
-                        book.rule,
-                        plan.threshold_bps,
+                        rule,
+                        threshold,
                     )
                     if book.halted is None and bool(signal) != bool(book.entry):
                         book.fill(bar, at == finish)
@@ -239,7 +251,7 @@ def replay(
     """
     indexed = {b.at: b for b in bars if b.at >= plan.selection_end}
     fee = Decimal(plan.cost_bps_per_side) / 10000
-    books = [_Book(limits, rule, fee) for rule in RULES]
+    books = {rule: ExecutionBook(limits, fee) for rule in RULES}
     passive: Decimal | None = ZERO
     for day in sessions:
         if day.opening < plan.selection_end:
@@ -250,7 +262,7 @@ def replay(
             passive = None
         elif passive is not None:
             passive += last.open - first.open - fee * (first.open + last.open)
-        for book in books:
+        for rule, book in books.items():
             if book.halted is None:
-                _session(book, day, indexed, plan)
-    return tuple(book.result(symbol, passive) for book in books)
+                replay_session(book, day, indexed, plan, rule)
+    return tuple(book.result(symbol, passive, rule) for rule, book in books.items())

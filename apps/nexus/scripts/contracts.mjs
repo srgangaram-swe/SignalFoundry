@@ -21,6 +21,10 @@ const names = [
   "PaperStatus",
   "PaperResult",
   "ReplayView",
+  "Tape",
+  "Review",
+  "Portfolio",
+  "DailyBoard",
 ];
 
 function references(value) {

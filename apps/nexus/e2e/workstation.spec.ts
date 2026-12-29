@@ -53,6 +53,11 @@ test("real isolated workers: configure, validate, run, inspect and audit", async
   await expect(
     page.getByRole("heading", { name: "Audit trail" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Daily leaderboard" }).click();
+  await expect(page.getByText(/Equal-weight hold/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Rebalance every 5 sessions/).first(),
+  ).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page })
@@ -61,6 +66,16 @@ test("real isolated workers: configure, validate, run, inspect and audit", async
     ).violations,
   ).toEqual([]);
   expect(violations).toEqual([]);
+  await page
+    .getByRole("button", { name: /^Use settings for ridge run/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Daily leaderboard" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Run simulation" }),
+  ).toBeDisabled();
 });
 
 test("keyboard, responsive themes, reduced motion and deterministic appearance", async ({

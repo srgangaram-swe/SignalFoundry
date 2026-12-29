@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { IntradayView, Observation } from "./IntradayView";
 import "./intraday.css";
+import { Backtests } from "./Backtests";
+import { Portfolio } from "./Portfolio";
+import { CapitalReview } from "./CapitalReview";
 import { ReplayDesk } from "./ReplayDesk";
 import { PaperChecks, PaperSetup } from "./PaperChecks";
 import {
@@ -11,6 +14,9 @@ import {
 } from "./api";
 
 function locationView() {
+  if (location.hash === "#portfolio") return "portfolio";
+  if (location.hash === "#backtests") return "backtests";
+  if (location.hash === "#readiness") return "readiness";
   if (location.hash === "#trading") return "trading";
   if (location.hash === "#setup") return "setup";
   return "intraday";
@@ -189,31 +195,43 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
       <div className="lab-row">
         <div>
           <p className="eyebrow">
-            {view === "trading"
-              ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
-              : offline
-                ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
-                : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
+            {view === "portfolio"
+              ? "ACCOUNT MONITOR / READ ONLY"
+              : view === "readiness"
+                ? "CAPITAL REVIEW / NO ORDER ROUTING"
+                : view === "trading" || view === "backtests"
+                  ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
+                  : offline
+                    ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
+                    : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
           </p>
           <h1 id="paper-heading" tabIndex={-1}>
-            {view === "trading"
-              ? "Trading desk"
-              : view === "setup"
-                ? "Paper setup"
-                : status?.configured
-                  ? "Paper controls"
-                  : "Intraday research"}
+            {view === "portfolio"
+              ? "Portfolio"
+              : view === "backtests"
+                ? "Model backtests"
+                : view === "readiness"
+                  ? "Capital review"
+                  : view === "trading"
+                    ? "Trading desk"
+                    : view === "setup"
+                      ? "Paper setup"
+                      : status?.configured
+                        ? "Paper controls"
+                        : "Intraday research"}
           </h1>
         </div>
         <div className="actions">
-          <button
-            disabled={busy}
-            onClick={() => {
-              void operate("refresh");
-            }}
-          >
-            {offline ? "Refresh study" : "Refresh paper state"}
-          </button>
+          {view !== "portfolio" && view !== "readiness" && (
+            <button
+              disabled={busy}
+              onClick={() => {
+                void operate("refresh");
+              }}
+            >
+              {offline ? "Refresh study" : "Refresh paper state"}
+            </button>
+          )}
           {!offline && (
             <button
               className="danger"
@@ -247,6 +265,22 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           )}
           <nav className="desk-nav" aria-label="Intraday views">
             <button
+              aria-pressed={view === "backtests"}
+              onClick={() => {
+                visit("backtests");
+              }}
+            >
+              Backtests
+            </button>
+            <button
+              aria-pressed={view === "portfolio"}
+              onClick={() => {
+                visit("portfolio");
+              }}
+            >
+              Portfolio
+            </button>
+            <button
               aria-pressed={view === "trading"}
               onClick={() => {
                 visit("trading");
@@ -270,7 +304,52 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             >
               Paper setup
             </button>
+            <button
+              aria-pressed={view === "readiness"}
+              onClick={() => {
+                visit("readiness");
+              }}
+            >
+              Capital review
+            </button>
           </nav>
+          {view === "portfolio" && (
+            <Portfolio
+              client={client}
+              replay={() => {
+                visit("backtests");
+              }}
+            />
+          )}
+          {view === "readiness" && <CapitalReview client={client} />}
+          {view === "backtests" &&
+            (bench?.study ? (
+              <Backtests
+                key={bench.study.artifact + selected}
+                artifact={bench.study.artifact}
+                symbols={status.symbols}
+                selected={selected}
+                select={select}
+                client={client}
+              />
+            ) : (
+              <section className="panel">
+                <h2>Start with a verified study</h2>
+                <p>
+                  Train on an earlier window of saved minute prices. Then
+                  compare Ridge and four trading rules on the same later dates.
+                </p>
+                <button
+                  className="primary"
+                  disabled={busy || (!offline && !bench)}
+                  onClick={() => {
+                    void operate("train");
+                  }}
+                >
+                  Train and backtest
+                </button>
+              </section>
+            ))}
           {view === "setup" && <PaperSetup status={status} />}
           {view === "trading" &&
             (bench?.study ? (

@@ -2,6 +2,11 @@
 import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
+export type DailyBoard = Resolved<components["schemas"]["DailyBoard"]>;
+export type Tape = Resolved<components["schemas"]["Tape"]>;
+export type Portfolio = Resolved<components["schemas"]["Portfolio"]>;
+export type Review = Resolved<components["schemas"]["Review"]>;
+type Selection = Resolved<components["schemas"]["BacktestRequest"]>;
 export type ReplayView = Resolved<components["schemas"]["ReplayView"]>;
 export type PaperStatus = Resolved<components["schemas"]["PaperStatus"]>;
 export type PaperResult = Resolved<components["schemas"]["PaperResult"]>;
@@ -207,6 +212,75 @@ export class ResearchClient {
     return this.request("paper/rehearsal", guards.isReplayView, signal);
   }
 
+  async backtest(selection: Selection, signal: AbortSignal): Promise<Tape> {
+    const tape = await this.request("backtests", guards.isTape, signal, {
+      body: selection,
+    });
+    const n = tape.times.length;
+    if (
+      tape.artifact !== selection.artifact ||
+      tape.symbol !== selection.symbol ||
+      n !== tape.prices.length ||
+      tape.runs.length !== 5 ||
+      tape.dates.length !== tape.sessions ||
+      tape.dates.at(-1)?.last !== n - 1 ||
+      tape.dates.some(
+        (d, i) =>
+          d.first > d.last ||
+          d.first !== (tape.dates[i - 1]?.last ?? -1) + 1 ||
+          tape.times[d.first]?.slice(0, 10) !== d.day ||
+          tape.times[d.last]?.slice(0, 10) !== d.day,
+      ) ||
+      !unique(tape.runs.map((run) => run.model)) ||
+      tape.times.some(
+        (t, i) =>
+          !Number.isFinite(Date.parse(t)) ||
+          !(Number(tape.prices[i]) > 0) ||
+          (i > 0 && Date.parse(t) <= Date.parse(tape.times[i - 1] ?? "")),
+      ) ||
+      tape.runs.some(
+        (run) =>
+          run.values.length !== n ||
+          run.daily.length !== tape.sessions ||
+          run.daily.some((day, i) => {
+            const last = tape.dates[i]?.last;
+            const prior = tape.dates[i - 1]?.last;
+            const pnl = prior === undefined ? 0 : Number(run.values[prior]);
+            return (
+              last === undefined ||
+              Math.abs(day.opening_equity - (tape.starting_equity + pnl)) >
+                1e-7 ||
+              Math.abs(day.net - (Number(run.values[last]) - pnl)) > 1e-7 ||
+              Math.abs(day.net - (day.gross - day.costs)) > 1e-7 ||
+              Math.abs(day.pct - (100 * day.net) / day.opening_equity) > 1e-7 ||
+              day.reached !== day.pct >= tape.target_pct
+            );
+          }) ||
+          run.deals.some(
+            (d, i) =>
+              d.opened >= d.closed ||
+              d.closed >= n ||
+              d.opened <= (run.deals[i - 1]?.closed ?? -1) ||
+              run.values[d.closed] !== d.cumulative,
+          ),
+      )
+    ) {
+      throw new ApiError(
+        "invalid_response",
+        "Trade times, balance or model identity differ. Run the backtest again.",
+      );
+    }
+    return tape;
+  }
+  async dailyBoard(signal: AbortSignal): Promise<DailyBoard> {
+    return this.request("daily-leaderboard", guards.isDailyBoard, signal);
+  }
+  async portfolio(signal: AbortSignal): Promise<Portfolio> {
+    return this.request("portfolio", guards.isPortfolio, signal, { body: {} });
+  }
+  async capitalReview(signal: AbortSignal): Promise<Review> {
+    return this.request("capital-review", guards.isReview, signal);
+  }
   async paperAction(
     action: PaperAction,
     signal: AbortSignal,
@@ -236,7 +310,7 @@ export class ResearchClient {
     guard: Guard<T>,
     signal: AbortSignal,
     mutation?: {
-      body: ResearchRequest | PaperAction | Record<string, never>;
+      body: ResearchRequest | PaperAction | Selection | Record<string, never>;
       key?: string;
     },
   ): Promise<T> {

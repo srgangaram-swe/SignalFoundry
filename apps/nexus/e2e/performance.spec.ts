@@ -1,0 +1,106 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { catalog } from "../tests/fixtures";
+import { trained } from "../tests/minuteFixture";
+import { account, review, tape } from "../tests/performanceFixture";
+
+async function accessible(page: Page, width: number) {
+  const violations = (
+    await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze()
+  ).violations;
+  expect(violations).toEqual([]);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(width);
+}
+
+test("replay, monitor and capital review stay distinct at both widths", async ({
+  page,
+}) => {
+  let requests = 0;
+  const selected: string[] = [];
+  await page.route("**/api/v1/catalog", (route) =>
+    route.fulfill({ json: catalog }),
+  );
+  await page.route("**/api/v1/jobs", (route) =>
+    route.fulfill({ json: { schema_version: "1.0.0", jobs: [] } }),
+  );
+  await page.route("**/api/v1/paper", async (route) => {
+    expect(route.request().method()).toBe("GET");
+    await route.fulfill({ json: trained });
+  });
+  await page.route("**/api/v1/backtests", async (route) => {
+    const input = route.request().postDataJSON() as {
+      symbol: string;
+      artifact: string;
+    };
+    expect(route.request().method()).toBe("POST");
+    expect(input).toEqual({ symbol: input.symbol, artifact: tape.artifact });
+    selected.push(input.symbol);
+    await route.fulfill({ json: { ...tape, symbol: input.symbol } });
+  });
+  await page.route("**/api/v1/portfolio", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({});
+    requests++;
+    const now = Date.now();
+    await route.fulfill({
+      json: {
+        ...account(now, requests),
+        started: new Date(now - 60000).toISOString(),
+      },
+    });
+  });
+  await page.route("**/api/v1/capital-review", (route) =>
+    route.fulfill({ json: review }),
+  );
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  for (const width of [1440, 390]) {
+    await page.goto("about:blank");
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto("/nexus#backtests");
+    await expect(page.getByText("Model leaderboard")).toBeVisible();
+    if (width === 390) await button("Light theme").click();
+    await button("BBB").focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "BBB · Momentum" }),
+    ).toBeVisible();
+    await button("Run backtest").click();
+    await expect(page.getByText("Model leaderboard")).toBeVisible();
+    await accessible(page, width);
+    await button("First trade").click();
+    await expect(page.getByText(/BBB entered at/)).toBeVisible();
+    await button("Resume").click();
+    await expect(page.getByRole("slider")).toHaveValue("5");
+    await button("Pause").click();
+    await expect(page.getByText(/Held 00:01:00/)).toBeVisible();
+    await button("Next fill").click();
+    await expect(page.getByRole("slider")).toHaveValue("6");
+    await button(/Ridge.*No trades/).click();
+    await expect(button("First trade")).toBeDisabled();
+    const before = requests;
+    await button("Portfolio").click();
+    await expect(page.getByText(/PAPER ACCOUNT/)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Account holdings" }),
+    ).toContainText("$20.50");
+    await accessible(page, width);
+    await expect
+      .poll(() => requests, { intervals: [250, 500, 1000] })
+      .toBeGreaterThanOrEqual(before + 2);
+    await expect(
+      page.getByText("$" + String(before + 2) + ".50", { exact: true }),
+    ).toBeVisible();
+    await button("Pause updates").click();
+    await expect(page.getByText(/Updates paused/)).toBeVisible();
+    await button("Capital review").click();
+    await expect(page.getByText("17 of 17 requirements unmet")).toBeVisible();
+    await page.getByText(/Operational checks/).click();
+    await accessible(page, width);
+  }
+  expect(selected).toEqual(["AAA", "BBB", "BBB", "AAA", "BBB", "BBB"]);
+});

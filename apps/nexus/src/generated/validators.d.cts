@@ -13,3 +13,7 @@ export declare function isProblem(value: unknown): value is Resolved<components[
 export declare function isPaperStatus(value: unknown): value is Resolved<components["schemas"]["PaperStatus"]>;
 export declare function isPaperResult(value: unknown): value is Resolved<components["schemas"]["PaperResult"]>;
 export declare function isReplayView(value: unknown): value is Resolved<components["schemas"]["ReplayView"]>;
+export declare function isTape(value: unknown): value is Resolved<components["schemas"]["Tape"]>;
+export declare function isReview(value: unknown): value is Resolved<components["schemas"]["Review"]>;
+export declare function isPortfolio(value: unknown): value is Resolved<components["schemas"]["Portfolio"]>;
+export declare function isDailyBoard(value: unknown): value is Resolved<components["schemas"]["DailyBoard"]>;

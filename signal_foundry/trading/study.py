@@ -59,7 +59,7 @@ class Artifact(Record):
         )
 
 
-def _paper_bars(
+def paper_bars(
     journal: Journal, config: PaperConfig, symbol: str
 ) -> tuple[str, tuple[Bar, ...]]:
     digest = journal.get("dataset/" + symbol)
@@ -120,7 +120,7 @@ def train(
     rehearsals: list[RuleResult] = []
     for symbol in plan.symbols:
         digest, bars = (
-            _paper_bars(journal, config, symbol)
+            paper_bars(journal, config, symbol)
             if isinstance(config, PaperConfig)
             else local_bars(directory, config, symbol)
         )

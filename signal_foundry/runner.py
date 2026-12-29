@@ -56,6 +56,7 @@ class Runner:
             "validate",
             "run",
             "paper-qualification",
+            "capital-review",
         }:
             raise FoundryError("unknown_operation", "Unregistered worker request.")
         if not self._capacity.acquire(blocking=False):
