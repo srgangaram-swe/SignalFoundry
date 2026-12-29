@@ -1,6 +1,7 @@
 # Security boundary
 
-This repository supports local research and explicitly configured paper trading.
+This repository supports local research, explicitly configured paper trading
+and a separate, opt-in, read-only account monitor.
 It has no authority to place a live order. Do not put provider or broker credentials
 in browser forms, committed configuration, URLs or logs. Use the operating-system
 credential store through a bounded, explicitly authorized process when needed.
@@ -70,6 +71,42 @@ plans and model artifacts outside version control. Access requires a trusted
 single-user machine. Retain the previous release and its journal until open
 paper orders have been stopped, checked and reconciled. A change to the
 control-plane Python sources changes the identity bound to a paper campaign.
+
+## Account reads and manual capital review
+
+[ADR 0006](docs/adr/0006-manual-capital-review.md) defines the boundary.
+The default server has no monitor. An operator can select one paper or live
+account at launch and enter its account number on a private terminal. Only
+the digest crosses the process boundary. The browser cannot supply a host,
+account number, credential, approval or order. The server holds the digest
+for the process and caches the current private snapshot briefly in memory.
+Anyone able to read that loopback service might see positions and profit.
+Use a trusted single-user device. End the process when you finish.
+
+The live reader uses a distinct Keychain namespace, fixed TLS hosts, a
+closed list of GET paths, time and byte limits, and no cross-host fallback.
+A broker key can carry privileges beyond what the reader uses. Keep it
+private. A read-only application cannot constrain another client's use of
+the same key. A clock change, delayed fill, broker correction or concurrent
+trade can defeat a snapshot. Use the broker as the source of truth. Neither
+a paper stop nor a drill stop cancels orders in a broker account.
+
+The live dispatch class requires an exact, current release mandate at both
+construction and transmission. The shipped set is empty. There is no browser,
+file, environment setting or CLI to add one. The terminal drill uses separate
+local SQLite stores for intent and venue. A one-time confirmation binds the
+account, instrument, side, quantity, limit, expiration and authority. Recorded
+claims precede dispatch. Stops, altered records and unresolved attempts block
+further submissions. The journal detects inconsistencies without protecting
+against a privileged attacker who can replace the program and rewrite storage.
+Preserve the original build and journal for reconciliation after any outage.
+
+The daily and minute reports contain private derived market information.
+Keep those reports local. Public examples contain only reviewed aggregates,
+hashes and synthetic fixtures. Never submit broker payloads, individual
+quotes, screenshots of a connected account or local state in a bug report.
+
+## Threats and remaining limitations
 
 | Threat | Enforced boundary | Residual limit |
 | --- | --- | --- |

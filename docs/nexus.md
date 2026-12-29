@@ -5,6 +5,10 @@ browser sends bounded requests and displays the results. Daily runs remain
 `development_simulation`. The intraday view labels historical simulations
 and separately authorized paper operations. Live readiness stays `NOT_READY`.
 
+See the [operator guide](operator-workstation.md) for the daily leaderboard,
+five-model intraday replay, optional read-only account view and capital review.
+The [return study](return-study.md) explains the historical evidence shown here.
+
 ## Launch from a full clone
 
 Follow the root README's three locked Python environment installations and two

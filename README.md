@@ -9,17 +9,26 @@ remain intact. A typed, loopback-only control plane now runs bounded research jo
 and publishes immutable diagnostic evidence. The Nexus workstation adds a typed,
 accessible browser workflow for configuring, comparing and inspecting research.
 
-**Historical research and gated Alpaca paper operations.** Live capital
-remains `NOT_READY`. No account is needed to [open the trading desk](docs/trading-desk.md).
-It shows simulated entries and exits, costs, and the risk checks that kept
-some signals in cash. On four December test dates, both rules lost money
-after modeled costs on all three stocks they could buy. The other three
-instruments exceeded the $100 order limit. No orders went to a broker.
+**Start with [the workstation guide](docs/operator-workstation.md).** You can
+train a model, replay fills and inspect both leaderboards without a broker.
+Portfolio can read a single explicitly selected Alpaca account. Paper orders
+still require a separate qualified campaign. Live routing is disabled and the
+authorized capital is zero.
+
+Would a model have earned 5% in a day? None of the runs below did. The strongest
+daily Ridge configuration earned 42.07% across 1,057 historical sessions.
+Holding the same starting universe in equal weights earned 52.68%. In a
+separate four-day intraday test, trading less cut costs but cash still won.
+[See the evidence and limitations](docs/return-study.md) before interpreting
+either comparison.
 
 ## Choose a workspace
 
 | Goal | Start here | What can happen |
 | --- | --- | --- |
+| Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
+| Watch positions and profit or loss | [Account monitor](docs/operator-workstation.md#watch-one-account) | Opt-in, read-only display for one account |
+| Practice manual order confirmation | [Order rehearsal](docs/operator-workstation.md#practice-one-order) | A local fictional venue and an audit trail |
 | Inspect simulated trades and blocked entries | [Trading desk](docs/trading-desk.md) | Offline history, two fixed rules, separate budgets |
 | Train and compare a model on one-minute bars | [Offline study](docs/intraday.md) | Local simulation, no broker access |
 | Validate a daily dataset or compare research runs | [Research guide](docs/control-plane.md) | Isolated Signalattice and AlphaForge workers |
@@ -28,8 +37,11 @@ instruments exceeded the $100 order limit. No orders went to a broker.
 
 ## How the pieces connect
 
-The UML diagram shows which code owns each decision. The CLI calls the same
-services directly. Only the local HTTP path goes through Nexus.
+These UML views follow requests from the local workstation to the code that
+handles them. A line shows a dependency. Only the browser uses HTTP. Terminal
+commands call local services directly.
+
+### Research and evidence
 
 ```mermaid
 classDiagram
@@ -37,16 +49,7 @@ classDiagram
     class ResearchClient {
         +submit()
         +evidence()
-        +paperStatus()
-        +rehearsal()
-        +paperAction()
-    }
-    class LocalAPI {
-        +catalog()
-        +paper_status()
-        +paper_rehearsal()
-        +paper_action()
-        +paper_stop()
+        +dailyBoard()
     }
     class Manager {
         +submit()
@@ -55,66 +58,103 @@ classDiagram
     class Runner {
         +validate()
         +run()
-        +call()
     }
-    class StudyService {
-        +status()
-        +action()
+    Nexus --> ResearchClient
+    ResearchClient --> LocalAPI : same origin
+    CLI --> Manager
+    LocalAPI --> Manager : daily jobs
+    LocalAPI --> DailyBoard : rankings
+    DailyBoard --> Store : verified curves
+    Manager --> Store : jobs and audit
+    Manager --> Runner : bounded workers
+    Runner --> Signalattice : validate data
+    Runner --> AlphaForge : simulate
+```
+
+### Minute training and historical replay
+
+```mermaid
+classDiagram
+    direction TB
+    class LocalAPI {
+        +paper_status()
+        +compare_models()
+        +paper_rehearsal()
     }
-    class PaperService {
-        +status()
-        +action()
-    }
+    LocalAPI --> StudyService
+    CLI --> StudyService
+    StudyService --> MinuteWorker : train
+    MinuteWorker --> Study
+    Study --> LocalCSV : pinned bars
+    Study --> Journal : fit and results
+    LocalAPI --> CapitalWorker : historical replay
+    CLI --> CapitalWorker
+    CapitalWorker --> Backtest
+    Backtest --> Study : verify frozen fit
+    Backtest --> Selection : prior dates
+    Backtest --> Rehearsal : entry and exit rules
+    Backtest --> SessionReturns : marks and fills
+    Rehearsal --> Sizing : limits
+```
+
+### Paper controls and account monitoring
+
+```mermaid
+classDiagram
+    direction TB
     class Engine {
         +probe()
-        +acquire()
         +preview()
         +preflight()
         +cycle()
         +reconcile()
     }
-    Nexus --> ResearchClient : typed requests
-    ResearchClient --> LocalAPI : same-origin JSON
-    CLI --> Manager
-    CLI --> Runner : validate
-    CLI --> StudyService
-    CLI --> PaperService
     CLI --> Binding : hidden account check
-    Binding --> PaperService : verify by read
-    CLI --> Study : saved rehearsal
-    LocalAPI --> Manager : daily jobs
-    LocalAPI --> StudyService : offline mode
-    LocalAPI --> Study : saved rehearsal
+    Binding --> PaperService
     LocalAPI --> PaperService : paper mode
-    Manager --> Store : jobs and audit
-    Manager --> Runner : bounded workers
-    Runner --> Signalattice : verify datasets
-    Runner --> AlphaForge : simulate or qualify
-    StudyService --> MinuteWorker : train only
-    PaperService --> MinuteWorker : explicit action
     PaperService --> Journal : priority stop
-    MinuteWorker --> Study : train and replay
-    Study --> LocalCSV : pinned files
-    Study --> Rehearsal : historical rules
-    Rehearsal --> Sizing : simulated limits
-    Rehearsal --> Rule : long or flat
-    Study --> Journal : model and evidence
+    PaperService --> MinuteWorker : explicit action
     MinuteWorker --> Engine : paper only
-    Engine --> Study : read frozen fit
-    Engine --> Rule : same signal
+    Engine --> Study : frozen fit
     Engine --> Sizing : quote and cash
-    Engine --> Qualification : check dossier
-    Qualification --> Runner : verify rubric
+    Engine --> Qualification
+    Qualification --> Runner
     Engine --> Journal : decisions and fills
-    Engine --> Alpaca : data and paper REST
-    Alpaca --> Keychain : paper credentials
+    Engine --> Alpaca : paper REST
+    LocalAPI --> Monitor : read only
+    Monitor --> CapitalWorker : bound account
+    CapitalWorker --> Portfolio : FIFO ledger
+    CapitalWorker --> LiveReads : live GET
+    CapitalWorker --> Alpaca : paper GET
+    LiveReads --> LiveKeychain
+    Alpaca --> PaperKeychain
 ```
 
-`LocalAPI` is the FastAPI application. `MinuteWorker` is the isolated
-[entry point](signal_foundry/trading/entry.py). Each server accepts at most
-one intraday mode. The offline worker has no order command. In paper mode the
-[forecast](signal_foundry/trading/forecast.py) and the two [eligible rules](signal_foundry/trading/research.py)
-have different roles. A forecast never becomes an order or a qualification.
+### Capital review and terminal practice
+
+```mermaid
+classDiagram
+    direction TB
+    LocalAPI --> CapitalReview : inspect only
+    CLI --> CapitalReview
+    CapitalReview --> Runner : verify checklist
+    CLI --> Drill : fictional account
+    Drill --> Book : journal and stop
+    Drill --> SimulatedVenue : local receipt
+    Drill --> Ticket : confirm once
+    LiveVenue --> Ticket : exact mandate
+    LiveVenue --> OrderWire : disabled
+    OrderWire --|> LiveReads
+```
+
+[LocalAPI](signal_foundry/api.py) is the FastAPI application. A server accepts
+one study or paper profile. [MinuteWorker](signal_foundry/trading/entry.py)
+keeps the [forecast](signal_foundry/trading/forecast.py) separate from
+the two [eligible paper rules](signal_foundry/trading/research.py).
+[CapitalWorker](signal_foundry/capital/entry.py) handles historical comparison
+and account reads. There is no path from a ranking or monitor to the dormant
+order transport. [ADR 0006](docs/adr/0006-manual-capital-review.md) explains
+the separate approval boundary.
 
 ## Repository layout
 
@@ -172,6 +212,18 @@ and [security boundaries](SECURITY.md).
 ![Verified source preservation counts](docs/evidence/assembly/preservation.png)
 
 ## Research and engineering evidence
+
+[Daily model results](docs/evidence/workstation/daily.json) include all 16
+model and baseline comparisons. Each schedule uses a passive reference with
+matching dates and execution costs. These data end in 2018.
+
+![Daily historical runs versus equal-weight holding, with worst and best sessions](docs/evidence/workstation/daily.png)
+
+[Minute replay results](docs/evidence/workstation/returns.json) include 523
+simulated round trips and nine symbols. On the six lower-priced stocks, even
+the best daily gain with perfect foresight fell short of $4 for one share.
+
+![Four-session net returns and a free-trading upper bound on each stock](docs/evidence/workstation/returns.png)
 
 The [rule rehearsal](docs/trading-desk.md#what-happened) tested both
 rules on each instrument. An independent cash-flow calculation checked

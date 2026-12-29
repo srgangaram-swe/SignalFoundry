@@ -6,6 +6,10 @@ closed trade. Compare the gross line with the net line. If they diverge,
 the difference is the modeled cost of buying and selling. The table below
 shows each entry and exit in New York time. No broker connection is involved.
 
+For the five-model comparison, per-minute holdings and daily targets, open
+[Intraday backtests](operator-workstation.md#replay-a-session). The original
+two-rule view stays available for checking individual decisions.
+
 ## Open the desk
 
 Build [Nexus](../README.md#verify-a-checkout) and follow the [minute file

@@ -3,7 +3,7 @@
 Signal Foundry can explicitly acquire Alpaca intraday history, evaluate two frozen
 hypotheses, verify the preserved AlphaForge qualification rubric, and operate a
 bounded paper account through the CLI and Nexus. Default launch has no paper
-configuration. Live capability is absent. No qualified strategy or real prospective
+configuration. Live orders remain disabled. No qualified strategy or prospective
 campaign is supplied by this release. The diagnostic report always says `NO_GO`.
 For historical training with no account or keys, start with the
 [offline minute study](intraday.md). These two modes cannot share a server.
@@ -329,8 +329,10 @@ Cash accounting uses cumulative fill quantity × average price and a one-cent
 tolerance. Terminal orders are cached; late corrections, fees, dividends, funding
 and other external activity cause conservative breaks instead of silent balance
 adjustments. REST snapshots are not atomic. This implementation has no streaming
-fill ledger, corporate-action accounting, realistic queue/impact model or live
-adapter. Paper fills do not establish live liquidity, capacity or profitability.
+fill ledger, corporate-action accounting or realistic queue and impact model.
+The separate [account monitor](operator-workstation.md#watch-one-account)
+can reconstruct supported same-day trades for display only. Paper fills do
+not establish live liquidity, capacity or profitability.
 
 ## Evidence and outstanding work
 

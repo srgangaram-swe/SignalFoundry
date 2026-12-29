@@ -10,6 +10,11 @@ config/schema, test, fixture, document, evidence artifact and dependency lock.
 The GitHub metadata ledgers retain original issue/milestone/PR/release links.
 Tree equality proves preservation, not that an existing source defect is fixed.
 
+The [workstation extension](operator-workstation.md) adds both leaderboards,
+a passive daily control, replay, account monitoring and a terminal drill.
+The [return study](return-study.md) separates historical evidence from broker
+acceptance. No confirmed broker run or live order authority is implied.
+
 | Source capability | Unified access | Qualification |
 | --- | --- | --- |
 | AlphaForge data source, symbols/days and benchmark | Nexus catalog/configuration; retained dashboard | Catalog/real-worker integration and `test_backtest_ui.py` |

@@ -20,8 +20,8 @@ uv run signal-foundry serve
 ```
 
 The API is at `http://127.0.0.1:8765/api/v1/catalog`; its OpenAPI document is at
-`/api/v1/openapi.json`. Nexus is a separate, subsequent delivery; this API MR
-does not claim the new workstation exists. State is private, ignored
+`/api/v1/openapi.json`. Build [Nexus](nexus.md) and add `--nexus` to open
+the workstation at `/nexus`. State is private, ignored
 `var/research`. Do not run a second instance against that directory. Existing
 state must be owned by the launching user, with directory mode 0700 and database
 mode 0600. The process will reject broad permissions instead of silently changing
@@ -33,6 +33,28 @@ No provider key is required to replay an already verified bundle. WIKI history
 ends in March 2018 and lacks complete point-in-time universe, corporate-action
 and revision evidence. It is suitable for exercising mechanics, not today's
 paper-trading inputs or proof of a tradable edge.
+
+## Workstation API
+
+[The operator guide](operator-workstation.md) shows the corresponding screens.
+The existing loopback, host, origin, request-size and client-header checks
+apply. Read the generated [OpenAPI contract](../contracts/openapi-v1.json)
+for exact field names, nulls, bounds and types.
+
+| Method and path | Inputs | Result |
+| --- | --- | --- |
+| GET /api/v1/daily-leaderboard | None | At most eight verified completed jobs, grouped by data, calendar, build and all non-model settings. Returns are fractions. |
+| POST /api/v1/backtests | A configured symbol and frozen artifact digest | Five aligned paths, fill indices, marks and daily returns. Daily pct is in percent. Requires a trained profile. |
+| GET /api/v1/capital-review | None | A seventeen-item status for the configured study or paper profile. No mutable approval fields. |
+| POST /api/v1/portfolio | An empty JSON object | Disconnected by default. An explicit monitor may return a private read-only snapshot. Missing P&L is null. |
+
+Backtests and capital checks share one non-blocking slot. A concurrent request
+can return 429. The monitor rejects concurrent reads and bounds calls across
+tabs. Never retry an uncertain paper operation as a workaround. A missing
+daily reference on an older job stays unavailable. Malformed or incomplete
+curves are counted as omitted. A digest or repeated-result conflict stops the
+ranking. There is no HTTP order, consent or live-activation method in this API
+extension. Historical performance cannot change account policy.
 
 ## Guided HTTP workflow
 
