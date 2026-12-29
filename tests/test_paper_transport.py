@@ -307,3 +307,20 @@ def test_keychain_failure_modes(monkeypatch, kind):
     monkeypatch.setattr(module.subprocess, "run", read)
     with pytest.raises(FoundryError):
         credentials()
+
+
+def test_news_is_only_allowed_for_exact_read_only_data_path(wire):
+    writer, connection, hosts = wire
+    reader = HTTPS(writer.journal, writer.keys)
+    path = "/v1beta1/news"
+    for transport, host, method, url in [
+        (writer, "data", "GET", path),
+        (reader, "paper", "GET", path),
+        (reader, "data", "POST", path),
+        (reader, "data", "GET", path + "?other=1"),
+    ]:
+        with pytest.raises(FoundryError, match="transport_policy"):
+            transport.request(host, method, url)
+    assert not hosts
+    reader.request("data", "GET", path, query={"symbols": "AAA"})
+    assert hosts == ["data.alpaca.markets"] and connection.closed

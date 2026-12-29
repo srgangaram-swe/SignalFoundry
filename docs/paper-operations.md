@@ -187,6 +187,36 @@ corporate-action or point-in-time universe completeness: all three flags remain
 false. Provider data stays private under the state root. No additional Nasdaq
 bootstrap request is needed for this paper adapter.
 
+### Collect headlines for research
+
+Run the following commands with a new private state directory and an
+unbound, disabled profile. Use a finished interval of at most 31 days and
+the all-zero account digest. The authority to read the feed comes from
+the existing paper data credentials. The plan fixes the symbols and times.
+
+```bash
+uv run signal-foundry --paper-config var/history.json --paper-state var/news paper initialize
+uv run signal-foundry --paper-config var/history.json --paper-state var/news paper headlines
+```
+
+The second command requests [historical articles](https://docs.alpaca.markets/us/reference/news-3)
+in order of update time. It returns a private manifest identity. It asks
+for up to 24 pages of 50 articles, omits full content and follows no
+article links. A failed page, duplicate ID or repeated token leaves the
+download incomplete. Select a shorter interval in a new journal if the
+source exceeds the budget. After a successful read, rerunning the command
+verifies the cached manifest and pages without contacting Alpaca. A
+complete response with zero articles says little about feed coverage.
+Never interpret an unavailable feed as a neutral sentiment reading.
+
+Historical data may contain only the latest revision. For the offline
+study, wait five minutes beyond the later of the publication and update
+times before using a headline. Record source, model version, update time,
+delay and coverage separately. This precaution cannot reconstruct earlier
+article versions or the original delivery time. Keep raw pages private
+under your data agreement. The order worker cannot use these records as
+authorization. A stop prevents further collection in that journal.
+
 ## Train and preview without submitting
 
 After acquisition, use the same state root. The first command reads verified

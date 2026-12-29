@@ -16,6 +16,7 @@ from signal_foundry.boundary import FoundryError, decode, encode
 from signal_foundry.trading.engine import Engine
 from signal_foundry.trading.local_data import load_plan
 from signal_foundry.trading.models import Digest, Record
+from signal_foundry.trading.news import HeadlineRead, acquire_news
 from signal_foundry.trading.service import (
     Action,
     PaperResult,
@@ -32,13 +33,13 @@ class Request(Record):
     config: str
     config_identity: Digest
     offline: bool
-    action: Action
+    action: Action | HeadlineRead
     expected_number: Digest | None = None
 
 
 def _paper(
     engine: Engine,
-    action: Action,
+    action: Action | HeadlineRead,
     directory: Path,
     *,
     expected_number: str | None = None,
@@ -63,6 +64,10 @@ def _paper(
         elif action.operation == "acquire":
             engine.acquire(symbol)
             artifact = journal.get(f"dataset/{symbol}")
+        elif action.operation == "headlines":
+            artifact = acquire_news(
+                journal, engine.config, lambda: engine.broker, datetime.now(UTC)
+            )
         elif action.operation == "research":
             engine.research()
             artifact = journal.get("research")

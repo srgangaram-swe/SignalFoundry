@@ -35,6 +35,7 @@ from signal_foundry.trading.models import (
 from signal_foundry.trading.store import Journal
 
 SERVICE = "com.signal-foundry.alpaca-paper"
+NEWS_PATH = "/v1beta1/news"
 HOSTS = {"paper": "paper-api.alpaca.markets", "data": "data.alpaca.markets"}
 FORBIDDEN = (
     "ALPACA_API_KEY",
@@ -188,7 +189,16 @@ class HTTPS:
         # Replacements need their own durable authority and remain fixture-only.
         if host not in HOSTS or method not in {"GET", "POST", "DELETE"}:
             raise FoundryError("transport_policy", "Unsupported provider operation.")
-        if not path.startswith("/v2/") or any(c in path for c in "?#\\\r\n"):
+        headlines = (
+            host == "data"
+            and method == "GET"
+            and path == NEWS_PATH
+            and body is None
+            and self._write is None
+        )
+        if (not headlines and not path.startswith("/v2/")) or any(
+            c in path for c in "?#\\\r\n"
+        ):
             raise FoundryError("transport_policy", "Invalid provider path.")
         if method != "GET" and (
             method != self._write

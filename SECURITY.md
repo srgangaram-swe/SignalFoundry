@@ -45,6 +45,13 @@ reads the paper clock and current data and never submits an order. The server
 retains the last successful snapshot with its timestamp. Check the timestamp
 before interpreting it. A stale snapshot cannot authorize submission.
 
+Historical news has one additional allowlisted GET path on the data host.
+Only the CLI can request it on an unbound, disabled historical plan. See
+[the data rules](docs/paper-operations.md#collect-headlines-for-research).
+Treat the response, including every link and headline, as untrusted data.
+Keep it in the private journal. No model, renderer or account service may
+use a news link as an instruction or fetch a URL from an article.
+
 The [trading desk](docs/adr/0005-rule-rehearsal.md) reads a saved
 simulation through a separate GET. It never dispatches a broker operation.
 Account binding requires an interactive Terminal and a new private output

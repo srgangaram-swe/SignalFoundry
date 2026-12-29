@@ -92,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
             "probe",
             "market",
             "market-status",
+            "headlines",
             "preflight",
             "bind",
             "acquire",
@@ -204,6 +205,13 @@ def main(argv: list[str] | None = None) -> int:
             service = paper_factory()
             if args.operation == "status":
                 print(encode(service.status().wire()).decode())
+            elif args.operation == "headlines":
+                if args.symbol is not None:
+                    raise FoundryError(
+                        "news_symbols",
+                        "The entire list is fixed by the historical plan.",
+                    )
+                print(encode({"artifact": service.headlines().artifact}).decode())
             elif args.operation == "market-status":
                 state = service.status()
                 if (

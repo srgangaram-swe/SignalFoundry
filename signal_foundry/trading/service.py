@@ -27,6 +27,7 @@ from signal_foundry.trading.alpaca import FORBIDDEN
 from signal_foundry.trading.engine import Engine
 from signal_foundry.trading.local_data import LocalPlan, load_plan
 from signal_foundry.trading.models import PaperConfig, PaperStatus, Record, Symbol
+from signal_foundry.trading.news import HeadlineRead
 from signal_foundry.trading.store import Journal
 from signal_foundry.trading.study import workbench
 
@@ -102,6 +103,10 @@ class PaperService:
                 journal.close()
         return _dispatch(self, action)
 
+    def headlines(self) -> PaperResult:
+        """CLI-only history. No browser operation can request provider text."""
+        return _dispatch(self, HeadlineRead(operation="headlines"))
+
     def check_account(self, digest: str) -> PaperResult:
         """CLI-only. Check an independent digest in a read-only process."""
         return _dispatch(self, Action(operation="probe"), expected_number=digest)
@@ -159,7 +164,7 @@ class StudyService:
 
 def _dispatch(
     service: PaperService | StudyService,
-    action: Action,
+    action: Action | HeadlineRead,
     *,
     expected_number: str | None = None,
 ) -> PaperResult:
