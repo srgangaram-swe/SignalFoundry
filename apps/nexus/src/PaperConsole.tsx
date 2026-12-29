@@ -3,6 +3,7 @@ import { IntradayView, Observation } from "./IntradayView";
 import "./intraday.css";
 import { RecordedResults } from "./RecordedResults";
 import { RollingStudy } from "./RollingStudy";
+import { PolicyLab } from "./PolicyLab";
 import { Backtests } from "./Backtests";
 import { Portfolio } from "./Portfolio";
 import { MarketWatch } from "./MarketWatch";
@@ -16,16 +17,44 @@ import {
   type ResearchClient,
 } from "./api";
 
-function locationView() {
-  if (location.hash === "#market") return "market";
-  if (location.hash === "#results") return "results";
-  if (location.hash === "#rolling") return "rolling";
-  if (location.hash === "#portfolio") return "portfolio";
-  if (location.hash === "#backtests") return "backtests";
-  if (location.hash === "#readiness") return "readiness";
-  if (location.hash === "#trading") return "trading";
-  if (location.hash === "#setup") return "setup";
-  return "intraday";
+const views = {
+  intraday: "Intraday research",
+  market: "Market watch",
+  results: "Recorded results",
+  rolling: "Rolling models",
+  policies: "Policy Lab",
+  portfolio: "Portfolio",
+  backtests: "Model backtests",
+  readiness: "Capital review",
+  trading: "Trading desk",
+  setup: "Paper setup",
+};
+type View = keyof typeof views;
+const isView = (value: string): value is View => Object.hasOwn(views, value);
+
+export function intradayLocation() {
+  const name = location.hash.slice(1);
+  return isView(name) ? name : undefined;
+}
+
+function modeLabel(view: View, offline: boolean) {
+  switch (view) {
+    case "policies":
+      return "OFFLINE SIMULATION / NO ORDER ROUTING";
+    case "market":
+      return "PAPER FEED / READ ONLY";
+    case "portfolio":
+      return "ACCOUNT MONITOR / READ ONLY";
+    case "readiness":
+      return "CAPITAL REVIEW / NO ORDER ROUTING";
+    case "intraday":
+    case "setup":
+      return offline
+        ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
+        : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE";
+    default:
+      return "HISTORICAL SIMULATION / NO ORDER ROUTING";
+  }
 }
 
 type Operation = PaperAction["operation"];
@@ -56,27 +85,38 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
   const [artifact, setArtifact] = useState<string | null>(null);
   const [accountDigest, setAccountDigest] = useState<string | null>(null);
   const [review, setReview] = useState(false);
-  const [view, setView] = useState(locationView);
+  const [view, setView] = useState<View>(
+    () => intradayLocation() ?? "intraday",
+  );
+  const policies = view === "policies";
+  // A direct visit to the offline lab needs no paper session. Once opened,
+  // keep paper controls mounted to preserve pending operations and stop access.
+  const [paperRequested, setPaperRequested] = useState(!policies);
+  function show(next: View) {
+    if (next !== "policies") setPaperRequested(true);
+    setView(next);
+    setReview(false);
+  }
   useEffect(() => {
     function follow() {
-      setView(locationView());
-      setReview(false);
+      const next = intradayLocation();
+      if (next) show(next);
     }
     window.addEventListener("hashchange", follow);
     return () => {
       window.removeEventListener("hashchange", follow);
     };
   }, []);
-  function visit(next: ReturnType<typeof locationView>) {
-    setReview(false);
+  function visit(next: View) {
     history.replaceState(null, "", "#" + next);
-    setView(next);
+    show(next);
   }
   const [uncertain, setUncertain] = useState(false);
   const epoch = useRef(0);
   const pending = useRef(new Set<AbortController>());
 
   useEffect(() => {
+    if (!paperRequested) return;
     const controller = new AbortController();
     const controllers = pending.current;
     controllers.add(controller);
@@ -102,7 +142,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
       });
       controllers.clear();
     };
-  }, [client]);
+  }, [client, paperRequested]);
 
   const offline = status?.environment === "offline-study";
   const selected =
@@ -200,46 +240,16 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
     <section className="intraday" aria-labelledby="paper-heading">
       <div className="lab-row">
         <div>
-          <p className="eyebrow">
-            {view === "market"
-              ? "PAPER FEED / READ ONLY"
-              : view === "portfolio"
-                ? "ACCOUNT MONITOR / READ ONLY"
-                : view === "readiness"
-                  ? "CAPITAL REVIEW / NO ORDER ROUTING"
-                  : view === "trading" ||
-                      view === "backtests" ||
-                      view === "rolling" ||
-                      view === "results"
-                    ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
-                    : offline
-                      ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
-                      : "PAPER OPERATIONS / LIVE EXECUTION UNAVAILABLE"}
-          </p>
+          <p className="eyebrow">{modeLabel(view, offline)}</p>
           <h1 id="paper-heading" tabIndex={-1}>
-            {view === "market"
-              ? "Market watch"
-              : view === "portfolio"
-                ? "Portfolio"
-                : view === "results"
-                  ? "Recorded results"
-                  : view === "rolling"
-                    ? "Rolling models"
-                    : view === "backtests"
-                      ? "Model backtests"
-                      : view === "readiness"
-                        ? "Capital review"
-                        : view === "trading"
-                          ? "Trading desk"
-                          : view === "setup"
-                            ? "Paper setup"
-                            : status?.configured
-                              ? "Paper controls"
-                              : "Intraday research"}
+            {view === "intraday" && status?.configured
+              ? "Paper controls"
+              : views[view]}
           </h1>
         </div>
         <div className="actions">
-          {view !== "portfolio" &&
+          {!policies &&
+            view !== "portfolio" &&
             view !== "readiness" &&
             view !== "market" && (
               <button
@@ -251,7 +261,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
                 {offline ? "Refresh study" : "Refresh paper state"}
               </button>
             )}
-          {!offline && (
+          {paperRequested && !offline && (
             <button
               className="danger"
               disabled={status ? !status.configured || status.stopped : !error}
@@ -269,11 +279,13 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           {error}
         </p>
       )}
-      {!status && !error && <p role="status">Loading paper state…</p>}
+      {paperRequested && !status && !error && (
+        <p role="status">Loading paper state…</p>
+      )}
       {busy && <p role="status">Working…</p>}
-      {status && (
+      {(status !== null || policies) && (
         <>
-          {!offline && status.configured && (
+          {!offline && status?.configured && (
             <p className="mode-banner" role="status">
               {status.stopped
                 ? "Persistent stop engaged. Reconcile any outstanding paper orders."
@@ -283,7 +295,7 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             </p>
           )}
           <nav className="desk-nav" aria-label="Intraday views">
-            {!offline && status.configured && !status.enabled && (
+            {!offline && status?.configured && !status.enabled && (
               <button
                 aria-pressed={view === "market"}
                 onClick={() => {
@@ -310,6 +322,14 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               }}
             >
               Backtests
+            </button>
+            <button
+              aria-pressed={policies}
+              onClick={() => {
+                visit("policies");
+              }}
+            >
+              Policy Lab
             </button>
             {offline && (
               <button
@@ -362,6 +382,11 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               Capital review
             </button>
           </nav>
+          {policies && <PolicyLab client={client} />}
+        </>
+      )}
+      {status && (
+        <>
           {view === "market" && !busy && (
             <MarketWatch
               key={status.config_identity}

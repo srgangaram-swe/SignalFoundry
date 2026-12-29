@@ -1,5 +1,5 @@
 import { ApiError, ResearchClient } from "./api";
-import { PaperConsole } from "./PaperConsole";
+import { PaperConsole, intradayLocation } from "./PaperConsole";
 import { useEffect, useState } from "react";
 import { EvidenceView } from "./EvidenceView";
 import { ConfigurationFields } from "./ConfigurationFields";
@@ -16,19 +16,7 @@ export function App({
   readonly client?: ResearchClient;
 }) {
   const [leaders, setLeaders] = useState(() => location.hash === "#leaders");
-  const [paperOpen, setPaperOpen] = useState(() =>
-    [
-      "#intraday",
-      "#market",
-      "#trading",
-      "#setup",
-      "#backtests",
-      "#rolling",
-      "#results",
-      "#portfolio",
-      "#readiness",
-    ].includes(window.location.hash),
-  );
+  const [paperOpen, setPaperOpen] = useState(() => Boolean(intradayLocation()));
   useEffect(() => {
     function followLink() {
       if (location.hash === "#workspace") return;
@@ -37,20 +25,7 @@ export function App({
         setPaperOpen(false);
         return;
       }
-      if (
-        [
-          "",
-          "#intraday",
-          "#market",
-          "#trading",
-          "#setup",
-          "#backtests",
-          "#rolling",
-          "#results",
-          "#portfolio",
-          "#readiness",
-        ].includes(location.hash)
-      ) {
+      if (!location.hash || intradayLocation()) {
         setPaperOpen(Boolean(location.hash));
       }
     }
@@ -169,6 +144,7 @@ export function App({
               <a href="#results">Recorded results</a>
               <a href="#rolling">Rolling models</a>
               <a href="#backtests">Intraday backtests</a>
+              <a href="#policies">Policy Lab</a>
               <a href="#portfolio">Portfolio</a>
               <a href="#readiness">Capital review</a>
             </nav>
