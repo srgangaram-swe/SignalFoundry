@@ -38,6 +38,8 @@ def test_closed_form_engine_and_no_label_leak(flat, monkeypatch):
     saved = PaceHistory(blocks=(panel,))
     summary = reports.summarize(saved)
     assert summary["scores"][0]["test"] == 0
+    assert panel.version == "pace-2" and not any(panel.scheduled_envelope)
+    assert summary["observed"]["scheduled"]["maximum"] == 0
     assert summary["scores"][0]["rank"] is None
     assert summary["books"][13]["net"] == -1.8
     assert summary["books"][13]["blocked"] == 6
@@ -65,6 +67,24 @@ def test_closed_form_engine_and_no_label_leak(flat, monkeypatch):
 
     assert first(after).signal == first(panel).signal
     assert first(after).net == 0.819 and first(panel).net == -0.18
+    assert after.sessions[1].scheduled[-1] == 0.819
+    assert after.sessions[1].frictionless == 1
+    assert after.scheduled_envelope[-1] == 0.819
+    observed = reports.summarize(PaceHistory(blocks=(after,)))["observed"]["scheduled"]
+    assert observed["block_budget_mean"] == 0.4095
+    assert observed["frictionless"] == 1
+    # Even when all accounts are losing overall, the hindsight schedule can
+    # keep just their profitable trades. An internally consistent lower total
+    # is therefore impossible. The same holds at zero cost.
+    forged = after.wire()
+    forged["sessions"][1].update(scheduled=[0] * 46)
+    forged["scheduled_envelope"] = [0] * 46
+    with pytest.raises(ValidationError, match="observed opportunity"):
+        PacePanel.model_validate(forged)
+    forged = after.wire()
+    forged["sessions"][1].update(frictionless=0.9)
+    with pytest.raises(ValidationError, match="gross opportunity"):
+        PacePanel.model_validate(forged)
 
 
 def test_interruptions_are_missing_even_in_the_reference_summary(flat):
@@ -109,6 +129,8 @@ def test_reject_mixed_or_falsified_accounts(flat):
         {"backend": "xgboost"},
         {"symbols": ["AAA"] * 5},
         {"envelope": [0] + [10] * 45},
+        {"version": "pace-1"},
+        {"scheduled_envelope": [0] + [10] * 45},
         {"books": sample["books"][::-1]},
     ]:
         with pytest.raises(ValidationError):
@@ -122,6 +144,13 @@ def test_reject_mixed_or_falsified_accounts(flat):
         return x["sessions"][0]
 
     reject(lambda x: first(x).update(missing=3900))
+    for tag in ("version", "environment", "order_authorized"):
+        reject(lambda x, tag=tag: x.pop(tag))
+    reject(lambda x: first(x).pop("scheduled"))
+    reject(lambda x: first(x).update(scheduled=[0] + [1] * 45, frictionless=1.1))
+    reject(lambda x: first(x).update(frictionless=9))
+    reject(lambda x: first(x).update(frictionless=1e-10))
+    reject(lambda x: first(x).update(scheduled=[0] * 44 + [1, 1]))
     reject(lambda x: first(x).update(missing=390 * len(sample["symbols"])))
     reject(lambda x: one_day(x, 1))
     reject(

@@ -1,9 +1,9 @@
 """Perfect-hindsight opportunity on observed minute opens for offline review.
 
 The calculation knows future prices, allows sale proceeds to be reused from
-the next minute, and ignores settlement, intratrade risk and signal delay.
-Missing observations cannot supply fills. A curve for an incomplete session
-describes only the available opens. These aggregates cannot issue orders.
+the next minute, and ignores settlement and loss stops. Only the broader
+comparison drops the decision clock. Neither calculation can issue orders.
+Missing observations cannot supply fills.
 """
 
 from __future__ import annotations
@@ -11,20 +11,24 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import NDArray
 
-_MAX_TRIPS = 45
+from signal_foundry.trading.pace.schedule import COUNT, FIRST, HORIZONS, MAX_TRIPS
+from signal_foundry.trading.policy_lab.plan import ENTRY_CAP, FEE, MINUTES
+
 _PRICE_CAP = 100
 _PRICE_SCALE = 100_000_000
 _BPS = 10_000
 _USD = _PRICE_SCALE * _BPS
 # One impossible leg dominates even 45 maximum gains. All intermediate
 # amounts lie within +/- 2 * 4,600 * 10**12 units, safely inside int64.
-_PENALTY = (_MAX_TRIPS + 1) * _PRICE_CAP * _USD
+_PENALTY = (MAX_TRIPS + 1) * _PRICE_CAP * _USD
 
 
 def _legs(
     opens: NDArray[np.float64], fee_bps: int
 ) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
     """Validate the grid and price both legs in trillionths of a dollar."""
+    if type(fee_bps) is not int or not 0 <= fee_bps < _BPS:
+        raise ValueError("Expected an integer fee from 0 through 9,999 basis points")
     if (
         type(opens) is not np.ndarray
         or opens.dtype != np.float64
@@ -49,7 +53,7 @@ def _legs(
 
 
 def best_curve(
-    opens: NDArray[np.float64], limit: int = 45, *, fee_bps: int = 10
+    opens: NDArray[np.float64], limit: int = MAX_TRIPS, *, fee_bps: int = FEE
 ) -> tuple[float, ...]:
     """Return best flat net USD for each cap from zero through limit, inclusive.
 
@@ -62,10 +66,8 @@ def best_curve(
     cap K=0–45 and an integer fee of 0–9,999 basis points. Invalid inputs
     raise ValueError. No mutation or I/O. Time O(S T (1 + K)), space O(S T + K).
     """
-    if type(limit) is not int or not 0 <= limit <= _MAX_TRIPS:
+    if type(limit) is not int or not 0 <= limit <= MAX_TRIPS:
         raise ValueError("Expected a round-trip limit from 0 through 45")
-    if type(fee_bps) is not int or not 0 <= fee_bps < _BPS:
-        raise ValueError("Expected an integer fee from 0 through 9,999 basis points")
     buys, sales = _legs(opens, fee_bps)
     minutes = opens.shape[1]
     cash = np.zeros(minutes + 1, dtype=np.int64)
@@ -85,8 +87,65 @@ def best_curve(
     return tuple(curve)
 
 
+def _gaps(missing: NDArray[np.bool_]) -> NDArray[np.int64]:
+    """Cumulative gaps strictly before each minute, including the closing edge."""
+    counts = np.zeros((len(missing), MINUTES + 1), dtype=np.int64)
+    np.cumsum(missing, axis=1, out=counts[:, 1:])
+    return counts
+
+
+def scheduled_curve(
+    day: NDArray[np.float64], *, fee_bps: int = FEE
+) -> tuple[float, ...]:
+    """Best observed net USD with the tested decision clock and both exits.
+
+    Require S=1–15 symbols by T=390 minutes by five OHLCV columns, float64,
+    positive or missing (NaN). Fill prices must obey the best_curve grid.
+    Each eligible minute may skip, or choose a stock and hold for 5 or 15
+    minutes after buying at the next open. Ignore entry signals, settlement
+    and loss limits. Only a minute strictly after sale can start another trip.
+    No mutation or I/O. Raise ValueError on invalid shapes, prices or fees.
+    With H horizons and K=45 trips, time O(H T (S + K)), space O(T (S + H + K)).
+    """
+    if (
+        type(day) is not np.ndarray
+        or day.dtype != np.float64
+        or day.ndim != 3
+        or day.shape[1:] != (MINUTES, 5)
+        or not 1 <= len(day) <= 15
+        or np.isinf(day).any()
+        or (day <= 0).any()
+    ):
+        raise ValueError("Expected 1–15 stocks by 390 minutes of positive OHLCV or NaN")
+    buys, sales = _legs(day[:, :, 0], fee_bps)
+    times = np.arange(FIRST, FIRST + COUNT)
+    bars = _gaps(np.isnan(day).any(axis=2))
+    eligible = (bars[:, times] == bars[:, times - FIRST]) & (
+        day[:, times - 1, 3] <= ENTRY_CAP
+    )
+    lows = _gaps(np.isnan(day[:, :, 2]))
+    entry = times + 1
+    gains = []
+    for hold in HORIZONS:
+        sale = entry + hold
+        valid = eligible & (lows[:, sale] == lows[:, entry])
+        # For identical intervals only the largest contribution can improve
+        # the result. The zero floor always allows a skipped transaction.
+        change = sales[:, sale] - buys[:, entry]
+        gains.append(np.max(change, axis=0, where=valid, initial=0))
+
+    best = np.zeros((MINUTES + 1, MAX_TRIPS + 1), dtype=np.int64)
+    for i in range(COUNT - 1, -1, -1):
+        t = FIRST + i
+        best[t] = best[t + 1]
+        for hold, reward in zip(HORIZONS, gains, strict=True):
+            take = reward[i] + best[t + hold + 2, :-1]
+            np.maximum(best[t, 1:], take, out=best[t, 1:])
+    return tuple(int(amount) / _USD for amount in best[FIRST])
+
+
 def _daily_units(curve: tuple[float, ...]) -> list[int]:
-    """Recover exact fee units from canonical float outputs of best_curve."""
+    """Recover exact units from either canonical daily hindsight curve."""
     units: list[int] = []
     for cap, value in enumerate(curve):
         if (
@@ -119,7 +178,7 @@ def block_curve(curves: tuple[tuple[float, ...], ...]) -> tuple[float, ...]:
     if any(type(day) is not tuple for day in curves):
         raise ValueError("Each daily curve must be a tuple")
     width = len(curves[0])
-    if not 1 <= width <= _MAX_TRIPS + 1 or any(len(day) != width for day in curves):
+    if not 1 <= width <= MAX_TRIPS + 1 or any(len(day) != width for day in curves):
         raise ValueError("Expected equal-length daily curves for at most 45 trips")
     best = [0] * width
     for day in curves:

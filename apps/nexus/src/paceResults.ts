@@ -90,6 +90,16 @@ export function bounds(data: PaceHistory) {
   );
   return {
     complete: full.length,
+    scheduled: {
+      peak: Math.max(...days.map((d) => d.scheduled.at(-1) ?? 0)),
+      gross: Math.max(...days.map((d) => d.frictionless)),
+      intact: full.filter((d) => (d.scheduled.at(-1) ?? 0) >= 10).length,
+      shared:
+        data.blocks.reduce(
+          (sum, b) => sum + (b.scheduled_envelope.at(-1) ?? 0),
+          0,
+        ) / days.length,
+    },
     total: days.length,
     minTrades: days.flatMap((d) => {
       const k = d.opportunities.findIndex((v) => v >= 10);

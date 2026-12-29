@@ -38,6 +38,10 @@ target with advance knowledge of every sale price.
 buying dips every minute gained \$0.24 before charges and lost \$2.59 after
 them. The new comparison shows how waiting for cash, changing the decision
 interval and adding short-time Fourier features affect the same test.
+[Perfect hindsight](docs/frequency-study.md#could-perfect-timing-have-reached-the-goal)
+compares the tested five- and fifteen-minute exits with any two observed
+opens. You can see whether even perfect foresight could have covered costs
+and earned the daily target.
 [Rebuild the charts](docs/frequency-study.md#open-the-studies) and check
 each fill in Nexus.
 

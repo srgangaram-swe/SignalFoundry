@@ -199,11 +199,91 @@ def _timing(fig: Figure, s: Examples) -> None:
     )
 
 
+def _hindsight(fig: Figure, study: Examples) -> None:
+    """Display dollars for every artificial session without pooling budgets."""
+    fig.text(
+        0.045,
+        0.935,
+        "How much could perfect timing earn?",
+        color=INK,
+        weight="bold",
+        size=21,
+    )
+    fig.text(
+        0.045,
+        0.885,
+        "SYNTHETIC   /   seed 17    •    5 stocks    •    5 test days    •    "
+        "perfect foresight, CPU    •    one share at a time",
+        color=MUTED,
+        size=12,
+    )
+    data = np.array(
+        [[d.scheduled, d.frictionless, d.flexible] for d in study.hindsight]
+    )
+    ax = fig.add_axes((0.123, 0.27, 0.816, 0.49))
+    sns.heatmap(
+        data,
+        ax=ax,
+        cmap=sns.light_palette(NAVY, as_cmap=True),
+        vmin=0,
+        vmax=max(5.0, float(data.max())),
+        cbar=False,
+        linewidths=3,
+        linecolor="white",
+        annot=True,
+        fmt=".2f",
+        annot_kws={"size": 16, "weight": "bold"},
+        xticklabels=(
+            "Tested exits  /  net",
+            "Tested exits  /  no costs",
+            "Any two opens  /  net",
+        ),
+        yticklabels=[f"Day {i+1}" for i in range(len(data))],
+    )
+    # Pick the higher-contrast of black and white for each printed value.
+    # At this luminance threshold the two contrast ratios are equal.
+    rgb = np.asarray(ax.collections[0].get_facecolor())[:, :3]
+    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    light = linear @ np.array([0.2126, 0.7152, 0.0722])
+    for label, lum in zip(ax.texts, light, strict=True):
+        label.set_color("black" if lum + 0.05 >= (1.05 * 0.05) ** 0.5 else "white")
+    ax.xaxis.tick_top()
+    ax.tick_params(
+        axis="both", length=0, pad=10, labelcolor=INK, labelsize=13, rotation=0
+    )
+    fig.text(
+        0.045,
+        0.198,
+        "Best USD outcome with 45 trips per day. Darker cells mean larger gains. "
+        "Net includes 0.10% per side. Each column can pick different trades.",
+        color=INK,
+        size=11.5,
+    )
+    fig.text(
+        0.045,
+        0.119,
+        "Sharing 45 trips across all five days gives "
+        f"{study.scheduled_ceiling/5:.2f} USD per day with tested exits"
+        f" and {study.shared_ceiling/5:.2f} USD with any two opens.",
+        color=INK,
+        size=13,
+        weight="bold",
+    )
+    fig.text(
+        0.045,
+        0.058,
+        "The observer sees future prices and can reuse cash. No loss stop applies. "
+        "Tested exits come after 5 or 15 minutes. These are theoretical limits.",
+        color=MUTED,
+        size=11,
+    )
+
+
 def draw(source: Path, destination: Path) -> None:
     """Require the compact, validated example. Keep existing plots untouched."""
     example = Examples.model_validate_json(read_file(source))
     target = destination.absolute()
-    paths = (target / "morning.png", target / "frequency.png")
+    paths = (target / "morning.png", target / "frequency.png", target / "hindsight.png")
     outputs = {}
     if any(p.exists() for p in paths):
         raise FileExistsError("Choose an unused destination")
@@ -211,7 +291,7 @@ def draw(source: Path, destination: Path) -> None:
         sns.axes_style("whitegrid", rc={"grid.color": "#DCE5EC"}),
         sns.plotting_context("notebook"),
     ):
-        for file, chart in zip(paths, (_morning, _timing), strict=True):
+        for file, chart in zip(paths, (_morning, _timing, _hindsight), strict=True):
             fig = plt.figure(figsize=(14.25, 7.6))
             buf = io.BytesIO()
             try:

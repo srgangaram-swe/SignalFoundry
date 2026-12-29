@@ -40,6 +40,8 @@ export function pacePanel(): Panel {
   const sessions = days.map((_, day) => ({
     missing: day,
     available: 20,
+    scheduled: Array.from({ length: 46 }, (_, i) => Math.min(i, 6)),
+    frictionless: 6.5,
     opportunities: Array.from({ length: 46 }, (_, i) => Math.min(i, 12)),
     scores: views.flatMap((view, i) =>
       ([5, 15] as const).map((hold) => ({
@@ -67,7 +69,7 @@ export function pacePanel(): Panel {
     })),
   );
   return {
-    version: "pace-1",
+    version: "pace-2",
     order_authorized,
     environment,
     worker,
@@ -77,6 +79,7 @@ export function pacePanel(): Panel {
     source,
     backend,
     plan_digest,
+    scheduled_envelope: Array.from({ length: 46 }, (_, i) => Math.min(i, 12)),
     envelope: Array.from({ length: 46 }, (_, i) => Math.min(i, 24)),
     books,
     sessions,

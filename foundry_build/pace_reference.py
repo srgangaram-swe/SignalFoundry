@@ -159,6 +159,19 @@ def summarize(history: PaceHistory) -> dict[str, Any]:
         scales=[_contrast(books, a, b) for a, b in SCALES],
         observed=dict(
             full_days=sum(not s.missing for s in sessions),
+            scheduled=dict(
+                maximum=max(s.scheduled[-1] for s in sessions),
+                frictionless=max(s.frictionless for s in sessions),
+                full_days_at_goal=sum(
+                    not s.missing and s.scheduled[-1] >= TARGET for s in sessions
+                ),
+                block_budget_mean=fmean(
+                    b.scheduled_envelope[-1] / len(b.days) for b in blocks
+                ),
+                block_best_per_day=max(
+                    b.scheduled_envelope[-1] / len(b.days) for b in blocks
+                ),
+            ),
             block_budget_mean=fmean(b.envelope[-1] / len(b.days) for b in blocks),
             block_best_per_day=max(b.envelope[-1] / len(b.days) for b in blocks),
             blocks_at_mean_goal=sum(

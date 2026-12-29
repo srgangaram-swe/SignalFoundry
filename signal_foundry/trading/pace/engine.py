@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from signal_foundry.boundary import FoundryError, code_identity
-from signal_foundry.trading.pace.ceiling import best_curve, block_curve
+from signal_foundry.trading.pace.ceiling import best_curve, block_curve, scheduled_curve
 from signal_foundry.trading.pace.contracts import PacePanel
 from signal_foundry.trading.pace.decisions import opportunities
 from signal_foundry.trading.pace.features import labels, observe
@@ -58,12 +58,17 @@ def evaluate(build: str, plan: Plan, bars: Array, worker: Toolchain) -> PacePane
                 available=len(rows),
                 missing=int(np.isnan(day[:, :, 0]).sum()),
                 opportunities=best_curve(day[:, :, 0]),
+                scheduled=scheduled_curve(day),
+                frictionless=scheduled_curve(day, fee_bps=0)[-1],
                 scores=score(rows, labels(day, rows), trained),
             )
         )
         if i + 1 < len(bars):
             prior.append(historical(stamp, day))
     return PacePanel(
+        version="pace-2",
+        environment="offline-simulation",
+        order_authorized=False,
         source=plan.source,
         backend=plan.backend,
         worker=worker,
@@ -73,6 +78,7 @@ def evaluate(build: str, plan: Plan, bars: Array, worker: Toolchain) -> PacePane
         days=plan.days[-plan.test_days :],
         sessions=tuple(sessions),
         envelope=block_curve(tuple(s.opportunities for s in sessions)),
+        scheduled_envelope=block_curve(tuple(s.scheduled for s in sessions)),
         books=tuple(
             Strategy(rule=r, account=a, sessions=tuple(t))
             for (a, r), t in tapes.items()

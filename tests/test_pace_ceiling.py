@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from signal_foundry.trading.pace.ceiling import best_curve, block_curve
+from signal_foundry.trading.pace.ceiling import best_curve, block_curve, scheduled_curve
 
 
 def _enumerate(
@@ -187,3 +187,116 @@ def test_invalid_fee(fee: int) -> None:
 def test_invalid_daily_curves(curves: tuple[tuple[float, ...], ...]) -> None:
     with pytest.raises(ValueError):
         block_curve(curves)
+
+
+def _clock_example(stocks: int = 1) -> NDArray[np.float64]:
+    day = np.full((stocks, 390, 5), 20.0)
+    day[:, :, 0] = 101  # No executable opens unless a test supplies them.
+    return day
+
+
+def _trip_lists(day: NDArray[np.float64], fee: int) -> tuple[float, ...]:
+    """Exhaustive lists over a sparse grid, with decimal arithmetic."""
+    trades = []
+    for series in day:
+        for buy in range(66, 366):
+            start = series[buy, 0]
+            if not start <= 100:
+                continue
+            if (
+                not np.isfinite(series[buy - 66 : buy - 1]).all()
+                or series[buy - 2, 3] > 90
+            ):
+                continue
+            for sell in (buy + 5, buy + 15):
+                end = series[sell, 0]
+                if end <= 100 and np.isfinite(series[buy:sell, 2]).all():
+                    a, b = Decimal(str(start)), Decimal(str(end))
+                    net = b - a - (a + b) * fee / 10_000
+                    if net > 0:
+                        trades.append((buy - 1, sell, net))
+    assert len(trades) <= 15
+    best = [Decimal(0)] * 46
+    for count in range(1, len(trades) + 1):
+        for subset in combinations(sorted(trades), count):
+            if all(t[1] < u[0] for t, u in zip(subset, subset[1:], strict=False)):
+                best[count] = max(best[count], sum(s[2] for s in subset))
+    return tuple(float(max(best[: i + 1])) for i in range(46))
+
+
+@pytest.mark.parametrize("fee", [0, 10, 9999])
+def test_scheduled_curve_matches_exhaustive_lists_and_symbol_permutations(
+    fee: int,
+) -> None:
+    rng = np.random.default_rng(3902)
+    for _ in range(15):
+        day = _clock_example(2)
+        clocks = [66, 71, 72, 73, 76, 77, 78, 81, 82, 86]
+        day[:, clocks, 0] = rng.choice(
+            [np.nan, 100, 1e-8, 4.2, 88.00000001, 101], (2, len(clocks))
+        )
+        expected = _trip_lists(day, fee)
+        assert scheduled_curve(day, fee_bps=fee) == expected
+        assert scheduled_curve(day[::-1], fee_bps=fee) == expected
+        assert all(
+            a <= b
+            for a, b in zip(
+                expected, best_curve(day[:, :, 0], fee_bps=fee), strict=True
+            )
+        )
+
+
+def test_scheduled_clock_includes_both_endpoints_and_waits_after_the_sale() -> None:
+    day = _clock_example()
+    day[0, [65, 70, 366, 381], 0] = [1, 100, 1, 100]
+    assert not any(scheduled_curve(day))
+    day[0, [66, 71, 72, 77, 365, 380], 0] = [10, 20, 10, 22, 10, 30]
+    # The decision to buy at 72 would be made at 71, when the first sale happens.
+    assert scheduled_curve(day, fee_bps=0)[:4] == (0, 20, 32, 32)
+    day[0, [73, 78], 0] = [10, 21]
+    assert scheduled_curve(day, fee_bps=0)[:5] == (0, 20, 32, 41, 41)
+    assert scheduled_curve(day)[3] == pytest.approx(41 - 0.101)
+
+
+def test_scheduled_needs_history_and_lows_without_the_decision_bar() -> None:
+    day = _clock_example()
+    day[0, [66, 71], 0] = [90, 100]
+    day[0, 64, 3] = 90
+    day[0, 65] = np.nan
+    day[0, 71, 2] = np.nan
+    assert scheduled_curve(day)[-1] == 9.81
+    for t, col, value in [
+        (0, 4, np.nan),
+        (64, 3, 90.01),
+        (66, 0, np.nan),
+        (66, 2, np.nan),
+        (70, 2, np.nan),
+        (71, 0, 100.1),
+    ]:
+        changed = day.copy()
+        changed[0, t, col] = value
+        assert not any(scheduled_curve(changed))
+
+
+def test_scheduled_rejects_invalid_inputs_and_handles_dense_boundary() -> None:
+    for bad in [
+        [],
+        np.zeros((4, 390)),
+        _clock_example(0),
+        _clock_example(16),
+        _clock_example().astype("float32"),
+        _clock_example()[:, 1:],
+        _clock_example()[:, :, :4],
+        np.zeros((1, 390, 5)),
+        np.full((1, 390, 5), np.inf),
+    ]:
+        with pytest.raises(ValueError):
+            scheduled_curve(bad)
+    for bad_fee in [True, -1, 0.5, 10_000]:
+        with pytest.raises(ValueError):
+            scheduled_curve(_clock_example(), fee_bps=bad_fee)
+    day = _clock_example(15)
+    day[:, 66:366:7, 0] = 1
+    day[:, 71:371:7, 0] = 100
+    day.flags.writeable = False
+    assert scheduled_curve(day, fee_bps=0) == tuple(min(k, 43) * 99 for k in range(46))

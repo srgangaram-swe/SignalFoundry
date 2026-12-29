@@ -39,6 +39,8 @@ def test_cli_real_worker_persistence_and_replay(tmp_path, capsys, monkeypatch):
     output = json.loads(capsys.readouterr().out)
     assert output["order_authorized"] is False and len(output["books"]) == 30
     assert output["source"] == "fixture" and len(output["sessions"][0]["scores"]) == 14
+    assert output["version"] == "pace-2"
+    assert output["scheduled_envelope"] == output["sessions"][0]["scheduled"]
     assert str(path) not in str(output)
     dst = tmp_path / "desk"
     report = tmp_path / "demo.json"
@@ -49,6 +51,9 @@ def test_cli_real_worker_persistence_and_replay(tmp_path, capsys, monkeypatch):
     rows = decode(target.with_suffix(".json").read_bytes(), MAX_EVIDENCE_BYTES)
     assert len(rows["books"]) == 30 and len(rows["scores"]) == 14
     assert rows["books"][0]["idle"] == 1 and rows["observed"]["full_days"] == 1
+    scheduled = rows["observed"]["scheduled"]
+    assert scheduled["maximum"] == output["scheduled_envelope"][-1]
+    assert scheduled["maximum"] <= scheduled["frictionless"]
     with pytest.raises(FileExistsError):
         pace_reference.main([str(dst), str(report)])
     with pytest.raises(SystemExit):

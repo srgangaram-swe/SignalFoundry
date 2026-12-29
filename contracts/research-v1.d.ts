@@ -1315,18 +1315,18 @@ export interface components {
             envelope: number[];
             /**
              * Environment
-             * @default offline-simulation
              * @constant
              */
             environment: "offline-simulation";
             /**
              * Order Authorized
-             * @default false
              * @constant
              */
             order_authorized: false;
             /** Plan Digest */
             plan_digest: string;
+            /** Scheduled Envelope */
+            scheduled_envelope: number[];
             /** Sessions */
             sessions: components["schemas"]["Session"][];
             /**
@@ -1338,10 +1338,9 @@ export interface components {
             symbols: string[];
             /**
              * Version
-             * @default pace-1
              * @constant
              */
-            version: "pace-1";
+            version: "pace-2";
             worker: components["schemas"]["Toolchain"];
         };
         /** PaperConnection */
@@ -2262,10 +2261,14 @@ export interface components {
         Session: {
             /** Available */
             available: number;
+            /** Frictionless */
+            frictionless: number;
             /** Missing */
             missing: number;
             /** Opportunities */
             opportunities: number[];
+            /** Scheduled */
+            scheduled: number[];
             /** Scores */
             scores: components["schemas"]["ErrorScore"][];
         };

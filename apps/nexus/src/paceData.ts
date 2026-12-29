@@ -72,6 +72,22 @@ function validFill(t: Ticket, prior: number, cash: number, gaps: number) {
     : adverse > -25 + 1e-12 && close(net, result);
 }
 
+/** Hindsight could keep just the winning subset, even on a stopped day. */
+function covers(day: OneDay, orders: readonly Ticket[]) {
+  const wins = orders.map((t) => t.net ?? 0).sort((a, b) => b - a);
+  let sum = 0,
+    gross = 0;
+  for (const [i, win] of wins.entries()) {
+    if (win <= 0) break;
+    sum += win;
+    if (sum > (day.scheduled[i + 1] ?? -1) + 1e-8) return false;
+  }
+  for (const t of orders)
+    if (t.net !== null && t.buy !== null && t.sell !== null)
+      gross += Math.max(0, t.sell - t.buy);
+  return gross <= day.frictionless + 1e-8;
+}
+
 function account(
   panel: Panel,
   book: Book,
@@ -154,12 +170,8 @@ function account(
     )
       return false;
     if (
-      tape.net === null
-        ? !failed
-        : failed ||
-          !close(tape.net, net - start) ||
-          tape.net >
-            (data.opportunities[tape.orders.length] ?? -Infinity) + 1e-8
+      !covers(data, tape.orders) ||
+      (tape.net === null ? !failed : failed || !close(tape.net, net - start))
     )
       return false;
   }
@@ -230,21 +242,36 @@ function alignedScore(day: OneDay, count: number) {
   });
 }
 
-/** Reconstruct the shared weekly budget from the daily opportunity curves. */
-function envelope(b: Panel) {
-  let best = b.envelope.map(() => 0);
-  for (const day of b.sessions) {
-    const curve = day.opportunities;
-    if (
-      !alignedScore(day, b.symbols.length) ||
-      curve.some((v, i) => v > i * 100 || v < (curve[i - 1] ?? 0))
+function validBounds(day: OneDay) {
+  // A five-minute hold leaves at least seven minutes between decisions.
+  const limit = Math.min(day.available, Math.ceil(300 / 7));
+  const peak = day.scheduled[limit] ?? -1;
+  return (
+    day.frictionless >= peak &&
+    Math.round(day.frictionless * 1e8) / 1e8 === day.frictionless &&
+    day.frictionless <= Math.min(100 * limit, peak + 0.2 * limit + 1e-8) &&
+    day.scheduled.every(
+      (v, i) => v <= (day.opportunities[i] ?? -1) && v <= peak,
     )
+  );
+}
+
+/** Reconstruct the shared block budget from each set of daily curves. */
+function envelope(
+  b: Panel,
+  key: "scheduled" | "opportunities",
+  expected: readonly number[],
+) {
+  let best = expected.map(() => 0);
+  for (const day of b.sessions) {
+    const curve = day[key];
+    if (curve.some((v, i) => v > i * 100 || v < (curve[i - 1] ?? 0)))
       return false;
     best = best.map((_, k) =>
       Math.max(...curve.slice(0, k + 1).map((v, j) => v + (best[k - j] ?? 0))),
     );
   }
-  return best.every((v, i) => close(v, b.envelope[i] ?? -1));
+  return best.every((v, i) => close(v, expected[i] ?? -1));
 }
 export function validPace(data: PaceHistory) {
   const first = data.blocks[0];
@@ -265,7 +292,11 @@ export function validPace(data: PaceHistory) {
       seen.has(b.plan_digest) ||
       b.days.length !== first.days.length ||
       b.sessions.length !== b.days.length ||
-      !envelope(b)
+      !b.sessions.every(
+        (d) => alignedScore(d, b.symbols.length) && validBounds(d),
+      ) ||
+      !envelope(b, "opportunities", b.envelope) ||
+      !envelope(b, "scheduled", b.scheduled_envelope)
     )
       return false;
     seen.add(b.plan_digest);

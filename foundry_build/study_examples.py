@@ -60,8 +60,27 @@ class Forecast(Record):
     test: NonNegative
 
 
+class Hindsight(Record):
+    """Daily ceiling in dollars when the full 45 trips are available."""
+
+    scheduled: NonNegative
+    frictionless: NonNegative
+    flexible: NonNegative
+
+    @model_validator(mode="after")
+    def bounds(self) -> Self:
+        if (
+            not self.scheduled <= self.flexible <= 4500
+            or not self.scheduled
+            <= self.frictionless
+            <= min(4300, self.scheduled + 8.6 + 1e-8)
+        ):
+            raise ValueError("Impossible timing comparison")
+        return self
+
+
 class Examples(Record):
-    kind: Literal["synthetic-studies-v1"] = "synthetic-studies-v1"
+    kind: Literal["synthetic-studies-v2"] = "synthetic-studies-v2"
     seed: Literal[17] = 17
     training_sessions: Literal[20] = 20
     stocks: Literal[5] = 5
@@ -74,6 +93,8 @@ class Examples(Record):
     timing: tuple[Flow, ...]
     forecasts: tuple[Forecast, ...]
     shared_ceiling: NonNegative
+    scheduled_ceiling: NonNegative
+    hindsight: tuple[Hindsight, ...] = Field(min_length=5, max_length=5)
 
     @model_validator(mode="after")
     def verify(self) -> Self:
@@ -90,7 +111,18 @@ class Examples(Record):
                 for i, f in enumerate(self.forecasts)
             )
             or any(r.trips > 5 for r in self.morning)
-            or any(r.net > self.shared_ceiling + 1e-8 for r in self.timing)
+            or not max(d.flexible for d in self.hindsight)
+            <= self.shared_ceiling
+            <= sum(d.flexible for d in self.hindsight) + 1e-8
+            or not max(d.scheduled for d in self.hindsight)
+            <= self.scheduled_ceiling
+            <= min(self.shared_ceiling, sum(d.scheduled for d in self.hindsight) + 1e-8)
+            or any(r.net > self.scheduled_ceiling + 1e-8 for r in self.timing)
+            or any(
+                amount > bound.scheduled + 1e-8
+                for r in self.timing
+                for amount, bound in zip(r.daily, self.hindsight, strict=True)
+            )
         ):
             raise ValueError("Use the complete registered synthetic comparison")
         return self
@@ -165,6 +197,15 @@ def collect(folder: Path) -> Examples:
         timing=timing,
         forecasts=forecasts,
         shared_ceiling=pace.envelope[-1],
+        scheduled_ceiling=pace.scheduled_envelope[-1],
+        hindsight=tuple(
+            Hindsight(
+                scheduled=d.scheduled[-1],
+                frictionless=d.frictionless,
+                flexible=d.opportunities[-1],
+            )
+            for d in pace.sessions
+        ),
     )
 
 

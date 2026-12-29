@@ -144,12 +144,47 @@ function Opportunity({ data }: { data: PaceHistory }) {
   const scale = Math.max(10, summary.peak);
   return (
     <section className="panel">
-      <h3>What if we knew every price in advance?</h3>
+      <h3>Could perfect timing earn $10 in a day?</h3>
       <p>
-        These are the best observed buy and sell combinations after fees,
-        assuming immediate reuse. Trades cannot overlap. We let this calculation
-        see the full day and ignore the loss stop. No model receives these
-        prices in advance.
+        We gave a hypothetical trader every price in advance and up to 45 round
+        trips. Each trip uses one share. The trader can reuse proceeds, skip
+        losses and ignore the loss stop. The models never see these future
+        prices.
+      </p>
+      <dl className="desk-totals">
+        <div>
+          <dt>Best day · tested exits</dt>
+          <dd>{money(summary.scheduled.peak)}</dd>
+        </div>
+        <div>
+          <dt>Same exits · no costs</dt>
+          <dd>{money(summary.scheduled.gross)}</dd>
+        </div>
+        <div>
+          <dt>Best day · any opens</dt>
+          <dd>{money(summary.peak)}</dd>
+        </div>
+        <div>
+          <dt>$10 days · tested exits</dt>
+          <dd>
+            {summary.complete
+              ? `${String(summary.scheduled.intact)} / ${String(summary.complete)} complete`
+              : "No complete days"}
+          </dd>
+        </div>
+      </dl>
+      <p>
+        <strong>With the study’s timing</strong>, decisions run from 10:35
+        through 15:34 ET. Buy at the next minute’s open, sell 5 or 15 minutes
+        later and wait until the next minute to decide again. Sharing the 45
+        trips across each block brings the best possible average on the observed
+        bars to <strong>{money(summary.scheduled.shared)} per day</strong>.
+      </p>
+      <h4>What changes if we allow any two opens?</h4>
+      <p>
+        The table drops the history and timing rules. Trades still cannot
+        overlap. Both comparisons cap each fill at $100 and charge 0.10% per
+        side unless marked otherwise. Each peak can come from a different day.
       </p>
       <div className="pace-range">
         <div className="pace-label">
@@ -225,9 +260,9 @@ function Opportunity({ data }: { data: PaceHistory }) {
         <p>No observed day reached $10 even with perfect timing.</p>
       )}
       <p>
-        <strong>With 45 trips shared across each block</strong>, the best
-        observed schedule averaged {money(summary.shared)} per day. The
-        strongest block averaged {money(summary.blockPeak)}.{" "}
+        <strong>With any opens and 45 trips per block</strong>, perfect timing
+        averaged {money(summary.shared)} per day. The strongest block averaged{" "}
+        {money(summary.blockPeak)}.{" "}
         {summary.total > summary.complete && (
           <>
             Price gaps on {summary.total - summary.complete} of {summary.total}{" "}

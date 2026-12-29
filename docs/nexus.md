@@ -131,10 +131,10 @@ uv run python apps/nexus/scripts/plot-evidence.py \
 
 ![Local browser resource samples](evidence/nexus/resources.png)
 
-The current local run passed 160 frontend tests with 94.37% branch coverage
+The current local run passed 161 frontend tests with 94.24% branch coverage
 and 15 Chromium tests. The new cases cover the Matrix background, keyboard
 controls, contrast, motion settings, compact screens and the study results.
-The bundle used 1,038,659 of 1,048,576 bytes. Generated contract checks run
+The bundle used 1,043,637 of 1,048,576 bytes. Generated contract checks run
 before the build. Keep the size limit in mind when adding schemas.
 
 The original workstation validation included 60 focused Python boundary/CLI/API/real-worker integration tests,

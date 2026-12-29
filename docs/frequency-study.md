@@ -46,8 +46,9 @@ Open [Policy Lab](http://127.0.0.1:8765/nexus#policies).
 * **Frequency & FFT** opens the timing archive. **Trading costs** compares
   the two schedules. Change the cash rule, select a strategy and pick a
   session to check individual purchases, sales and balances. **FFT & STFT**
-  compares forecast errors. **Perfect hindsight** asks what an observer
-  with tomorrow's answers could have earned on the recorded prices.
+  compares forecast errors. **Perfect hindsight** shows how much the
+  timing rules limit the best possible day. Start with the tested exits,
+  then compare the same exits without costs and a wider choice of trades.
 * **Refit timing block** runs the startup timing plan. The date line changes
   to the block being shown. A refit never overwrites an archive. Return to the
   study overview to open the saved results again.
@@ -60,7 +61,7 @@ in the same shell to inspect **Opening trades** after **Run comparison**.
 uv run --locked signal-foundry --state "$D/state" --policy-plan "$D/opening/study.json" serve --nexus
 ```
 
-Stop it again before continuing. To rebuild both charts in the new directory,
+Stop it again before continuing. To rebuild all three charts in the new directory,
 run the following commands once. The exporter checks the three fixed plans,
 the fixture source, the worker identities and each report. It refuses
 historical panels. The renderer preserves existing files.
@@ -314,13 +315,56 @@ for why this matters.
 
 ### Could perfect timing have reached the goal?
 
-The [hindsight calculation](../signal_foundry/trading/pace/ceiling.py)
-can see all recorded opens, including those before 10:35. It can reuse
-cash, change the holding time and ignore the loss stop. Both legs still
-pay costs and must be within \$100. Missing opens cannot be fills. When
-bars are missing, the result only describes the observed prices.
+Suppose an observer knows the entire day in advance. Could even that
+observer earn \$10, or 2% of the initial \$500? We ask this question
+**after** recording the trades. A shortfall rules out that target on the
+observed prices under the stated rules. A gain says nothing about whether a
+trader could have spotted the opportunity in time.
 
-Let F(k,t) be the best profit after at most k completed trips through
+In the five-day artificial example the best day earned \$2.42 after costs
+at the tested exits. Removing the costs raised the best day to \$4.23.
+Allowing any pair of opens with costs produced a different peak of \$4.33.
+Compare the first two columns to isolate costs. Compare the first and third
+to isolate the rules for entry and exit.
+
+![Synthetic prices. With 45 trips shared over five days, the daily limits averaged 1.60 USD with the tested exits and 3.33 USD with any two opens.](evidence/workstation/hindsight.png)
+
+Both [calculations](../signal_foundry/trading/pace/ceiling.py) let the
+observer pick any eligible stock, skip losses, reuse proceeds and ignore the
+loss stop. Both cap each fill at \$100, trade one share at a time and charge
+0.10% per side unless stated otherwise. We include days with missing bars
+in the observed results and give a separate target count for complete days.
+Gaps leave the full day's opportunity unknown.
+
+**Tested exits.** We keep the 65-bar history, \$90 prior close limit and
+10:35 to 15:34 ET decision window. A decision at minute t buys at t + 1
+and sells 5 or 15 minutes later. We require both opens and every low while
+holding. If the sale is at 10:41, the earliest next decision is 10:42 and
+the next possible purchase is 10:43. We let the observer choose the better
+exit and stock, even if no model wanted that trade.
+
+For each minute t and holding period h, keep the largest net gain G(t,h)
+among eligible stocks. A missing or losing opportunity contributes zero.
+Let V(t,k) be the most we can earn from t onward with at most k trips left.
+With no trips or no remaining decision minutes it is zero. Work backward.
+
+```text
+skip = V(t + 1, k)
+take(h) = G(t,h) + V(t + h + 2, k - 1)
+V(t,k) = max(skip, take(5), take(15))
+```
+
+Advancing beyond the sale prevents overlap. The shortest trip separates
+decisions by seven minutes, so even the fastest schedule allows at most 43
+trips in the 300 decision minutes. We repeat the calculation with zero
+costs to isolate the effect of trading costs. With H horizons, T minutes,
+S stocks and K trips, the work is O(H T (S + K)). Prefix counts of missing
+bars keep the space bound at O(T (S + H + K)).
+
+**Any two opens.** Now the observer can start before 10:35, ignore the
+history requirement and choose any later observed sale open that day. The
+table and bars use this wider choice. Each peak can come from a different
+session. Let F(k,t) be the best profit after at most k completed trips through
 minute t, flat at the end. Set F(0,t) and F(k,−1) to zero. At minute t
 either keep the previous best or sell stock s bought at an earlier open u.
 
@@ -336,7 +380,19 @@ selling a different stock. Carrying forward the maxima gives O(S T K) time
 and O(S T + K) space for S stocks, T minutes and cap K ≥ 1. The implementation
 uses integer price units. A second pass allocates at most K trips across D
 sessions in O(D K²) time. It prevents spending the entire block's allowance
-again every day. Neither pass can choose a trade in the simulator.
+again every day. We apply that shared cap separately to each calculation.
+The browser and the server check both budgets and verify that even a
+portfolio's winning trades alone fit the tested schedule's bound. None of
+these calculations can choose a trade in the simulator.
+
+Timing reports use `pace-2`. Each session keeps the broad `opportunities`
+curve, the stricter `scheduled` curve and its zero-cost peak,
+`frictionless`. The block reports both `envelope` and `scheduled_envelope`.
+The summary puts the new numbers under `observed.scheduled`. To inspect a
+`pace-1` archive, use its original checkout and worker. To compare the two
+clocks, rerun the original inputs in a fresh directory. Keep the old archive
+and verify the decisions and ledgers against it. Changing a version label
+cannot recover the new measurements.
 
 ## Keep a longer study private
 
@@ -357,10 +413,10 @@ report and the raw source receipts. A content hash detects changes under
 the recorded name. It cannot prove who produced the results.
 
 For a local capacity check, two concurrent CLI workers on an Apple M4
-replayed eight five-day timing panels in 103 seconds. Each had 15 stocks
+replayed eight five-day timing panels in 112 seconds. Each had 15 stocks
 and twenty earlier dates. The per-panel wall times including startup were
-25.0 to 26.9 seconds, median 25.6 seconds. Peak reported child memory was
-about 616 MiB for one process. This run used the versions above, one thread
+26.7 to 29.2 seconds, median 28.1 seconds. Peak reported child memory was
+about 624 MiB for one process. This run used the versions above, one thread
 per numerical library and already available files. The browser admits one
 comparison at a time. Missing quotes, spreads, available size, taxes, impact
 and partial fills can all change the outcome. A current-vintage stock list

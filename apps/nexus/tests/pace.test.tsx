@@ -60,6 +60,9 @@ it("opens the turnover ledger, separates funding assumptions and refits with no 
   click("15 min");
   expect(table("Frequency forecast errors")).toHaveTextContent("15.6000");
   click("Perfect hindsight");
+  expect(screen.getByText("0 / 1 complete")).toBeVisible();
+  expect(screen.getByText("$6.5000")).toBeVisible();
+  expect(screen.getByText("$6.0000 per day")).toBeVisible();
   expect(table("Perfect hindsight by daily cap")).toHaveTextContent("1 / 1");
   expect(screen.getByText(/Even with perfect timing/)).toHaveTextContent("10");
   click("Trading costs");
@@ -94,7 +97,12 @@ it("reconciles average errors, spending, block resets and a cost stress", () => 
     without: 0.979,
   });
   expect(r?.stressed).toBeCloseTo(1.916);
-  expect(bounds(data)).toMatchObject({ complete: 2, total: 4, shared: 12 });
+  expect(bounds(data)).toMatchObject({
+    complete: 2,
+    total: 4,
+    shared: 12,
+    scheduled: { peak: 6, gross: 6.5, shared: 6, intact: 0 },
+  });
   expect(forecasts(data, 5)[0]).toMatchObject({
     n: 80,
     test: 5,
@@ -125,6 +133,30 @@ it("rejects forged forecast grids, false calendar rows, inconsistent totals and 
     },
     (p: Panel) => {
       p.envelope[1] = 1.2;
+    },
+    (p: Panel) => {
+      p.scheduled_envelope[1] = 1.25;
+    },
+    (p: Panel) => {
+      one(p.sessions).frictionless = 6.0000000001;
+    },
+    (p: Panel) => {
+      one(p.sessions).frictionless = 5;
+    },
+    (p: Panel) => {
+      one(p.sessions).frictionless = 11;
+    },
+    (p: Panel) => {
+      one(p.sessions).scheduled[1] = 1.1;
+    },
+    (p: Panel) => {
+      one(p.sessions).scheduled[3] = 1;
+    },
+    (p: Panel) => {
+      one(p.sessions).scheduled[45] = 7;
+    },
+    (p: Panel) => {
+      one(p.sessions).scheduled[1] = 0.9;
     },
     (p: Panel) => {
       one(p.sessions).opportunities[3] = 1;
@@ -309,6 +341,9 @@ it("handles one session, undefined rank and no hindsight path to $10", () => {
   const small = p.envelope.map((_, i) => (i === 0 ? 0 : 1));
   p.envelope = small;
   one(p.sessions).opportunities = small;
+  p.scheduled_envelope = small;
+  one(p.sessions).scheduled = small;
+  one(p.sessions).frictionless = 1.1;
   expect(validPace(data)).toBe(true);
   render(<PaceView data={data} />);
   expect(table("Turnover by strategy")).toHaveTextContent("n/a");
@@ -316,6 +351,25 @@ it("handles one session, undefined rank and no hindsight path to $10", () => {
   expect(table("Frequency forecast errors")).toHaveTextContent("n/a");
   click("Perfect hindsight");
   expect(screen.getByText(/No observed day/)).toBeVisible();
+});
+
+it("shows when all days have gaps and rejects a winning subset above the zero-cost bound", () => {
+  const data = paceHistory();
+  const p = one(data.blocks);
+  for (const s of p.sessions) {
+    s.missing = 1;
+    s.scheduled = s.scheduled.map((_, i) => (i ? 0.979 : 0));
+    s.frictionless = 1;
+  }
+  p.scheduled_envelope = p.scheduled_envelope.map(
+    (_, i) => Math.min(2, i) * 0.979,
+  );
+  expect(validPace(data)).toBe(true);
+  render(<PaceView data={data} />);
+  click("Perfect hindsight");
+  expect(screen.getByText("No complete days")).toBeVisible();
+  one(p.sessions).frictionless = 0.99;
+  expect(validPace(data)).toBe(false);
 });
 
 it("gives only an explicit timing refit a longer bounded deadline", async () => {
@@ -354,7 +408,14 @@ it("blocks two losses in one day even if the block started with a gain", () => {
   const p = pacePanel();
   const curve = Array.from({ length: 46 }, (_, i) => 40 * i);
   p.envelope = curve;
-  for (const s of p.sessions) s.opportunities = curve;
+  for (const s of p.sessions) {
+    s.opportunities = curve;
+    s.scheduled = curve.map((_, i) => (i ? 20 : 0));
+    s.frictionless = 20.1;
+  }
+  one(p.sessions).scheduled = curve.map((_, i) => (i ? 40 : 0));
+  one(p.sessions).frictionless = 40.1;
+  p.scheduled_envelope = curve.map((_, i) => (i < 2 ? 40 * i : 60));
   for (const b of p.books) {
     if (b.rule !== "fast") continue;
     const t = (minute: number) => {

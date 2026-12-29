@@ -35,9 +35,9 @@ from signal_foundry.trading.policy_lab.plan import (
 class PacePanel(Record):
     """One independently reset account per strategy and funding assumption."""
 
-    version: Literal["pace-1"] = "pace-1"
-    environment: Literal["offline-simulation"] = "offline-simulation"
-    order_authorized: Literal[False] = False
+    version: Literal["pace-2"]
+    environment: Literal["offline-simulation"]
+    order_authorized: Literal[False]
     source: Source
     backend: Backend
     worker: Toolchain
@@ -47,6 +47,9 @@ class PacePanel(Record):
     days: tuple[Day, ...] = Field(min_length=1, max_length=5)
     sessions: tuple[Session, ...] = Field(min_length=1, max_length=5)
     envelope: tuple[Error, ...] = Field(
+        min_length=MAX_TRIPS + 1, max_length=MAX_TRIPS + 1
+    )
+    scheduled_envelope: tuple[Error, ...] = Field(
         min_length=MAX_TRIPS + 1, max_length=MAX_TRIPS + 1
     )
     books: tuple[Strategy, ...] = Field(min_length=30, max_length=30)
@@ -75,7 +78,11 @@ class PacePanel(Record):
             for x in self.sessions
         ):
             raise ValueError("Impossible sample size")
-        if block_curve(tuple(s.opportunities for s in self.sessions)) != self.envelope:
+        if (
+            block_curve(tuple(s.opportunities for s in self.sessions)) != self.envelope
+            or block_curve(tuple(s.scheduled for s in self.sessions))
+            != self.scheduled_envelope
+        ):
             raise ValueError("Shared order budget disagrees")
         if tuple((b.account, b.rule) for b in self.books) != tuple(
             product(ACCOUNTS, RULES)
@@ -122,11 +129,24 @@ def _check_prices(panel: PacePanel) -> None:
             raise ValueError("Incorrect number of account days")
         for day, tape in enumerate(book.sessions):
             market = panel.sessions[day]
-            if (
-                tape.net is not None
-                and tape.net > market.opportunities[len(tape.orders)] + 1e-8
-            ):
-                raise ValueError("Account exceeded the observed opportunity")
+            # A hindsight trader can always take just the most profitable
+            # subset of a real sequence, including before an interrupted fill.
+            wins = sorted(
+                (o.net for o in tape.orders if o.net is not None and o.net > 0),
+                reverse=True,
+            )
+            running = 0.0
+            for k, gain in enumerate(wins, 1):
+                running += gain
+                if running > market.scheduled[k] + 1e-8:
+                    raise ValueError("Account exceeded the observed opportunity")
+            gross = sum(
+                max(0.0, o.sell - o.buy)
+                for o in tape.orders
+                if o.net is not None and o.sell is not None and o.buy is not None
+            )
+            if gross > market.frictionless + 1e-8:
+                raise ValueError("Account exceeded the gross opportunity")
             for o in tape.orders:
                 s = o.signal
                 if s.symbol not in panel.symbols or (
