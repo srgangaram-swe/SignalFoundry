@@ -198,3 +198,28 @@
     width: 64px;
   }
 }
+
+.study-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.period-picks {
+  grid-template-columns: repeat(auto-fit, minmax(min(179px, 100%), 1fr));
+}
+.period-picks span {
+  display: block;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+}
+.period-blocks {
+  grid-template-columns: repeat(auto-fit, minmax(min(214px, 100%), 1fr));
+}
+.period-blocks button {
+  font-size: 13px;
+}
+.policies h2:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

@@ -247,6 +247,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/policy-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Policy History */
+        get: operations["policy_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portfolio": {
         parameters: {
             query?: never;
@@ -1137,6 +1154,74 @@ export interface components {
             /** Trailing Bps */
             trailing_bps: number[];
         };
+        /**
+         * OpeningDay
+         * @description One daily decision per method. The bound uses only observed price pairs.
+         */
+        OpeningDay: {
+            /** Missing */
+            missing: number;
+            /** Observed */
+            observed: number;
+            /** Orders */
+            orders: components["schemas"]["OpeningOrder"][];
+            test: components["schemas"]["OpeningFit"];
+            train: components["schemas"]["OpeningFit"];
+        };
+        /**
+         * OpeningFit
+         * @description Mean absolute errors in bp, averaged over stocks with observed outcomes.
+         */
+        OpeningFit: {
+            /** Common */
+            common: number;
+            /** Graph */
+            graph: number;
+            /** Rows */
+            rows: number;
+            /** Zero */
+            zero: number;
+        };
+        /** OpeningOrder */
+        OpeningOrder: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "early_hold" | "range" | "volume" | "common" | "graph";
+            /** Net */
+            net: number | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "idle" | "no_break" | "closed" | "gap" | "entry_limit" | "exit_limit" | "loss_limit" | "not_run";
+            trade: components["schemas"]["OpeningTrade"] | null;
+        };
+        /**
+         * OpeningTrade
+         * @description A closed position or a price path that tripped a hard risk limit.
+         */
+        OpeningTrade: {
+            /** Buy */
+            buy: number;
+            /** Entry */
+            entry: number;
+            /** Exit */
+            exit: number;
+            /** Low */
+            low: number;
+            /** Relative */
+            relative: number | null;
+            /** Sell */
+            sell: number;
+            /** Stop */
+            stop: number | null;
+            /** Stopped */
+            stopped: boolean;
+            /** Symbol */
+            symbol: string;
+        };
         /** OrderView */
         OrderView: {
             /** Average Price */
@@ -1287,6 +1372,14 @@ export interface components {
              */
             scheduled: number;
         };
+        /**
+         * PolicyHistory
+         * @description Only operator-selected numeric reports. No names, commands or filenames.
+         */
+        PolicyHistory: {
+            /** Windows */
+            windows: components["schemas"]["StudyWindow"][];
+        };
         /** PolicyRefit */
         PolicyRefit: {
             /**
@@ -1341,6 +1434,8 @@ export interface components {
             hindsight: (number | null)[];
             /** Missing Minutes */
             missing_minutes: number;
+            /** Opening */
+            opening?: components["schemas"]["OpeningDay"][] | null;
             /**
              * Order Authorized
              * @default false
@@ -2108,6 +2203,19 @@ export interface components {
             test_days: number;
             /** Training Days */
             training_days: number;
+        };
+        /**
+         * StudyWindow
+         * @description Equal-length blocks in time order. Preserve failures within each book.
+         */
+        StudyWindow: {
+            /** Blocks */
+            blocks: components["schemas"]["PolicyReport"][];
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "development" | "reserved" | "supplement" | "opening" | "example";
         };
         /** SymbolStudy */
         SymbolStudy: {
@@ -4427,6 +4535,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PolicyReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    policy_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyHistory"];
                 };
             };
             /** @description Bad Request */

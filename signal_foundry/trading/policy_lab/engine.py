@@ -32,6 +32,7 @@ from signal_foundry.trading.policy_lab.execution import Timing, fit_timing
 from signal_foundry.trading.policy_lab.feasibility import ceiling
 from signal_foundry.trading.policy_lab.features import Grid, grid, ranks
 from signal_foundry.trading.policy_lab.ledger import ZERO, Book
+from signal_foundry.trading.policy_lab.opening import evaluate_openings
 from signal_foundry.trading.policy_lab.panel import Array, Event, inputs
 from signal_foundry.trading.policy_lab.plan import (
     BLOCK,
@@ -232,6 +233,11 @@ def evaluate(
         ceiling(day[:, :, 0], last_delay=LAST_DELAY) for day in bars[-plan.test_days :]
     )
     return PolicyReport(
+        opening=(
+            evaluate_openings(plan, bars)
+            if plan.version == "selection-opening-1"
+            else None
+        ),
         hindsight=tuple(None if v is None else float(v) for v in limits),
         source=plan.source,
         backend=plan.backend,

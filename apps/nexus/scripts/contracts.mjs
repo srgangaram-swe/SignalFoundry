@@ -24,6 +24,7 @@ const names = [
   "Tape",
   "RollingReport",
   "PolicyReport",
+  "PolicyHistory",
   "Review",
   "Portfolio",
   "DailyBoard",

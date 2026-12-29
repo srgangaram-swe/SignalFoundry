@@ -4,6 +4,8 @@ import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
 import { alignedStudy } from "./rollingData";
 import { alignedPolicies } from "./policyData";
+import { alignedHistory, alignedOpenings } from "./openingData";
+export type PolicyHistory = Resolved<components["schemas"]["PolicyHistory"]>;
 export type DailyBoard = Resolved<components["schemas"]["DailyBoard"]>;
 export type RollingReport = Resolved<components["schemas"]["RollingReport"]>;
 export type PolicyReport = Resolved<components["schemas"]["PolicyReport"]>;
@@ -216,6 +218,20 @@ export class ResearchClient {
     return this.request("paper/rehearsal", guards.isReplayView, signal);
   }
 
+  async policyHistory(signal: AbortSignal): Promise<PolicyHistory> {
+    const result = await this.request(
+      "policy-history",
+      guards.isPolicyHistory,
+      signal,
+    );
+    if (!alignedHistory(result))
+      throw new ApiError(
+        "invalid_response",
+        "Saved periods overlap or the simulated trades disagree.",
+      );
+    return result;
+  }
+
   async policies(signal: AbortSignal): Promise<PolicyReport> {
     const report = await this.request(
       "policies",
@@ -225,7 +241,7 @@ export class ResearchClient {
         body: {},
       },
     );
-    if (!alignedPolicies(report))
+    if (!alignedPolicies(report) || !alignedOpenings(report))
       throw new ApiError(
         "invalid_response",
         "The dates, orders or totals disagree. Check the local study before retrying.",

@@ -10,6 +10,7 @@ from pydantic import Field, StrictInt, field_validator, model_validator
 
 from signal_foundry.trading.market_time import EASTERN
 from signal_foundry.trading.models import Digest, Instant, Limits, Record, Symbol
+from signal_foundry.trading.policy_lab.opening_contract import OpeningDay, audit_opening
 from signal_foundry.trading.policy_lab.plan import (
     ARRIVALS,
     BLOCK,
@@ -247,6 +248,9 @@ class PolicyReport(Record):
     symbols: tuple[Symbol, ...] = Field(min_length=3, max_length=15)
     days: tuple[Day, ...] = Field(min_length=1, max_length=5)
     missing_minutes: StrictInt = Field(ge=0, le=146250)
+    opening: tuple[OpeningDay, ...] | None = Field(
+        default=None, min_length=1, max_length=5
+    )
     hindsight: tuple[DailyBound | None, ...] = Field(min_length=1, max_length=5)
     events: StrictInt | None = Field(ge=0, le=20000)
     scored: StrictInt | None = Field(ge=0, le=20000)
@@ -277,6 +281,13 @@ class PolicyReport(Record):
             self.hindsight.count(None) > self.missing_minutes
         ):
             raise ValueError("Incomplete price coverage for the daily ceilings")
+        if self.opening is not None:
+            if (
+                len(self.opening) != len(self.days)
+                or sum(d.missing for d in self.opening) > self.missing_minutes
+            ):
+                raise ValueError("Missing or misaligned opening outcomes")
+            audit_opening(self.opening, self.symbols)
         n = len(self.days) * SLOTS
         extra = NEWS if self.events is not None else ()
         if (

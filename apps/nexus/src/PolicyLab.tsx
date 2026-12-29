@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, type PolicyReport, type ResearchClient } from "./api";
+import {
+  ApiError,
+  type PolicyHistory,
+  type PolicyReport,
+  type ResearchClient,
+} from "./api";
 import { PolicyComparison } from "./PolicyComparison";
 import { PolicyForecasts } from "./PolicyForecasts";
+import { OpeningLedger, SavedPeriods } from "./PolicyStudy";
 import "./policies.css";
 
-const views = ["Stock selection", "Entry timing", "Forecast quality"] as const;
+const tabs = ["Stock selection", "Entry timing", "Forecast quality"] as const;
+type View = (typeof tabs)[number] | "Opening trades";
 type Run =
-  | { phase: "idle" | "pending" }
+  | { phase: "idle" | "pending" | "loading" }
+  | { phase: "saved"; data: PolicyHistory }
   | { phase: "failed"; error: string }
   | { phase: "complete"; data: PolicyReport };
 
@@ -120,7 +128,10 @@ function Assumptions({ data }: { data: PolicyReport }) {
 }
 
 function Results({ data }: { data: PolicyReport }) {
-  const [view, select] = useState<(typeof views)[number]>("Stock selection");
+  const [view, select] = useState<View>("Stock selection");
+  const views: readonly View[] = data.opening
+    ? [...tabs, "Opening trades"]
+    : tabs;
   return (
     <>
       <div className="segments" role="group" aria-label="Comparison">
@@ -136,7 +147,9 @@ function Results({ data }: { data: PolicyReport }) {
           </button>
         ))}
       </div>
-      {view === "Forecast quality" ? (
+      {view === "Opening trades" ? (
+        <OpeningLedger data={data} />
+      ) : view === "Forecast quality" ? (
         <PolicyForecasts data={data} />
       ) : (
         <PolicyComparison
@@ -162,6 +175,13 @@ function failureMessage(cause: unknown) {
 /** Runs are deliberate. A failed or interrupted attempt never shows a stale ranking. */
 export function PolicyLab({ client }: { client: ResearchClient }) {
   const [run, setRun] = useState<Run>({ phase: "idle" });
+  const [block, inspect] = useState<PolicyReport | null>(null);
+  const top = useRef<HTMLHeadingElement>(null);
+  function switchBlock(r: PolicyReport | null) {
+    inspect(r);
+    top.current?.focus();
+    top.current?.scrollIntoView({ block: "start" });
+  }
   const current = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -169,11 +189,17 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
     },
     [],
   );
-  async function start() {
+  async function start(saved = false) {
+    inspect(null);
     const attempt = new AbortController();
     current.current = attempt;
-    setRun({ phase: "pending" });
+    setRun({ phase: saved ? "loading" : "pending" });
     try {
+      if (saved) {
+        const history = await client.policyHistory(attempt.signal);
+        if (!attempt.signal.aborted) setRun({ phase: "saved", data: history });
+        return;
+      }
       const data = await client.policies(attempt.signal);
       if (!attempt.signal.aborted) setRun({ phase: "complete", data });
     } catch (cause) {
@@ -184,19 +210,24 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
         });
     }
   }
-  const data = run.phase === "complete" ? run.data : null;
-  const busy = run.phase === "pending";
+  const history = run.phase === "saved" ? run.data : null;
+  const data = run.phase === "complete" ? run.data : block;
+  const busy = run.phase === "pending" || run.phase === "loading";
   return (
     <section className="policies" aria-label="Offline policy comparison">
-      <div className={data ? "policy-caption" : "panel"}>
+      <div className={data || history ? "policy-caption" : "panel"}>
         <div className="lab-row">
           <div>
-            <h2>
-              {data
-                ? data.source === "fixture"
-                  ? "Synthetic sample"
-                  : "Historical simulation"
-                : "Can $500 earn $10 a day after costs?"}
+            <h2 ref={top} tabIndex={-1}>
+              {history && !block
+                ? history.windows[0]?.purpose === "example"
+                  ? "Saved synthetic studies"
+                  : "Saved historical simulations"
+                : data
+                  ? data.source === "fixture"
+                    ? "Synthetic sample"
+                    : "Historical simulation"
+                  : "Can $500 earn $10 a day after costs?"}
             </h2>
             {data && (
               <p role="status">
@@ -209,17 +240,38 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
               </p>
             )}
           </div>
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              void start();
-            }}
-          >
-            {busy ? "Comparing…" : data ? "Run again" : "Run comparison"}
-          </button>
+          <div className="study-controls">
+            <button
+              disabled={busy}
+              aria-pressed={Boolean(history && !block)}
+              onClick={() => {
+                if (history) switchBlock(null);
+                else void start(true);
+              }}
+            >
+              {block ? "Back to periods" : "All test periods"}
+            </button>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => {
+                void start();
+              }}
+            >
+              {run.phase === "pending"
+                ? "Comparing…"
+                : history
+                  ? "Refit startup panel"
+                  : data
+                    ? "Run again"
+                    : "Run comparison"}
+            </button>
+          </div>
         </div>
-        {busy && (
+        {run.phase === "loading" && (
+          <p role="status">Verifying the saved reports…</p>
+        )}
+        {run.phase === "pending" && (
           <p role="status">
             Checking the frozen inputs and fitting models in time order. No
             orders are sent.
@@ -230,13 +282,27 @@ export function PolicyLab({ client }: { client: ResearchClient }) {
             {run.error}
           </p>
         )}
-        {!data && !busy && <Introduction />}
+        {!data && !busy && !history && (
+          <>
+            <p>
+              Choose <strong>All test periods</strong> to inspect saved studies.{" "}
+              <strong>Run comparison</strong> refits the one panel selected at
+              startup.
+            </p>
+            <Introduction />
+          </>
+        )}
       </div>
-      {data && <Results data={data} />}
+      {history && (
+        <div hidden={Boolean(block)}>
+          <SavedPeriods data={history} inspect={switchBlock} />
+        </div>
+      )}
+      {data && <Results key={data.plan_digest} data={data} />}
       <p className="policy-note">
         Simulated minute prices cannot establish actual fills. Spreads, market
-        impact and partial fills may change outcomes. One to five test days
-        cannot establish a repeatable daily return. No orders are sent.
+        impact and partial fills may change outcomes. A historical gain cannot
+        establish a repeatable daily return. No orders are sent.
       </p>
     </section>
   );

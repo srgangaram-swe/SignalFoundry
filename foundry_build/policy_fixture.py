@@ -22,7 +22,7 @@ def _save(path: Path, body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
 
 
-def _series(days: tuple[str, ...], label: int) -> bytes:
+def _series(days: tuple[str, ...], label: int, *, opening: bool) -> bytes:
     """Deliberately persistent synthetic drift checks the selection path."""
     rng = np.random.default_rng([SEED, label])
     rows = [HEADER]
@@ -34,6 +34,8 @@ def _series(days: tuple[str, ...], label: int) -> bytes:
             close = price * (1 + change)
             high, low = max(close, price) + 0.01, min(close, price) - 0.01
             volume = 100 + int(abs(noise[i]) * 1000)
+            if opening:
+                volume *= 12
             rows.append(
                 f"{day},{i},{price:.6f},{high:.6f},{low:.6f},{close:.6f},{volume}"
             )
@@ -47,17 +49,19 @@ def make_fixture(
     backend: Backend = "histogram",
     test_days: int = 2,
     news: bool = True,
+    opening: bool = False,
 ) -> Path:
     """Produce a private, self-contained demonstration. Never overwrite a run."""
     start = date(2025, 3, 3)
     days = tuple(
         d.isoformat()
-        for i in range(21)
+        for i in range(35)
         if (d := start + timedelta(days=i)).weekday() < 5
-    )[: 8 + test_days]
+    )[: (20 if opening else 8) + test_days]
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
     prices = tuple(
-        _save(folder / f"{name}.csv", _series(days, i)) for i, name in enumerate(NAMES)
+        _save(folder / f"{name}.csv", _series(days, i, opening=opening))
+        for i, name in enumerate(NAMES)
     )
     digest = None
     if news:
@@ -74,7 +78,7 @@ def make_fixture(
             events.append(item.wire())
         digest = _save(folder / "events.json", encode(events))
     plan = Plan(
-        version="selection-execution-1",
+        version="selection-opening-1" if opening else "selection-execution-1",
         source="fixture",
         backend=backend,
         symbols=NAMES,
@@ -92,4 +96,8 @@ def make_fixture(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    print(make_fixture(parser.parse_args().destination))
+    parser.add_argument(
+        "--opening", action="store_true", help="Include the longer opening study"
+    )
+    args = parser.parse_args()
+    print(make_fixture(args.destination, opening=args.opening))

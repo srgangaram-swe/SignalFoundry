@@ -106,6 +106,7 @@ export function policyFixture({ news = true, count = 2 } = {}): PolicyReport {
     symbols: ["AAA", "BBB", "CCC"],
     days,
     missing_minutes: 1,
+    opening: null,
     hindsight: days.map((_, i) => (i === days.length - 1 ? null : 14.2)),
     events: news ? 5 : null,
     scored: news ? 3 : null,

@@ -58,6 +58,11 @@ def main(argv: list[str] | None = None) -> int:
     serve = commands.add_parser("serve", help="Serve only http://127.0.0.1:8765")
     serve.add_argument("--port", type=int, default=8765)
     serve.add_argument(
+        "--policy-history",
+        type=Path,
+        help="Verified saved windows for this offline policy comparison",
+    )
+    serve.add_argument(
         "--nexus", action="store_true", help="Mount the verified local Nexus build"
     )
     serve.add_argument(
@@ -320,6 +325,10 @@ def main(argv: list[str] | None = None) -> int:
                 if args.nexus
                 else None
             )
+            if args.policy_history and not args.policy_plan:
+                raise FoundryError(
+                    "policy_mode", "Open saved results alongside their --policy-plan."
+                )
             if args.monitor_account and args.policy_plan:
                 raise FoundryError(
                     "policy_mode", "A policy study cannot monitor an account."
@@ -338,7 +347,9 @@ def main(argv: list[str] | None = None) -> int:
                     factory,
                     monitor=monitor,
                     policy_lab=(
-                        PolicyLab(args.root, args.state, args.policy_plan)
+                        PolicyLab(
+                            args.root, args.state, args.policy_plan, args.policy_history
+                        )
                         if args.policy_plan
                         else None
                     ),

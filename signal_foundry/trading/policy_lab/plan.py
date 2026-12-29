@@ -39,7 +39,7 @@ def validate_days(days: tuple[str, ...]) -> None:
 
 
 class Plan(Record):
-    version: Literal["selection-execution-1"]
+    version: Literal["selection-execution-1", "selection-opening-1"]
     source: Source
     backend: Backend
     symbols: tuple[Symbol, ...] = Field(min_length=3, max_length=15)
@@ -52,6 +52,11 @@ class Plan(Record):
     @model_validator(mode="after")
     def consistent(self) -> Self:
         validate_days(self.days)
+        if (
+            self.version == "selection-opening-1"
+            and len(self.days) - self.test_days != 20
+        ):
+            raise ValueError("Opening comparisons require twenty prior sessions")
         if not 8 <= len(self.days) - self.test_days <= 20:
             raise ValueError(
                 "Supply 8 to 20 complete historical sessions before testing"

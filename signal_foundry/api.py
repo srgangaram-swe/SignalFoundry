@@ -36,6 +36,7 @@ from signal_foundry.nexus import NexusBundle, mount
 from signal_foundry.trading.backtest import BacktestRequest, Tape
 from signal_foundry.trading.models import PaperStatus
 from signal_foundry.trading.policy_lab.contracts import PolicyReport
+from signal_foundry.trading.policy_lab.history import PolicyHistory
 from signal_foundry.trading.policy_lab.service import PolicyLab, PolicyRequest
 from signal_foundry.trading.rehearsal import ReplayView
 from signal_foundry.trading.rolling.contracts import RollingReport
@@ -164,6 +165,20 @@ def create_app(
                 "paper_unavailable", "Select a historical or paper profile.", 409
             )
         return service
+
+    @app.get(
+        "/api/v1/policy-history",
+        response_model=PolicyHistory,
+        operation_id="policy_history",
+    )
+    def policy_history() -> PolicyHistory:
+        if policy_lab is None or policy_lab.history is None:
+            raise FoundryError(
+                "history_missing",
+                "Start the offline desk with a verified --policy-history file.",
+                409,
+            )
+        return policy_lab.history
 
     @app.post("/api/v1/policies", response_model=PolicyReport, operation_id="policies")
     def compare_policies(selection: PolicyRequest) -> PolicyReport:
