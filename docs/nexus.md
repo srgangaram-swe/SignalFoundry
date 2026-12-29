@@ -9,6 +9,10 @@ See the [operator guide](operator-workstation.md) for the daily leaderboard,
 five-model intraday replay, optional read-only account view and capital review.
 The [return study](return-study.md) explains the historical evidence shown here.
 
+[Policy Lab](policy-lab.md) gives the workstation its own historical
+comparison mode. Start with the small synthetic panel to test the workflow
+without credentials or market history.
+
 ## Launch from a full clone
 
 Follow the root README's three locked Python environment installations and two

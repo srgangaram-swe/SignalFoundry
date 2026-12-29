@@ -8,6 +8,10 @@ campaign is supplied by this release. The diagnostic report always says `NO_GO`.
 For historical training with no account or keys, start with the
 [offline minute study](intraday.md). These two modes cannot share a server.
 
+For a test without credentials, run the [offline recovery drill](paper-drill.md).
+It checks partial fills, a missing receipt, restart and reconciliation in
+a disposable directory. It adds no sessions to your paper campaign.
+
 ## Setup and account binding
 
 Prepare the root and AlphaForge locked environments as described in the README.
@@ -216,6 +220,8 @@ delay and coverage separately. This precaution cannot reconstruct earlier
 article versions or the original delivery time. Keep raw pages private
 under your data agreement. The order worker cannot use these records as
 authorization. A stop prevents further collection in that journal.
+See the [offline event format and scoring rules](policy-lab.md#news-and-sentiment)
+before preparing a separate research panel.
 
 ## Train and preview without submitting
 

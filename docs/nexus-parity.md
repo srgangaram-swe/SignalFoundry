@@ -27,6 +27,7 @@ acceptance. No confirmed broker run or live order authority is implied.
 | Regime performance, stress, capacity, holdings and concentration | Nexus evidence tables; original Risk & Regimes tab | Real-worker evidence; capacity is a proxy |
 | Latest-run artifacts, deflated Sharpe, PBO and detailed fills | Retained AlphaForge dashboard | Exact source tree and dashboard tests; not all projected by API v1 |
 | Simulated paper orders and execution/native core | Original AlphaForge CLI/dashboard/core | Exact source and historical qualification; no real brokerage |
+| Stock selection, news and entry timing | [Policy Lab](policy-lab.md) at #policies | CLI and HTTP replay, fill accounting, forecast checks, browser regressions and after-the-fact ceiling |
 | Concrete Alpaca paper/data lifecycle | Optional root CLI and Nexus Paper operations | Additive fixed-host adapter, focused fixture/worker/HTTP tests; actual broker acceptance remains pending |
 | Five-minute return training and preview | CLI study, paper train/preview, and Nexus intraday view | [Historical reference](intraday.md), full-session holdout, numerical cross-check and fixture-only quote inference. No order authority |
 | Signalattice liveness, readiness and degraded states | Retained `/console` | 82 console boundary/integration/HTTP tests |

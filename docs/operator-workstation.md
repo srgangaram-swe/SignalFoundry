@@ -5,6 +5,19 @@ cash and holding, and practice an order without an Alpaca account. **Live orders
 are disabled. Authorized capital is $0.** The workstation never starts a trading
 session when it opens.
 
+## Run a stock selection and execution comparison
+
+Open [Policy Lab](policy-lab.md#run-the-example) with a frozen panel. Select
+**Run comparison** once. Read the stock ranking, then the daily ceiling to see
+how much the one-share rule permits even with hindsight. Switch to **Entry
+timing** to compare the same purchases. **Forecast quality** shows the error
+of predicting no change and the effect of including news when available.
+Running this desk excludes both account monitoring and paper controls.
+
+For a disconnected practice session, run the [paper recovery drill](paper-drill.md).
+It drops a synthetic receipt, restarts the client and checks cash and inventory.
+It requires neither a browser nor a login.
+
 ## Inspect the comparisons
 
 Open [Recorded results](http://127.0.0.1:8765/nexus#results) on a running

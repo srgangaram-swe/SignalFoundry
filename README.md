@@ -26,11 +26,21 @@ or [check the original results](docs/return-study.md).
 counts 2% and 5% days separately. It also shows how an intraday result
 changes at twice the cost or without the best day. [See a four-day example](docs/return-study.md#how-to-read-the-two-goals).
 
+**Can better timing rescue a losing strategy?** [Policy Lab](docs/policy-lab.md)
+holds the stock, quantity and sale time fixed. It compares buying immediately,
+waiting two minutes, Q-learning and proximal policy optimization. In the
+[synthetic example](docs/evidence/workstation/policy.png), both learned
+schedules cut purchase costs. All four schedules still lost money. A separate
+hindsight check asks whether the one-share schedule could reach the daily
+target with advance knowledge of every sale price.
+
 ## Choose a workspace
 
 | Goal | Start here | What can happen |
 | --- | --- | --- |
 | Compare XGBoost, neural networks and trading rules | [Recorded results](docs/paired-research.md) | Inspect costs, forecast errors and held-out results from historical runs |
+| Compare stock rankings, news and execution | [Policy Lab](docs/policy-lab.md#run-the-example) | Offline bagging, boosting, Q-learning, PPO and a check on the daily goal |
+| Practice recovery after a missing receipt | [Paper drill](docs/paper-drill.md) | Two isolated processes replay fills and reconcile cash with a local venue |
 | Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
 | Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
 | Watch positions and profit or loss | [Account monitor](docs/operator-workstation.md#watch-one-account) | Opt-in, read-only display for one account |
@@ -118,6 +128,37 @@ classDiagram
     RollingReport --> LedgerAudit : reconcile balances
 ```
 
+### Stock selection and entry timing
+
+```mermaid
+classDiagram
+    direction TB
+    class PolicyLab {
+        +compare()
+    }
+    class PolicyReport {
+        +verify()
+    }
+    CLI --> PolicyLab
+    LocalAPI --> PolicyLab : empty request
+    PolicyLab --> Runner : pinned plan
+    Runner --> PolicyWorker : isolated process
+    PolicyWorker --> Grid : prior bars and delayed events
+    Grid --> StockRanking : settled returns
+    Grid --> Timing : past purchase costs
+    StockRanking --> Book : one share or cash
+    Timing --> Book : delay only
+    Book --> PolicyReport : dollar ledger
+    PolicyWorker --> Feasibility : after simulation
+    Feasibility --> PolicyReport : hindsight bound
+    PolicyLab --> PolicyReport : verify on return
+```
+
+The historical news reader uses a separate, disabled profile. The
+[offline scorer](foundry_build/policy_text.py) needs local model files
+and no credentials. Only numerical event records enter the comparison.
+The workstation cannot route a stock pick or change the study file.
+
 ### Paper controls and account monitoring
 
 ```mermaid
@@ -158,6 +199,9 @@ classDiagram
 
 ### Capital review and terminal practice
 
+The manual ticket drill and the offline paper drill use separate simulations.
+Neither can submit an order to an account.
+
 ```mermaid
 classDiagram
     direction TB
@@ -165,6 +209,9 @@ classDiagram
     CLI --> CapitalReview
     CapitalReview --> Runner : verify checklist
     CLI --> Drill : fictional account
+    PaperDrill --> DrillJournal : private temporary state
+    PaperDrill --> Engine : restart and reconcile
+    PaperDrill --> LocalVenue : synthetic receipts
     Drill --> Book : journal and stop
     Drill --> SimulatedVenue : local receipt
     Drill --> Ticket : confirm once

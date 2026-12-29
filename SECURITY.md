@@ -138,6 +138,31 @@ Keep those reports local. Public examples contain only reviewed aggregates,
 hashes and synthetic fixtures. Never submit broker payloads, individual
 quotes, screenshots of a connected account or local state in a bug report.
 
+## Offline comparison and incident rehearsal
+
+The [policy study](docs/policy-lab.md) runs on one local plan. Only the
+operator can select it at process startup. This mode excludes all paper
+profiles and account monitors. The browser sends an empty JSON object.
+Only one comparison runs at a time. The numerical process receives an
+allowlist of settings without account authority. It checks the study
+identity and the digest of each input before use. The parent checks the
+build, requested dates and symbols, fit limits, dollar arithmetic and
+the identities of matched purchases. A missing price can invalidate a
+method. A failed contract invalidates the report.
+
+The local response includes simulated prices, symbols, dates and results.
+Treat it as private under the data license. Keep panels in owner-only
+directories. Never share an authenticated provider response, an unreviewed
+model or an account snapshot. The optional scoring step runs separately
+with pinned model bytes and no credentials. The runner accepts numerical
+records only. A checksum cannot establish the quality or origin of an
+operator-supplied file. Closing the page cannot recall a running fit.
+
+The [paper drill](docs/paper-drill.md) uses temporary databases, a local
+venue and two restricted workers. No API route starts it. The socket
+and subprocess guard catches mistakes in trusted code. It cannot contain
+a malicious interpreter or a compromised local dependency.
+
 ## Threats and remaining limitations
 
 | Threat | Enforced boundary | Residual limit |
@@ -146,7 +171,7 @@ quotes, screenshots of a connected account or local state in a bug report.
 | Malformed or excessive work | Strict finite contracts, bounded bodies/depth, worker/HTTP/queue/retention ceilings | Resource sampling can overshoot |
 | Path or command injection | Operator-selected non-symlink bundle root, content IDs, fixed executable vectors, no shell | The trusted owner can replace local source/executables |
 | Duplicate, cancelled or interrupted publication | Idempotency, serialized transitions, transactional SQLite artifact/hash/audit, restart failure | Local durability is not distributed consensus |
-| Accidental disclosure | Aggregate-only evidence, bounded projections, no secret fields, sanitized errors and source logs | Dataset IDs and instrument metadata are visible to the local operator |
+| Accidental disclosure | Bounded projections, no secret fields, sanitized errors and source logs | The operator can see dataset IDs, instrument metadata and simulated prices |
 
 The supported launcher binds only 127.0.0.1, with one process and proxy-header trust
 disabled. Do not expose it through forwarding or a reverse proxy. Remote access
