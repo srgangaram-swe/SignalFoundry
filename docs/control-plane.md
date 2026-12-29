@@ -45,10 +45,18 @@ for exact field names, nulls, bounds and types.
 | --- | --- | --- |
 | GET /api/v1/daily-leaderboard | None | At most eight verified completed jobs, grouped by data, calendar, build and all non-model settings. Returns are fractions. |
 | POST /api/v1/backtests | A configured symbol and frozen artifact digest | Five aligned paths, fill indices, marks and daily returns. Daily pct is in percent. Requires a trained profile. |
+| POST /api/v1/rolling | A symbol and frozen artifact digest from an offline study | Refit 5 and 30 minute models. Returns a checked calendar, matrices, support bands, forecasts, model versions, trade paths, unavailable learners and cost diagnostics. Values ending in bps use basis points. |
 | GET /api/v1/capital-review | None | A seventeen-item status for the configured study or paper profile. No mutable approval fields. |
 | POST /api/v1/portfolio | An empty JSON object | Disconnected by default. An explicit monitor may return a private read-only snapshot. Missing P&L is null. |
 
-Backtests and capital checks share one non-blocking slot. A concurrent request
+The [rolling comparison](paired-research.md) reopens only operator-configured
+inputs in an isolated AlphaForge worker. HTTP clients cannot choose a path,
+library, override, fee or account. A profile, alignment or identity conflict
+returns 409. Extra fields return 422. Invalid worker output fails validation
+before display. Keep the response private. Recorded results in Nexus come from
+two approved summary files packaged with the UI and require no worker.
+
+Backtests, rolling fits and capital checks share one slot. A concurrent request
 can return 429. The monitor rejects concurrent reads and bounds calls across
 tabs. Never retry an uncertain paper operation as a workaround. A missing
 daily reference on an older job stays unavailable. Malformed or incomplete

@@ -36,15 +36,20 @@ PAIRS = 16
 Vector = NDArray[np.float64]
 
 
-def paired_interval(values: Vector) -> list[float]:
+def paired_interval(values: Vector, comparisons: int = PAIRS) -> list[float]:
     """Paired mean difference, circular block bootstrap, in basis points.
 
     Use the same start indices for each same-length series. Generate block
     sums via a doubled prefix, keeping simulations bounded to 10,000 by 104.
-    The percentile limits include a Bonferroni correction over 16 rows.
+    Apply the Bonferroni correction over the specified comparisons.
     """
     n = len(values)
-    if n < BLOCK or n > 2048 or not np.isfinite(values).all():
+    if (
+        n < BLOCK
+        or n > 2048
+        or not np.isfinite(values).all()
+        or not 1 <= comparisons <= 32
+    ):
         raise ValueError("Expected complete, finite matched sessions")
     rng = np.random.default_rng(SEED)
     whole, rem = divmod(n, BLOCK)
@@ -53,7 +58,7 @@ def paired_interval(values: Vector) -> list[float]:
     ends = rng.integers(0, n, size=DRAWS)
     sums = (prefix[starts + BLOCK] - prefix[starts]).sum(axis=1)
     sums += prefix[ends + rem] - prefix[ends]
-    tail = 0.025 / PAIRS
+    tail = 0.025 / comparisons
     bounds = np.quantile(sums / n, [tail, 1 - tail])
     return [round(10000 * float(x), 6) for x in (bounds[0], values.mean(), bounds[1])]
 
@@ -105,6 +110,13 @@ def metrics(
 ) -> dict[str, Any]:
     """Return scalar portfolio and fit diagnostics for one verified comparison."""
     check_profile(report.request)
+    return portfolio_metrics(report, score, passive, PAIRS)
+
+
+def portfolio_metrics(
+    report: ResearchEvidence, score: DailyScore, passive: DailyScore, comparisons: int
+) -> dict[str, Any]:
+    """Summarize the matched equity and diagnostics after checking a profile."""
     tables = {table.name: table for table in report.tables}
     active = changes(tables["equity_" + score.model], score)
     hold = changes(tables["passive_reference"], passive)
@@ -132,7 +144,7 @@ def metrics(
         p05_daily=float(np.quantile(active, 0.05)),
         median_daily=float(np.median(active)),
         mean_daily=float(active.mean()),
-        vs_hold_bps=paired_interval(active - hold),
+        vs_hold_bps=paired_interval(active - hold, comparisons),
         folds=len(fits),
         training_warnings=sum(
             int(float(str(row[fields.index("training_warning_count")] or 0)))

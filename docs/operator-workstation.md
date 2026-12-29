@@ -5,6 +5,16 @@ cash and holding, and practice an order without an Alpaca account. **Live orders
 are disabled. Authorized capital is $0.** The workstation never starts a trading
 session when it opens.
 
+## Inspect the comparisons
+
+Open [Recorded results](http://127.0.0.1:8765/nexus#results) on a running
+Nexus instance. Those numbers ship with the build. You can inspect the
+[frozen samples](paired-research.md) without market files or model libraries.
+Start with the ten new stocks, select Q-learning and move **Cost per side**
+from 10 to 20 basis points. The graph reprices the original trades. The
+table keeps the original charges. Changing this slider cannot place an
+order, retrain a policy or change a saved experiment.
+
 ## Run a daily backtest
 
 Install the three locked Python environments, establish the package contexts
@@ -47,6 +57,38 @@ costs. The basket exits with the matched group. It skips active rebalancing and
 model target controls, so its risk can differ. Older jobs can lack this series.
 The gap to holding uses percentage points over the entire period. The 5% column
 counts individual sessions. A four-year gain of 5% would be a different result.
+
+The [optional worker setup](paired-research.md#reproduce-the-comparisons)
+adds XGBoost and CatBoost. Select one in **Daily backtests**. The study
+presets use 48 rounds for boosting and 24 trees for the forest models.
+Review the parameters and the portfolio rule in the draft before running.
+Use separate state directories to compare more than eight completed jobs.
+
+## Run rolling models
+
+1. Configure a [minute study](intraday.md#run-on-your-own-data) with three
+   symbols. Each needs a positive-volume bar for every regular minute on
+   the same exchange calendar. Use a 20-minute window, at least four
+   training sessions and one to six later sessions, up to 15 total.
+2. Choose **Train and evaluate**. After a successful run, open
+   [Rolling models](http://127.0.0.1:8765/nexus#rolling), select a ticker
+   and click **Run rolling study**. This runs a new comparison on your
+   local files. It takes a few seconds on the reference machine.
+3. Use **Play** or the left and right arrow keys on the slider. Every five
+   seconds the replay advances to the next historical forecast. Look at the
+   range and the two peer weights first. Open **Inspect the forecast** to
+   see when the fit stopped using data. The early time on the chart is a
+   market timestamp, separate from the replay speed.
+4. Compare stock-only forecasts with peer forecasts for the same horizon.
+   Select **End** for complete errors, net results and the individual fills.
+   A strategy can have a forecast on every row and never qualify to trade.
+   Change the ticker to start another comparison.
+
+The workers require 96 already settled training examples per horizon. A
+short session, missing bar or stale artifact can stop a fit. Check the
+calendar and hashes before starting over in a separate state directory.
+A missing optional learner is listed as unavailable. There is no substitute
+fit. The rolling view requires an offline profile and has no broker mode.
 
 ## Replay a session
 

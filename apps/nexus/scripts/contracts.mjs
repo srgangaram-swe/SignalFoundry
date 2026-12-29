@@ -22,6 +22,7 @@ const names = [
   "PaperResult",
   "ReplayView",
   "Tape",
+  "RollingReport",
   "Review",
   "Portfolio",
   "DailyBoard",

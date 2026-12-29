@@ -40,6 +40,12 @@ def dispatch(source: str, operation: str, payload: dict[str, Any], root: Path) -
         if operation == "validate" and bundles is not None:
             return inspect_bundle(bundles, payload["bundle_id"]).model_dump(mode="json")
     elif source == "alphaforge":
+        if operation == "rolling-study":
+            from signal_foundry.trading.rolling.contracts import RollingWork
+            from signal_foundry.trading.rolling.engine import compare
+
+            work = RollingWork.model_validate(payload["request"])
+            return compare(root, work).wire()
         if operation == "capital-review":
             from signal_foundry.worker_qualification import readiness
 

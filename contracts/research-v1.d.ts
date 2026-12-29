@@ -247,6 +247,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rolling": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rolling Models */
+        post: operations["rolling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/validate": {
         parameters: {
             query?: never;
@@ -647,6 +664,20 @@ export interface components {
             /** Opened */
             opened: number;
         };
+        /** DecisionRule */
+        DecisionRule: {
+            /**
+             * Exit Rule
+             * @enum {string}
+             */
+            exit_rule: "recheck" | "band";
+            /**
+             * Features
+             * @enum {string}
+             */
+            features: "own" | "peers";
+            path: components["schemas"]["MarkedPath"];
+        };
         /** Desk */
         Desk: {
             /** Account Bound */
@@ -670,6 +701,43 @@ export interface components {
              */
             rule: "momentum" | "mean_reversion";
         };
+        /**
+         * EnsemblePoint
+         * @description Fixed order in each prediction vector is Ridge, forest, boosting.
+         */
+        EnsemblePoint: {
+            /** Actual Bps */
+            actual_bps: number;
+            /** Opened */
+            opened: number;
+            /** Own */
+            own: number[];
+            /** Peers */
+            peers: number[];
+        };
+        /** EnsembleRefit */
+        EnsembleRefit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Count */
+            count: number;
+            /** First */
+            first: number;
+            /** Own Training Mae */
+            own_training_mae: number;
+            /** Peer Training Mae */
+            peer_training_mae: number;
+            /**
+             * Trained Through
+             * Format: date-time
+             */
+            trained_through: string;
+            /** Training Points */
+            training_points: number;
+        };
         /** EvidenceTable */
         EvidenceTable: {
             /** Columns */
@@ -682,6 +750,26 @@ export interface components {
             rows: (string | number | boolean | null)[][];
             /** Total Rows */
             total_rows: number;
+        };
+        /** Experiment */
+        Experiment: {
+            /**
+             * Features
+             * @enum {string}
+             */
+            features: "own" | "peers";
+            /** Forecasts Bps */
+            forecasts_bps: number[] | null;
+            /** Long Targets */
+            long_targets: boolean[];
+            /**
+             * Model
+             * @enum {string}
+             */
+            model: "momentum" | "neural" | "histogram" | "q_learning" | "xgboost" | "catboost";
+            path: components["schemas"]["MarkedPath"];
+            /** Training Mae Bps */
+            training_mae_bps: number[] | null;
         };
         /** Fold */
         Fold: {
@@ -840,6 +928,28 @@ export interface components {
              */
             quote_age_seconds: number;
         };
+        /**
+         * MarkedPath
+         * @description One reconciled price path. Never re-use result identities as order inputs.
+         */
+        MarkedPath: {
+            /** Budget Blocks */
+            budget_blocks: number;
+            /** Costs */
+            costs: number;
+            /** Daily */
+            daily: components["schemas"]["SessionReturn"][];
+            /** Deals */
+            deals: components["schemas"]["Deal"][];
+            /** Decisions */
+            decisions: number;
+            /** Drawdown */
+            drawdown: number;
+            /** Size Blocks */
+            size_blocks: number;
+            /** Values */
+            values: number[];
+        };
         /** ModelChoice */
         ModelChoice: {
             /**
@@ -852,6 +962,42 @@ export interface components {
              * @default []
              */
             parameters: components["schemas"]["Parameter"][];
+        };
+        /** Observation */
+        Observation: {
+            /** Actual Bps */
+            actual_bps: number;
+            /** Correlation */
+            correlation: number[][];
+            /** Cov Bps2 */
+            cov_bps2: number[][];
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Opened */
+            opened: number;
+            /** Pairs */
+            pairs: number;
+            /** Peer Move Bps */
+            peer_move_bps: number;
+            /** Peer Weights */
+            peer_weights: [
+                number,
+                number
+            ];
+            /** Previous High */
+            previous_high: number;
+            /** Previous Low */
+            previous_low: number;
+            /** Reference */
+            reference: number;
+            /** Resistance */
+            resistance: number;
+            /** Support */
+            support: number;
+            /** Trailing Bps */
+            trailing_bps: number[];
         };
         /** OrderView */
         OrderView: {
@@ -1148,6 +1294,41 @@ export interface components {
             /** Symbol */
             symbol: string;
         };
+        /** Refit */
+        Refit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Constant Target */
+            constant_target: boolean;
+            /** Count */
+            count: number;
+            /** First */
+            first: number;
+            /** Neural Loss */
+            neural_loss: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Q Change Bps */
+            q_change_bps: [
+                number,
+                number
+            ];
+            /** Support Vectors */
+            support_vectors: number;
+            /**
+             * Trained Through
+             * Format: date-time
+             */
+            trained_through: string;
+            /** Training Points */
+            training_points: number;
+        };
         /**
          * Rehearsal
          * @description Independent simulations, separate from both the forecast and broker ledger.
@@ -1418,6 +1599,67 @@ export interface components {
              */
             turnover_cap: number;
         };
+        /** RollingReport */
+        RollingReport: {
+            /** Artifact */
+            artifact: string;
+            /** Backends */
+            backends: string[];
+            /** Blocks */
+            blocks: components["schemas"]["Refit"][];
+            /** Build */
+            build: string;
+            /** Dates */
+            dates: components["schemas"]["DateMark"][];
+            /**
+             * Environment
+             * @default offline-walk-forward
+             * @constant
+             */
+            environment: "offline-walk-forward";
+            /** Experiments */
+            experiments: components["schemas"]["Experiment"][];
+            /** Fee Bps */
+            fee_bps: number;
+            /** Hurdle Bps */
+            hurdle_bps: number;
+            /**
+             * Live Authorized
+             * @default false
+             * @constant
+             */
+            live_authorized: false;
+            longer: components["schemas"]["ThirtyMinutes"];
+            /** Peers */
+            peers: [
+                string,
+                string
+            ];
+            /** Points */
+            points: components["schemas"]["Observation"][];
+            /** Prices */
+            prices: number[];
+            /**
+             * Seed
+             * @default 42
+             * @constant
+             */
+            seed: 42;
+            /** Starting Equity */
+            starting_equity: number;
+            /** Symbol */
+            symbol: string;
+            /** Times */
+            times: string[];
+            /** Unavailable */
+            unavailable: ("xgboost" | "catboost")[];
+            /**
+             * Version
+             * @default rolling-1
+             * @constant
+             */
+            version: "rolling-1";
+        };
         /**
          * RoundTrip
          * @description A derived result only. Raw bars and account fields remain private.
@@ -1683,6 +1925,15 @@ export interface components {
             times: string[];
             /** Window */
             window: number;
+        };
+        /** ThirtyMinutes */
+        ThirtyMinutes: {
+            /** Blocks */
+            blocks: components["schemas"]["EnsembleRefit"][];
+            /** Points */
+            points: components["schemas"]["EnsemblePoint"][];
+            /** Policies */
+            policies: components["schemas"]["DecisionRule"][];
         };
         /** Validation */
         Validation: {
@@ -3863,6 +4114,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Insufficient Storage */
+            507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rolling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BacktestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollingReport"];
                 };
             };
             /** @description Bad Request */

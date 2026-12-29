@@ -8,6 +8,11 @@ The same run saves a [separate rule rehearsal](trading-desk.md).
 It answers a different question. A fixed rule can enter even when the
 model forecasts no return large enough to cover its cost threshold.
 
+After training a profile with three synchronized symbols, try
+[Rolling models](operator-workstation.md#run-rolling-models) to compare
+boosted trees, a neural network, support bands and trading policies on
+later observations. The fixed fit below remains the starting point.
+
 ## Run on your own data
 
 Complete the [checkout and Nexus build](../README.md#verify-a-checkout).

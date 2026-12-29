@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { ApiError, type DailyBoard, type ResearchClient } from "./api";
 import { REFRESH_MS } from "./performance";
 
+import { titleFor as label } from "./modelNames";
+
 const rate = (fraction: number) => (fraction * 100).toFixed(2) + "%";
-const label = (name: string) => name.replaceAll("_", " ");
 const strategy = (name: string) =>
   name === "long_only_topk"
     ? "Long only · top five"
@@ -152,7 +153,7 @@ function Rankings({
                           disabled={locked}
                           aria-label={
                             "Use settings for " +
-                            label(s.model) +
+                            s.model +
                             " run " +
                             s.job_id.slice(0, 8)
                           }

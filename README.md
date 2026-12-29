@@ -15,17 +15,19 @@ Portfolio can read a single explicitly selected Alpaca account. Paper orders
 still require a separate qualified campaign. Live routing is disabled and the
 authorized capital is zero.
 
-Would a model have earned 5% in a day? None of the runs below did. The strongest
-daily Ridge configuration earned 42.07% across 1,057 historical sessions.
-Holding the same starting universe in equal weights earned 52.68%. In a
-separate four-day intraday test, trading less cut costs but cash still won.
-[See the evidence and limitations](docs/return-study.md) before interpreting
-either comparison.
+**Did more complex models pay for themselves?** XGBoost led the long/short
+test, but its estimated advantage over Ridge was uncertain. In a separate
+four-day test on ten stocks, adding peers to a learned policy earned an
+extra \$1.03 before costs. The extra trades cost \$1.33. None of our models
+earned 5% in a day. [Explore the comparisons](docs/paired-research.md)
+or [check how we counted daily returns](docs/return-study.md).
 
 ## Choose a workspace
 
 | Goal | Start here | What can happen |
 | --- | --- | --- |
+| Compare XGBoost, neural networks and trading rules | [Recorded results](docs/paired-research.md) | Inspect costs, forecast errors and held-out results from historical runs |
+| Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
 | Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
 | Watch positions and profit or loss | [Account monitor](docs/operator-workstation.md#watch-one-account) | Opt-in, read-only display for one account |
 | Practice manual order confirmation | [Order rehearsal](docs/operator-workstation.md#practice-one-order) | A local fictional venue and an audit trail |
@@ -79,6 +81,7 @@ classDiagram
     class LocalAPI {
         +paper_status()
         +compare_models()
+        +rolling_models()
         +paper_rehearsal()
     }
     LocalAPI --> StudyService
@@ -95,6 +98,17 @@ classDiagram
     Backtest --> Rehearsal : entry and exit rules
     Backtest --> SessionReturns : marks and fills
     Rehearsal --> Sizing : limits
+    Nexus --> LocalAPI : symbol and artifact
+    Nexus --> RecordedResults : frozen aggregates
+    StudyService --> RollingWorker : offline profile
+    RollingWorker --> Backtest : verify history
+    RollingWorker --> AlignedGrid : three price series
+    AlignedGrid --> RollingFits : earlier labels
+    RollingFits --> TradeLedger : simulated targets
+    RollingFits --> SupportBands : calibrated ranges
+    TradeLedger --> RollingReport : marks and fills
+    SupportBands --> RollingReport
+    RollingReport --> LedgerAudit : reconcile balances
 ```
 
 ### Paper controls and account monitoring
@@ -213,7 +227,16 @@ and [security boundaries](SECURITY.md).
 
 ## Research and engineering evidence
 
-[Daily model results](docs/evidence/workstation/daily.json) include all 16
+[Rolling research](docs/paired-research.md) compares forecasts on 19 symbols,
+shows when an SVM band missed the next move and checks what each strategy
+kept after costs. The same study compares six daily learners and two controls
+under two portfolio rules. The [minute](docs/evidence/workstation/rolling.json)
+and [daily](docs/evidence/workstation/boosted.json) summaries power the
+workstation's Recorded results screen.
+
+![Five and thirty minute forecasts versus no change, with a fee sensitivity graph](docs/evidence/workstation/rolling.png)
+
+[Earlier daily model results](docs/evidence/workstation/daily.json) include all 16
 model and baseline comparisons. Each schedule uses a passive reference with
 matching dates and execution costs. These data end in 2018.
 

@@ -6,6 +6,11 @@ The best daily model result was 3.71%. In the separate intraday study the
 best model-day was 0.0303%. These are historical simulations. We used
 no credentials, broker orders or real capital.
 
+This page covers the original schedules and fixed intraday rules. The
+[follow-up study](paired-research.md) tests boosted trees, rolling fits,
+peer effects and a learned trading policy on additional names. It reports
+those samples separately.
+
 ## Was a daily model better than holding the stocks?
 
 A long-only Ridge run finished 42.07% above its starting value. Buying the

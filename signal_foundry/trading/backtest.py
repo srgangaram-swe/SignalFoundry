@@ -69,8 +69,9 @@ class Deal(Record):
     cumulative: FiniteFloat
 
 
-class Run(Record):
-    model: Model
+class MarkedPath(Record):
+    """One reconciled price path. Never re-use result identities as order inputs."""
+
     decisions: int = Field(ge=0, le=20000)
     size_blocks: int = Field(ge=0, le=20000)
     budget_blocks: int = Field(ge=0, le=20000)
@@ -79,6 +80,10 @@ class Run(Record):
     costs: FiniteFloat = Field(ge=0)
     drawdown: FiniteFloat = Field(le=0)
     daily: tuple[SessionReturn, ...] = Field(min_length=1, max_length=366)
+
+
+class Run(MarkedPath):
+    model: Model
 
 
 class Tape(Record):
@@ -154,6 +159,23 @@ def _run(
     budget: int,
     frames: tuple[DateMark, ...],
 ) -> Run:
+    marked = mark_path(
+        trades, times, prices, limits, fee, decisions, size, budget, frames
+    )
+    return Run(model=model, **marked.model_dump())
+
+
+def mark_path(
+    trades: tuple[RoundTrip, ...],
+    times: dict[datetime, int],
+    prices: tuple[Decimal, ...],
+    limits: Limits,
+    fee: Decimal,
+    decisions: int,
+    size: int,
+    budget: int,
+    frames: tuple[DateMark, ...],
+) -> MarkedPath:
     """Mark every minute with entry cost accrued. Charge exit cost only on exit."""
     qty = limits.quantity
     net = costs = peak = drawdown = ZERO
@@ -195,8 +217,7 @@ def _run(
             )
         )
     values.extend([float(net)] * (len(prices) - len(values)))
-    return Run(
-        model=model,
+    return MarkedPath(
         deals=tuple(deals),
         values=tuple(values),
         costs=float(costs),

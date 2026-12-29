@@ -101,6 +101,14 @@ further submissions. The journal detects inconsistencies without protecting
 against a privileged attacker who can replace the program and rewrite storage.
 Preserve the original build and journal for reconciliation after any outage.
 
+Rolling analysis accepts only a known symbol and artifact identifier with
+an offline profile. The isolated worker rechecks the study and minute
+digests, enforces a common clock and uses a fixed set of learners. No model
+files, arbitrary imports or broker session come from the client. The parent
+checks the report identity and reprices the trades. Reject a mismatch and
+retain the original directory for investigation. Optional native libraries
+share the worker's trust boundary. Use only the reviewed locked versions.
+
 The daily and minute reports contain private derived market information.
 Keep those reports local. Public examples contain only reviewed aggregates,
 hashes and synthetic fixtures. Never submit broker payloads, individual

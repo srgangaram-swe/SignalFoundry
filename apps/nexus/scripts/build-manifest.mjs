@@ -57,6 +57,9 @@ for (const path of [
   ...files(resolve(root, "scripts")),
   resolve(root, "index.html"),
   resolve(root, "vite.config.ts"),
+  // The two reviewed aggregates ship inside Recorded results.
+  resolve(root, "../../docs/evidence/workstation/boosted.json"),
+  resolve(root, "../../docs/evidence/workstation/rolling.json"),
 ].sort()) {
   source.update(relative(root, path) + "\0");
   source.update(readFileSync(path));

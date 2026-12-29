@@ -104,3 +104,65 @@ test("replay, monitor and capital review stay distinct at both widths", async ({
   }
   expect(selected).toEqual(["AAA", "BBB", "BBB", "AAA", "BBB", "BBB"]);
 });
+
+test("paired forecasts, cost sensitivity and keyboard replay stay accessible", async ({
+  page,
+}) => {
+  const { sample } = await import("../tests/rollingFixture");
+  let fits = 0;
+  await page.route("**/api/v1/catalog", (route) =>
+    route.fulfill({ json: catalog }),
+  );
+  await page.route("**/api/v1/jobs", (route) =>
+    route.fulfill({ json: { schema_version: "1.0.0", jobs: [] } }),
+  );
+  await page.route("**/api/v1/paper", (route) =>
+    route.fulfill({ json: trained }),
+  );
+  await page.route("**/api/v1/rolling", async (route) => {
+    expect(route.request().method()).toEqual("POST");
+    expect(route.request().postDataJSON()).toEqual({
+      symbol: sample.symbol,
+      artifact: sample.artifact,
+    });
+    fits++;
+    await route.fulfill({ json: sample });
+  });
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: true });
+  for (const width of [1440, 390]) {
+    await page.goto("about:blank");
+    await page.setViewportSize({ width, height: 970 });
+    await page.goto("/nexus#results");
+    await expect(page.getByText("What survives trading costs?")).toBeVisible();
+    if (width === 390) await button("Light theme").click();
+    const cost = page.getByRole("slider", {
+      name: "Cost per side in basis points",
+    });
+    await cost.focus();
+    await page.keyboard.press("End");
+    await expect(cost).toHaveValue("30");
+    await accessible(page, width);
+    await button("Daily · 12 runs").click();
+    await expect(page.getByText("3.95%")).toBeVisible();
+    await accessible(page, width);
+    await button("Run a new comparison →").click();
+    await button("Run rolling study").focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("What each model earned")).toBeVisible();
+    await button("Covariance").click();
+    await page.getByText("Trades and daily returns", { exact: true }).click();
+    await page.getByText(/Inspect the forecast/).click();
+    await accessible(page, width);
+    await button("30 min · Ensemble").click();
+    const slider = page.getByRole("slider", { name: "Forecast replay" });
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect(page.getByText(/Current range pending/)).toBeVisible();
+    await expect(
+      page.getByRole("table", { name: "Ensemble components" }),
+    ).toBeVisible();
+    await accessible(page, width);
+  }
+  expect(fits).toBe(2);
+});

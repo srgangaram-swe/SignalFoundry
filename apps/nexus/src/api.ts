@@ -2,7 +2,9 @@
 import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
+import { alignedStudy } from "./rollingData";
 export type DailyBoard = Resolved<components["schemas"]["DailyBoard"]>;
+export type RollingReport = Resolved<components["schemas"]["RollingReport"]>;
 export type Tape = Resolved<components["schemas"]["Tape"]>;
 export type Portfolio = Resolved<components["schemas"]["Portfolio"]>;
 export type Review = Resolved<components["schemas"]["Review"]>;
@@ -210,6 +212,31 @@ export class ResearchClient {
 
   async rehearsal(signal: AbortSignal): Promise<ReplayView> {
     return this.request("paper/rehearsal", guards.isReplayView, signal);
+  }
+
+  async rolling(
+    selection: Selection,
+    signal: AbortSignal,
+  ): Promise<RollingReport> {
+    const result = await this.request(
+      "rolling",
+      guards.isRollingReport,
+      signal,
+      {
+        body: selection,
+      },
+    );
+    if (
+      result.symbol !== selection.symbol ||
+      result.artifact !== selection.artifact ||
+      !alignedStudy(result)
+    ) {
+      throw new ApiError(
+        "invalid_response",
+        "Forecasts, prices or trades disagree. Reopen the study.",
+      );
+    }
+    return result;
   }
 
   async backtest(selection: Selection, signal: AbortSignal): Promise<Tape> {

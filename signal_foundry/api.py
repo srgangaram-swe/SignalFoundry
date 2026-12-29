@@ -36,6 +36,8 @@ from signal_foundry.nexus import NexusBundle, mount
 from signal_foundry.trading.backtest import BacktestRequest, Tape
 from signal_foundry.trading.models import PaperStatus
 from signal_foundry.trading.rehearsal import ReplayView
+from signal_foundry.trading.rolling.contracts import RollingReport
+from signal_foundry.trading.rolling.service import rolling
 from signal_foundry.trading.service import (
     Action,
     PaperResult,
@@ -154,6 +156,15 @@ def create_app(
                 "paper_unavailable", "Select a historical or paper profile.", 409
             )
         return service
+
+    @app.post("/api/v1/rolling", response_model=RollingReport, operation_id="rolling")
+    def rolling_models(request: Request, selection: BacktestRequest) -> RollingReport:
+        if not report_slot.acquire(blocking=False):
+            raise FoundryError("report_busy", "A desk calculation is in progress.", 429)
+        try:
+            return rolling(desk(request), selection)
+        finally:
+            report_slot.release()
 
     @app.post("/api/v1/backtests", response_model=Tape, operation_id="backtest")
     def compare_models(request: Request, selection: BacktestRequest) -> Tape:

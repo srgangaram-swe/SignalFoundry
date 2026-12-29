@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { IntradayView, Observation } from "./IntradayView";
 import "./intraday.css";
+import { RecordedResults } from "./RecordedResults";
+import { RollingStudy } from "./RollingStudy";
 import { Backtests } from "./Backtests";
 import { Portfolio } from "./Portfolio";
 import { CapitalReview } from "./CapitalReview";
@@ -14,6 +16,8 @@ import {
 } from "./api";
 
 function locationView() {
+  if (location.hash === "#results") return "results";
+  if (location.hash === "#rolling") return "rolling";
   if (location.hash === "#portfolio") return "portfolio";
   if (location.hash === "#backtests") return "backtests";
   if (location.hash === "#readiness") return "readiness";
@@ -199,7 +203,10 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
               ? "ACCOUNT MONITOR / READ ONLY"
               : view === "readiness"
                 ? "CAPITAL REVIEW / NO ORDER ROUTING"
-                : view === "trading" || view === "backtests"
+                : view === "trading" ||
+                    view === "backtests" ||
+                    view === "rolling" ||
+                    view === "results"
                   ? "HISTORICAL SIMULATION / NO ORDER ROUTING"
                   : offline
                     ? "HISTORICAL SIMULATION / BROKER DISCONNECTED"
@@ -208,17 +215,21 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
           <h1 id="paper-heading" tabIndex={-1}>
             {view === "portfolio"
               ? "Portfolio"
-              : view === "backtests"
-                ? "Model backtests"
-                : view === "readiness"
-                  ? "Capital review"
-                  : view === "trading"
-                    ? "Trading desk"
-                    : view === "setup"
-                      ? "Paper setup"
-                      : status?.configured
-                        ? "Paper controls"
-                        : "Intraday research"}
+              : view === "results"
+                ? "Recorded results"
+                : view === "rolling"
+                  ? "Rolling models"
+                  : view === "backtests"
+                    ? "Model backtests"
+                    : view === "readiness"
+                      ? "Capital review"
+                      : view === "trading"
+                        ? "Trading desk"
+                        : view === "setup"
+                          ? "Paper setup"
+                          : status?.configured
+                            ? "Paper controls"
+                            : "Intraday research"}
           </h1>
         </div>
         <div className="actions">
@@ -264,6 +275,16 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             </p>
           )}
           <nav className="desk-nav" aria-label="Intraday views">
+            {offline && (
+              <button
+                aria-pressed={view === "results"}
+                onClick={() => {
+                  visit("results");
+                }}
+              >
+                Recorded results
+              </button>
+            )}
             <button
               aria-pressed={view === "backtests"}
               onClick={() => {
@@ -272,6 +293,16 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             >
               Backtests
             </button>
+            {offline && (
+              <button
+                aria-pressed={view === "rolling"}
+                onClick={() => {
+                  visit("rolling");
+                }}
+              >
+                Rolling models
+              </button>
+            )}
             <button
               aria-pressed={view === "portfolio"}
               onClick={() => {
@@ -322,6 +353,42 @@ export function PaperConsole({ client }: { client: ResearchClient }) {
             />
           )}
           {view === "readiness" && <CapitalReview client={client} />}
+          {view === "results" && (
+            <RecordedResults
+              open={() => {
+                visit("rolling");
+              }}
+            />
+          )}
+          {view === "rolling" &&
+            (offline && bench?.study ? (
+              <RollingStudy
+                client={client}
+                artifact={bench.study.artifact}
+                key={bench.study.artifact + selected}
+                selected={selected}
+                select={select}
+                symbols={status.symbols}
+              />
+            ) : (
+              <section className="panel">
+                <h2>Choose an offline study</h2>
+                <p>
+                  Rolling models use three stocks on the same minute clock.
+                  Train an offline study before comparing them.
+                </p>
+                {offline && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      void operate("train");
+                    }}
+                  >
+                    Train the study
+                  </button>
+                )}
+              </section>
+            ))}
           {view === "backtests" &&
             (bench?.study ? (
               <Backtests

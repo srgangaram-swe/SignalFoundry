@@ -22,6 +22,7 @@ from signal_foundry.runner import Runner
 from signal_foundry.store import Store
 from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.binding import bind_disabled
+from signal_foundry.trading.rolling.service import rolling
 from signal_foundry.trading.service import Action, PaperService, StudyService
 from signal_foundry.trading.session import run_session
 from signal_foundry.trading.store import Journal
@@ -69,6 +70,9 @@ def main(argv: list[str] | None = None) -> int:
         "backtest", help="Reproduce all frozen intraday models"
     )
     history.add_argument("--symbol", required=True)
+    commands.add_parser(
+        "rolling", help="Compare paired offline models, refitting every two hours"
+    ).add_argument("--symbol", required=True)
     drill = commands.add_parser("drill", help="Synthetic order rehearsal. No account.")
     drill.add_argument(
         "step", choices=["begin", "confirm", "status", "reconcile", "audit", "stop"]
@@ -157,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
                 ).decode()
             )
             return 0
-        if args.command in {"capital-review", "backtest"}:
+        if args.command in {"capital-review", "backtest", "rolling"}:
             desk = (
                 paper_factory()
                 if args.paper_config
@@ -173,8 +177,13 @@ def main(argv: list[str] | None = None) -> int:
             study = desk.status().workbench if desk else None
             if not desk or not study or not study.study:
                 raise FoundryError("study_missing", "First train a frozen study.")
-            record = backtest(
-                desk, BacktestRequest(symbol=args.symbol, artifact=study.study.artifact)
+            selection = BacktestRequest(
+                symbol=args.symbol, artifact=study.study.artifact
+            )
+            record = (
+                rolling(desk, selection)
+                if args.command == "rolling"
+                else backtest(desk, selection)
             )
             print(encode(record.wire()).decode())
             return 0

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { EvidenceView } from "./EvidenceView";
 import { ConfigurationFields } from "./ConfigurationFields";
 import { DailyLeaders } from "./DailyLeaders";
+import { comparisonSettings, titleFor } from "./modelNames";
 import { useWorkstation } from "./useWorkstation";
 
 const DEFAULT_CLIENT = new ResearchClient();
@@ -21,6 +22,8 @@ export function App({
       "#trading",
       "#setup",
       "#backtests",
+      "#rolling",
+      "#results",
       "#portfolio",
       "#readiness",
     ].includes(window.location.hash),
@@ -40,6 +43,8 @@ export function App({
           "#trading",
           "#setup",
           "#backtests",
+          "#rolling",
+          "#results",
           "#portfolio",
           "#readiness",
         ].includes(location.hash)
@@ -159,6 +164,8 @@ export function App({
               <a href={leaders ? "#" : "#leaders"}>
                 {leaders ? "Hide daily leaderboard" : "Daily leaderboard"}
               </a>
+              <a href="#results">Recorded results</a>
+              <a href="#rolling">Rolling models</a>
               <a href="#backtests">Intraday backtests</a>
               <a href="#portfolio">Portfolio</a>
               <a href="#readiness">Capital review</a>
@@ -214,7 +221,7 @@ export function App({
                         value={item.name}
                         disabled={!item.available}
                       >
-                        {item.name}
+                        {titleFor(item.name)}
                         {item.available ? "" : " (unavailable)"}
                       </option>
                     ))}
@@ -282,16 +289,19 @@ export function App({
                     </p>
                   </>
                 )}
-                {draft?.model.name === "random_forest" && (
+                {draft && comparisonSettings(draft.model.name).length > 0 && (
                   <div className="forest-option">
                     <p>
-                      Large forests can exceed the worker time limit. Use a
-                      smaller run to check the pipeline first.
+                      {titleFor(draft.model.name)} ·{" "}
+                      {comparisonSettings(draft.model.name).length === 1
+                        ? "Large forests can exceed the worker time limit. Start with 24 trees."
+                        : "Use 48 rounds, depth 4 and a 0.05 learning rate for the matched comparison."}
                     </p>
                     <button
                       onClick={() => {
-                        const parameters = draft.model.parameters.filter(
-                          (p) => p.name !== "n_estimators",
+                        const settings = comparisonSettings(draft.model.name);
+                        const others = draft.model.parameters.filter(
+                          (item) => !settings.some((p) => p.name === item.name),
                         );
                         edit(
                           JSON.stringify(
@@ -299,10 +309,7 @@ export function App({
                               ...draft,
                               model: {
                                 ...draft.model,
-                                parameters: [
-                                  ...parameters,
-                                  { name: "n_estimators", value: 24 },
-                                ],
+                                parameters: [...others, ...settings],
                               },
                             },
                             null,
@@ -311,7 +318,9 @@ export function App({
                         );
                       }}
                     >
-                      Use 24 trees
+                      {comparisonSettings(draft.model.name).length === 1
+                        ? "Use 24 trees"
+                        : "Use 48 rounds"}
                     </button>
                   </div>
                 )}

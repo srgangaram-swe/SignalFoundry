@@ -25,6 +25,12 @@ It binds only to loopback. API-only `serve` remains supported. Rebuild after
 changing the OpenAPI contract. Startup rejects stale, corrupt, extra or
 symlinked assets.
 
+Open [Recorded results](http://127.0.0.1:8765/nexus#results) for the
+aggregate-only [comparison of learners, peers and fees](paired-research.md).
+The [rolling view](operator-workstation.md#run-rolling-models) runs against
+a trained three-symbol profile. Its slider and tables advance through one
+historical experiment. The recorded summaries stay fixed.
+
 For the [trading desk](trading-desk.md), open
 `http://127.0.0.1:8765/nexus#trading`. Select a rule and instrument. Use
 Home, End or the arrow keys on the slider to check cumulative gross and
