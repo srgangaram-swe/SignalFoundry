@@ -266,7 +266,7 @@ def generate(root: Path) -> dict[str, Any]:
                 "working-directory": "apps/nexus",
             },
             {
-                "run": "npx playwright install chromium",
+                "run": "npx playwright install chromium webkit",
                 "working-directory": "apps/nexus",
             },
             {"run": "npm run e2e", "working-directory": "apps/nexus"},

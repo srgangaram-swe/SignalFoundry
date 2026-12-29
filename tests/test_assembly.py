@@ -332,6 +332,10 @@ def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
         "--cov-fail-under=90" in step.get("run", "")
         for step in jobs["integration"]["steps"]
     )
+    assert any(
+        step.get("run") == "npx playwright install chromium webkit"
+        for step in jobs["nexus"]["steps"]
+    )
     assert any(step.get("run") == "npm run e2e" for step in jobs["nexus"]["steps"])
     gate = jobs["assembly"]
     assert gate["if"] == "always()" and gate["needs"] == ["integration", "nexus"]

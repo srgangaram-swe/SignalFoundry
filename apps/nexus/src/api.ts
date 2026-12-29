@@ -459,7 +459,10 @@ export class ResearchClient {
         mode: "same-origin",
         redirect: "error",
         cache: "no-store",
-        referrerPolicy: "no-referrer",
+        // WebKit sends a null Origin on POST with an empty referrer.
+        // Limit Referer to the loopback root. Never send the page path.
+        referrer: mutation ? "/" : "",
+        referrerPolicy: mutation ? "strict-origin" : "no-referrer",
       });
       const value = await boundedJson(response, combined);
       if (!response.ok) {

@@ -107,6 +107,8 @@ describe("bounded client", () => {
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
+        referrer: "",
+        referrerPolicy: "no-referrer",
       }),
     );
   });
@@ -123,6 +125,17 @@ describe("bounded client", () => {
       await client.submit(request, "stable_submission_key", signal()),
     ).toEqual(job);
     expect(await client.cancel(job.job_id, signal())).toEqual(job);
+    for (const [, options] of transport.mock.calls) {
+      expect(options).toMatchObject({
+        method: "POST",
+        credentials: "omit",
+        mode: "same-origin",
+        referrer: "/",
+        referrerPolicy: "strict-origin",
+        redirect: "error",
+        cache: "no-store",
+      });
+    }
     expect(transport.mock.calls[1]?.[1]?.headers).toEqual({
       Accept: "application/json",
       "Content-Type": "application/json",

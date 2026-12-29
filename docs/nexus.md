@@ -32,6 +32,16 @@ It binds only to loopback. API-only `serve` remains supported. Rebuild after
 changing the OpenAPI contract. Startup rejects stale, corrupt, extra or
 symlinked assets.
 
+Nexus sends API requests to its own loopback address. Reads omit the referrer.
+On a POST, WebKit can send a null Origin if the referrer is empty. The server
+rejects that request. Nexus gives the browser just the root URL and applies
+[the strict-origin policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy#strict-origin).
+This keeps the page path and query out of the request. The client omits cookies,
+blocks redirects and sends its Nexus header with the JSON body. If validation
+returns 403, reopen the URL printed by the server and reload the current build.
+Keep the [origin checks](control-plane.md#security-boundary-and-remote-exposure)
+in place.
+
 Open [Recorded results](http://127.0.0.1:8765/nexus#results) for the
 aggregate-only [comparison of learners, peers and fees](paired-research.md).
 The [rolling view](operator-workstation.md#run-rolling-models) runs against
@@ -98,9 +108,14 @@ npm --prefix apps/nexus run build
 npm --prefix apps/nexus run test:coverage
 npm --prefix apps/nexus audit
 cd apps/nexus
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run e2e
 ```
+
+Chromium and WebKit both load the catalog and validate a synthetic configuration
+against a separate local server. The test checks the request headers and the
+server response. WebKit runs this compatibility check only. These tests do
+not exercise every Safari version.
 
 Reviewed visual baselines target Chromium on macOS, including the dedicated
 macOS CI job. Other platforms can run the functional/resource specifications;
