@@ -1,16 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { loadCatalog } from "./catalog";
 
 test("local validation identifies its origin without forwarding page or session details", async ({
   page,
 }) => {
-  const catalog = page.waitForResponse(
-    (r) =>
-      r.request().method() === "GET" &&
-      new URL(r.url()).pathname === "/api/v1/catalog",
-    { timeout: 30000 },
-  );
-  await page.goto("/nexus");
-  const read = await catalog;
+  const read = await loadCatalog(page);
   expect(read.status()).toBe(200);
   const readHeaders = await read.request().allHeaders();
   expect(readHeaders["referer"]).toBeUndefined();

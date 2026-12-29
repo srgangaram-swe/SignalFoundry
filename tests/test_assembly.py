@@ -323,6 +323,18 @@ def test_root_workflows_preserve_required_gates_and_no_publication() -> None:
                 assert len(step["uses"].rsplit("@", 1)[1]) == 40
 
 
+def test_nexus_prepares_both_locked_workers_before_browser_tests() -> None:
+    steps = generate(ROOT)["jobs"]["nexus"]["steps"]
+    commands = [step.get("run", "") for step in steps]
+    setup = commands[: commands.index("npm run e2e")]
+    assert [cmd for cmd in setup if cmd.startswith("uv sync --project ")] == [
+        "uv sync --project packages/alphaforge --locked --extra dev "
+        "--extra data --compile-bytecode",
+        "uv sync --project packages/signalattice --locked --extra dev "
+        "--compile-bytecode",
+    ]
+
+
 def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
     jobs = generate(ROOT)["jobs"]
     assert "needs" not in jobs["integration"] and "needs" not in jobs["nexus"]

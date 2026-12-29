@@ -1415,8 +1415,8 @@ jobs:
       with:
         node-version: '24'
     - run: uv sync --locked --extra dev
-    - run: uv sync --project packages/alphaforge --locked --extra dev --extra data
-    - run: uv sync --project packages/signalattice --locked --extra dev
+    - run: uv sync --project packages/alphaforge --locked --extra dev --extra data --compile-bytecode
+    - run: uv sync --project packages/signalattice --locked --extra dev --compile-bytecode
     - run: uv run python -m foundry_build.context alphaforge
     - run: uv run python -m foundry_build.context signalattice
     - run: npm ci --ignore-scripts

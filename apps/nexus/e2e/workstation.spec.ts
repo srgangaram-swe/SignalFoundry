@@ -1,23 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { catalog, evidence, job } from "../tests/fixtures";
+import { loadCatalog } from "./catalog";
 
-/** Catalog starts two real isolated workers; await its existing transport boundary. */
 async function openWorkstation(page: Page) {
-  const started = performance.now();
-  const response = page.waitForResponse(
-    (value) => new URL(value.url()).pathname === "/api/v1/catalog",
-    { timeout: 30000 },
-  );
-  await page.goto("/nexus");
-  const catalog = await response;
-  await test.info().attach("catalog-readiness", {
-    body: JSON.stringify({
-      status: catalog.status(),
-      elapsed_ms: performance.now() - started,
-    }),
-    contentType: "application/json",
-  });
+  const catalog = await loadCatalog(page);
   expect(catalog.ok()).toBe(true);
   await expect(page.getByRole("textbox")).toBeVisible();
 }

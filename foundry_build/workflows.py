@@ -248,13 +248,20 @@ def generate(root: Path) -> dict[str, Any]:
             {"uses": UV, "with": {"version": "0.11.32"}},
             {"uses": NODE, "with": {"node-version": "24"}},
             {"run": "uv sync --locked --extra dev"},
+            # Prepare dependency bytecode at install. Only the browser starts the
+            # first catalog read, which must still exercise both isolated workers.
             {
                 "run": (
                     "uv sync --project packages/alphaforge --locked --extra dev "
-                    "--extra data"
+                    "--extra data --compile-bytecode"
                 )
             },
-            {"run": "uv sync --project packages/signalattice --locked --extra dev"},
+            {
+                "run": (
+                    "uv sync --project packages/signalattice --locked --extra dev "
+                    "--compile-bytecode"
+                )
+            },
             {"run": "uv run python -m foundry_build.context alphaforge"},
             {"run": "uv run python -m foundry_build.context signalattice"},
             {"run": "npm ci --ignore-scripts", "working-directory": "apps/nexus"},

@@ -22,8 +22,8 @@ Run these checks at the root.
 
 ```bash
 uv sync --locked --extra dev
-uv sync --project packages/alphaforge --locked --extra dev --extra data
-uv sync --project packages/signalattice --locked --extra dev
+uv sync --project packages/alphaforge --locked --extra dev --extra data --compile-bytecode
+uv sync --project packages/signalattice --locked --extra dev --compile-bytecode
 uv run python -m foundry_build.context alphaforge
 uv run python -m foundry_build.context signalattice
 uv run black --check foundry_build signal_foundry tests

@@ -169,13 +169,25 @@ contract/workflow drift checks and wheel/sdist builds passed.
 
 ### Catalog readiness in browser tests
 
-The catalog starts two isolated package workers; initial dependency imports can
-be slower than an ordinary DOM update on shared runners. Real-service tests
-observe the catalog response within the existing 30-second transport deadline,
-check its HTTP success, then assert rendered readiness. The generic DOM timeout
-remains 10 seconds and retries remain disabled. Synthetic browser-resource
-fixtures retain their separate 5-second cold-navigation budget. CI retains
-catalog status/timing, browser JSON and failure traces for seven days.
+The first catalog request starts AlphaForge and Signalattice in separate
+processes. Both load Python dependencies before the model list appears.
+The [setup commands](../README.md) and the Nexus job use
+[uv's bytecode compilation option](https://docs.astral.sh/uv/guides/integration/docker/#compiling-bytecode)
+for the two locked worker environments. This spends extra time and disk space
+during installation so the first request does less work. The browser still
+makes the first catalog request. Neither worker reads a saved catalog.
+
+The browser starts a 30-second clock before navigation. It checks the first
+catalog response for HTTP success and then checks the rendered controls.
+Open the catalog-readiness attachment in the Playwright results if this fails.
+The request, response and failure times are milliseconds since navigation
+started. A null value means the browser did not observe that event before the
+check ended. A request with no response leaves the HTTP status blank. These
+times include browser and server work and cannot isolate worker startup.
+
+CI retains the timings, browser JSON and failure traces for seven days.
+The DOM timeout stays at 10 seconds. The synthetic browser fixtures keep their
+separate 5-second navigation budget. Playwright runs without retries.
 
 ### Four-series chart accessibility
 
