@@ -13,7 +13,12 @@ from signal_foundry.trading.store import Journal
 
 
 def qualification(
-    root: Path, journal: Journal, config: PaperConfig, now: datetime
+    root: Path,
+    journal: Journal,
+    config: PaperConfig,
+    now: datetime,
+    *,
+    record: bool = True,
 ) -> dict[str, Any]:
     """Verify content pointers and re-score the unchanged source rubric.
 
@@ -102,7 +107,19 @@ def qualification(
     )
     if not isinstance(result, dict) or result.get("verdict") != "QUALIFIED_FOR_PAPER":
         raise FoundryError("paper_qualification", "Source qualification failed.", 409)
-    identity = journal.artifact({"submitted": dossier, "verified": result})
-    if journal.get("qualification_identity") != identity:
-        journal.set("qualification_identity", identity, kind="qualification_verified")
-    return result
+    value = {"submitted": dossier, "verified": result}
+    if record:
+        identity = journal.artifact(value)
+        if journal.get("qualification_identity") != identity:
+            journal.set(
+                "qualification_identity", identity, kind="qualification_verified"
+            )
+    else:
+        saved = journal.get("qualification_identity")
+        if not isinstance(saved, str) or journal.read_artifact(saved) != value:
+            raise FoundryError(
+                "paper_qualification", "The last verification differs.", 409
+            )
+    # Carry the expiry that was actually verified. A renewal appearing on disk
+    # during this operation must never extend the current decision.
+    return {**result, "valid_until": expires.isoformat()}

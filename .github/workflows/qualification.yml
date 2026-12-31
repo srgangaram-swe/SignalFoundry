@@ -25,9 +25,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - name: Set up Python 3.12
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
@@ -58,7 +58,7 @@ jobs:
     name: 'alphaforge: quality'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-test:
     runs-on: ubuntu-latest
@@ -75,9 +75,9 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
@@ -96,7 +96,7 @@ jobs:
     name: 'alphaforge: test (Python ${{ matrix.python-version }})'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-optional-extras:
     runs-on: ubuntu-latest
@@ -108,17 +108,17 @@ jobs:
         - extra: data
           imports: import pyarrow, yfinance
         - extra: ml
-          imports: import catboost, lightgbm, xgboost
+          imports: import xgboost
         - extra: app
-          imports: import fastapi, plotly, streamlit, uvicorn
+          imports: import fastapi, uvicorn
     steps:
     - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - name: Set up Python 3.12
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
@@ -142,7 +142,7 @@ jobs:
     name: 'alphaforge: optional-extras (${{ matrix.extra }})'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-smoke-demo:
     runs-on: ubuntu-latest
@@ -152,9 +152,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.12'
@@ -175,7 +175,7 @@ jobs:
     name: 'alphaforge: smoke-demo'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-container:
     runs-on: ubuntu-latest
@@ -185,19 +185,41 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - name: Build hardened data-excluding image
       run: docker build --tag alphaforge:ci .
     - name: Verify package and native core
-      run: "docker run --rm --entrypoint python alphaforge:ci -c \\\n  \"import alphaforge; from alphaforge.execution\
-        \ import NATIVE_AVAILABLE; assert alphaforge.__version__ == '0.3.0'; assert NATIVE_AVAILABLE\"\
-        \n"
+      run: "docker run --rm --entrypoint python alphaforge:ci -c \\\n  \"import os, alphaforge; assert\
+        \ os.getuid() != 0; assert os.access('runs', os.W_OK); assert not os.access('scripts/container_demo.py',\
+        \ os.W_OK); from alphaforge.execution import NATIVE_AVAILABLE; assert alphaforge.__version__ ==\
+        \ '0.3.0'; assert NATIVE_AVAILABLE\"\n"
+    - name: Verify the offline synthetic service comparison
+      run: 'docker run --rm --network none alphaforge:ci > comparison.json
+
+        python - <<''PY''
+
+        import json
+
+        from pathlib import Path
+
+
+        result = json.loads(Path("comparison.json").read_text())
+
+        assert result["reproducibility"]["data_id"].startswith("synthetic:")
+
+        assert {row["name"] for row in result["comparison"]} == {"linear", "zero_baseline"}
+
+        assert "Simulated results only" in result["disclaimer"]
+
+        PY
+
+        '
     name: 'alphaforge: container'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-dependency-review:
     if: github.event_name == 'pull_request'
@@ -210,9 +232,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
       with:
         fail-on-severity: moderate
@@ -220,7 +242,7 @@ jobs:
     name: 'alphaforge: dependency-review'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-dependency-audit:
     runs-on: ubuntu-latest
@@ -230,9 +252,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.12'
@@ -261,7 +283,7 @@ jobs:
     name: 'alphaforge: dependency-audit'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   alphaforge-secret-scan:
     runs-on: ubuntu-latest
@@ -271,16 +293,16 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context alphaforge
+      run: python3 -m foundry_build.workers alphaforge
     - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     name: 'alphaforge: secret-scan'
     defaults:
       run:
-        working-directory: packages/alphaforge
+        working-directory: workers/alphaforge
     env: {}
   signalattice-quality:
     name: 'signalattice: Lint, format & type-check'
@@ -290,9 +312,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -301,7 +323,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install development dependencies
       run: 'uv sync --locked --extra dev
 
@@ -317,7 +339,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -336,9 +358,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -347,7 +369,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install package with development dependencies
       run: 'uv sync --locked --extra dev
 
@@ -357,7 +379,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -369,9 +391,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -380,7 +402,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install package with development dependencies
       run: 'uv sync --locked --extra dev
 
@@ -392,12 +414,12 @@ jobs:
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: signalattice-coverage-report
-        path: packages/signalattice/coverage.xml
+        path: workers/signalattice/coverage.xml
         if-no-files-found: error
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -410,9 +432,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -421,7 +443,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install temporal model dependencies
       run: 'uv sync --locked --extra dev --extra torch
 
@@ -430,7 +452,7 @@ jobs:
       run: pytest tests/test_torch_temporal.py
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -443,9 +465,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -454,7 +476,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install the bounded MLflow client extra
       run: 'uv sync --locked --extra dev --extra mlflow
 
@@ -463,7 +485,7 @@ jobs:
       run: PYTHONWARNINGS=error pytest tests/test_mlflow_optional_integration.py
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -475,9 +497,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -486,7 +508,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Resolve the canonical release version
       id: version
       run: 'set -euo pipefail
@@ -513,7 +535,7 @@ jobs:
         \ import quant_platform; assert version('signalattice') == quant_platform.__version__ == '${{\
         \ steps.version.outputs.value }}'\"\n/tmp/signalattice-wheel/bin/signalattice version\nmkdir -p\
         \ /tmp/signalattice-wheel-smoke\ncd /tmp/signalattice-wheel-smoke\n/tmp/signalattice-wheel/bin/python\
-        \ -I \"$GITHUB_WORKSPACE/packages/signalattice/scripts/verify_distributions.py\" \\\n  --installed-prefix\
+        \ -I \"$GITHUB_WORKSPACE/workers/signalattice/scripts/verify_distributions.py\" \\\n  --installed-prefix\
         \ /tmp/signalattice-wheel\n"
     - name: Install and inspect the source distribution
       run: "python -m venv /tmp/signalattice-sdist\n/tmp/signalattice-sdist/bin/python -m pip install\
@@ -522,26 +544,26 @@ jobs:
         \ import quant_platform; assert version('signalattice') == quant_platform.__version__ == '${{\
         \ steps.version.outputs.value }}'\"\n/tmp/signalattice-sdist/bin/signalattice version\nmkdir -p\
         \ /tmp/signalattice-sdist-smoke\ncd /tmp/signalattice-sdist-smoke\n/tmp/signalattice-sdist/bin/python\
-        \ -I \"$GITHUB_WORKSPACE/packages/signalattice/scripts/verify_distributions.py\" \\\n  --installed-prefix\
+        \ -I \"$GITHUB_WORKSPACE/workers/signalattice/scripts/verify_distributions.py\" \\\n  --installed-prefix\
         \ /tmp/signalattice-sdist\n"
     - name: Install and inspect the optional service wheel
       run: "python -m venv /tmp/signalattice-service-wheel\n/tmp/signalattice-service-wheel/bin/python\
         \ -m pip install --upgrade pip\n/tmp/signalattice-service-wheel/bin/python -m pip install \\\n\
-        \  \"signalattice[service] @ file://${GITHUB_WORKSPACE}/packages/signalattice/dist/signalattice-${{\
+        \  \"signalattice[service] @ file://${GITHUB_WORKSPACE}/workers/signalattice/dist/signalattice-${{\
         \ steps.version.outputs.value }}-py3-none-any.whl\"\n/tmp/signalattice-service-wheel/bin/python\
         \ -m pip check\nmkdir -p /tmp/signalattice-service-wheel-smoke\ncd /tmp/signalattice-service-wheel-smoke\n\
-        /tmp/signalattice-service-wheel/bin/python -I \\\n  \"$GITHUB_WORKSPACE/packages/signalattice/scripts/verify_distributions.py\"\
+        /tmp/signalattice-service-wheel/bin/python -I \\\n  \"$GITHUB_WORKSPACE/workers/signalattice/scripts/verify_distributions.py\"\
         \ \\\n  --service-prefix /tmp/signalattice-service-wheel\n"
     - name: Upload distributions
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: signalattice-python-distributions
-        path: packages/signalattice/dist/*
+        path: workers/signalattice/dist/*
         if-no-files-found: error
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -554,9 +576,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Build runtime image
       run: docker build --tag signalattice:ci .
     - name: Verify package and non-root runtime
@@ -567,7 +589,7 @@ jobs:
         '
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -587,9 +609,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -598,28 +620,34 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Install package
       run: 'uv sync --locked
 
         '
     - name: Run full pipeline on synthetic data
-      run: signalattice run-full-pipeline --config configs/synthetic.yaml
+      run: 'mkdir build-smoke
+
+        cd build-smoke
+
+        signalattice run-full-pipeline --config ../configs/synthetic.yaml
+
+        test -s reports/example/synthetic_calibrated_ensemble_report.md
+
+        '
     - name: Upload generated report
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: signalattice-pipeline-report
-        path: 'packages/signalattice/reports/example/**
+        path: 'workers/signalattice/build-smoke/reports/example/**
 
-          packages/signalattice/reports/*.md
+          workers/signalattice/build-smoke/reports/*.md
 
-          packages/signalattice/reports/*.html
-
-          packages/signalattice/reports/figures/*.png'
+          workers/signalattice/build-smoke/reports/*.html'
         if-no-files-found: error
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -631,38 +659,38 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Node
       uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
       with:
-        node-version-file: packages/signalattice/web/.nvmrc
+        node-version-file: workers/signalattice/web/.nvmrc
         cache: npm
-        cache-dependency-path: packages/signalattice/web/package-lock.json
+        cache-dependency-path: workers/signalattice/web/package-lock.json
     - name: Install locked dependencies
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm ci
     - name: Type-check
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npx tsc --noEmit
     - name: Lint
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npx eslint . --max-warnings 0
     - name: Unit and component tests with branch coverage
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npx vitest run --coverage
     - name: Build
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm run build
     - name: OpenAPI contract drift
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm run api:check
     - name: Resource budgets
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm run budget
     - name: Two builds are byte-identical
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: 'set -eu
 
         find dist -type f -exec sha256sum {} + | sed ''s| dist/| |'' | sort > /tmp/build-a.txt
@@ -680,7 +708,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -692,26 +720,26 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Node
       uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
       with:
-        node-version-file: packages/signalattice/web/.nvmrc
+        node-version-file: workers/signalattice/web/.nvmrc
         cache: npm
-        cache-dependency-path: packages/signalattice/web/package-lock.json
+        cache-dependency-path: workers/signalattice/web/package-lock.json
     - name: Install locked dependencies
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm ci
     - name: Install browsers
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npx playwright install --with-deps chromium firefox webkit
     - name: Build
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm run build
     - name: Browser matrix, keyboard, and axe
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npx playwright test
       env:
         CI: '1'
@@ -720,12 +748,12 @@ jobs:
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: signalattice-playwright-report
-        path: packages/signalattice/web/playwright-report
+        path: workers/signalattice/web/playwright-report
         retention-days: 7
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       PYTHONHASHSEED: '0'
@@ -740,9 +768,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294
       with:
         fail-on-severity: moderate
@@ -750,7 +778,7 @@ jobs:
     name: 'signalattice: dependency-review'
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env: {}
   signalattice-dependency-audit:
     runs-on: ubuntu-latest
@@ -760,9 +788,9 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
         python-version: '3.12'
@@ -770,7 +798,7 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
       with:
         version: 0.11.32
@@ -785,7 +813,7 @@ jobs:
     name: 'signalattice: dependency-audit'
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env: {}
   signalattice-secret-scan:
     runs-on: ubuntu-latest
@@ -795,16 +823,16 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     name: 'signalattice: secret-scan'
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env: {}
   signalattice-dry-run:
     name: 'signalattice: Release dry run (publishes nothing)'
@@ -817,9 +845,9 @@ jobs:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -828,13 +856,13 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Set up Node
       uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
       with:
-        node-version-file: packages/signalattice/web/.nvmrc
+        node-version-file: workers/signalattice/web/.nvmrc
         cache: npm
-        cache-dependency-path: packages/signalattice/web/package-lock.json
+        cache-dependency-path: workers/signalattice/web/package-lock.json
     - name: Install locked Python environment
       run: 'set -euo pipefail
 
@@ -848,7 +876,7 @@ jobs:
 
         '
     - name: Install locked console dependencies
-      working-directory: packages/signalattice/web
+      working-directory: workers/signalattice/web
       run: npm ci
     - name: Verify the release version agrees everywhere
       run: uv run python -c "from pathlib import Path; from quant_platform.release.identity import assert_versions_agree;
@@ -870,17 +898,17 @@ jobs:
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: signalattice-release-dry-run-evidence
-        path: 'packages/signalattice/build/release/release-descriptor.json
+        path: 'workers/signalattice/build/release/release-descriptor.json
 
-          packages/signalattice/build/release/release-inventory.json
+          workers/signalattice/build/release/release-inventory.json
 
-          packages/signalattice/build/release/sbom.cyclonedx.json
+          workers/signalattice/build/release/sbom.cyclonedx.json
 
-          packages/signalattice/build/release/provenance.intoto.json'
+          workers/signalattice/build/release/provenance.intoto.json'
         retention-days: 14
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       PYTHONHASHSEED: '0'
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
@@ -895,15 +923,14 @@ jobs:
       with:
         persist-credentials: false
         fetch-depth: 0
-    - name: Verify offline package provenance context
+    - name: Build and verify the supported offline worker
       working-directory: .
-      run: python3 -m foundry_build.context signalattice
+      run: python3 -m foundry_build.workers signalattice
     - name: Set up isolated Buildx builder
       uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
       with:
         driver: docker-container
         driver-opts: image=moby/buildkit:v0.32.2@sha256:28a898719c18a33f4e8000685287fa36fd0dd9560c6440227d3a732d79bb41d8
-        install: true
     - name: Set up verifier Python
       uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
       with:
@@ -912,142 +939,163 @@ jobs:
       with:
         version: 0.11.32
     - name: Expose isolated package environment
-      run: echo "$GITHUB_WORKSPACE/packages/signalattice/.venv/bin" >> "$GITHUB_PATH"
+      run: echo "$GITHUB_WORKSPACE/workers/signalattice/.venv/bin" >> "$GITHUB_PATH"
     - name: Establish deterministic build and secret-canary inputs
       shell: bash
-      run: 'set -euo pipefail
-
-        source_date_epoch="$(git show -s --format=%ct HEAD)"
-
-        [[ "$source_date_epoch" =~ ^[0-9]{9,12}$ ]]
-
-        canary="SF_CONTAINER_CANARY_$(openssl rand -hex 32)"
-
-        echo "::add-mask::$canary"
-
-        echo "SOURCE_DATE_EPOCH=$source_date_epoch" >> "$GITHUB_ENV"
-
-        echo "SERVICE_SECRET_CANARY=$canary" >> "$GITHUB_ENV"
-
-        evidence_dir="$RUNNER_TEMP/service-evidence"
-
-        mkdir -p "$evidence_dir"
-
-        chmod 0700 "$evidence_dir"
-
-        echo "EVIDENCE_DIR=$evidence_dir" >> "$GITHUB_ENV"
-
-        '
+      run: "set -euo pipefail\nsource_date_epoch=\"$(git show -s --format=%ct HEAD)\"\n[[ \"$source_date_epoch\"\
+        \ =~ ^[0-9]{9,12}$ ]]\ncanary=\"SF_CONTAINER_CANARY_$(openssl rand -hex 32)\"\necho \"::add-mask::$canary\"\
+        \necho \"SOURCE_DATE_EPOCH=$source_date_epoch\" >> \"$GITHUB_ENV\"\necho \"SERVICE_SECRET_CANARY=$canary\"\
+        \ >> \"$GITHUB_ENV\"\nevidence_dir=\"$RUNNER_TEMP/service-evidence\"\nmkdir -p \"$evidence_dir\"\
+        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nsource_dir=\"\
+        $RUNNER_TEMP/service-source\"\npatch=\"$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch\"\
+        \nbefore=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768\nafter=c6985e55aae222d206f5cd321bfe07cff9718b09\n\
+        digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985\n[[ \"$(sha256sum < \"\
+        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]]\nrelease=6df051bced3e1dada14a45d659e7d6937b699ee0\n\
+        tree=366a30cb9e402518f44102650ba4d1fbddbaddca\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\n\
+        [[ \"$(git rev-parse HEAD)\" == \"$release\" && ! -e \"$source_dir\" ]]\ngit -c core.hooksPath=/dev/null\
+        \ -c protocol.file.allow=always \\\n  clone --quiet --no-local --no-tags --single-branch . \"\
+        $source_dir\"\ncd \"$source_dir\"\ngit remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git\n\
+        git remote set-url --push origin disabled://offline\ngit config protocol.allow never\n[[ \"$(git\
+        \ rev-parse HEAD)\" == \"$release\" && \"$(git rev-parse HEAD^{tree})\" == \"$tree\" ]]\n[[ \"\
+        $(git rev-parse HEAD^)\" == \"$after\" && \"$(git rev-parse HEAD^^)\" == \"$before\" ]]\n[[ -z\
+        \ \"$(git status --porcelain --untracked-files=all)\" ]]\necho \"Service source $before -> $after\
+        \ -> $release\"\necho \"SERVICE_SOURCE=$source_dir\" >> \"$GITHUB_ENV\"\necho \"SERVICE_REVISION=$release\"\
+        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_RECIPE=$source_dir/Dockerfile\" >> \"$GITHUB_ENV\"\n"
+    - name: Test the derived service and its source-bound measurements
+      shell: bash
+      run: bash "$GITHUB_WORKSPACE/foundry_build/check_service.sh"
     - name: Validate Compose contract
       shell: bash
-      run: "set -euo pipefail\nSIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\" \\\n  docker\
-        \ compose config --quiet\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nSIGNALATTICE_REGISTRY_DIGEST_KEY=\"$SERVICE_SECRET_CANARY\"\
+        \ \\\n  docker compose config --quiet\n"
     - name: Build clean service image A without cache
       shell: bash
-      run: "set -euo pipefail\n# provenance=false matches the CLI and test builds. A max provenance\n\
-        # attestation makes buildx emit an image index, which the docker\n# exporter cannot --load; and\
-        \ its per-build startedOn/finishedOn\n# timestamps would land in the index digest, making the\
-        \ A/B\n# reproducibility comparison unable to pass by construction. Nothing\n# consumes the attestation:\
-        \ verify_service_container.py reads build\n# metadata digests and the benchmark's own provenance\
-        \ block.\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\
-        \n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
-        \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\narchive=\"$RUNNER_TEMP/service-a.tar\"\ndocker\
+        \ buildx build --file \"$SERVICE_RECIPE\" \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
+        \ service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
+        \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
+        \ \\\n  .\n[[ -f \"$archive\" && ! -L \"$archive\" ]]\nchmod 0400 \"$archive\"\narchive_hash=\"\
+        $(sha256sum < \"$archive\" | cut -d' ' -f1)\"\n[[ \"$archive_hash\" =~ ^[a-f0-9]{64}$ ]]\necho\
+        \ \"SERVICE_ARCHIVE_SHA256=$archive_hash\" >> \"$GITHUB_ENV\"\ndocker image load --input \"$archive\"\
+        \ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\ndocker run --rm --read-only --network\
+        \ none --cap-drop ALL \\\n  --security-opt no-new-privileges --pids-limit 32 --memory 256m --cpus\
+        \ 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_A\" -c 'import quant_platform.service.entrypoint\n\
+        import sys\nif sys.version_info[:3] != (3, 13, 18):\n    raise SystemExit(\"service interpreter\
+        \ needs a new license review\")'\n"
     - name: Build clean service image B without cache
       shell: bash
-      run: "set -euo pipefail\n# provenance=false matches the CLI and test builds. A max provenance\n\
-        # attestation makes buildx emit an image index, which the docker\n# exporter cannot --load; and\
-        \ its per-build startedOn/finishedOn\n# timestamps would land in the index digest, making the\
-        \ A/B\n# reproducibility comparison unable to pass by construction. Nothing\n# consumes the attestation:\
-        \ verify_service_container.py reads build\n# metadata digests and the benchmark's own provenance\
-        \ block.\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target service \\\
-        \n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
-        \ \\\n  --tag \"$SERVICE_IMAGE_B\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker\
+        \ buildx build --file \"$SERVICE_RECIPE\" \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
+        \ service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
+        \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-b-metadata.json\"\
+        \ \\\n  --tag \"$SERVICE_IMAGE_B\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
+        \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
+        $SERVICE_IMAGE_B\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_B\"\
+        \ -c 'import quant_platform.service.entrypoint\nimport sys\nif sys.version_info[:3] != (3, 13,\
+        \ 18):\n    raise SystemExit(\"service interpreter needs a new license review\")'\n"
     - name: Build clean CLI compatibility and size reference
       shell: bash
-      run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
-        \ cli \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --tag \"$CLI_IMAGE\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\"\
+        \ \\\n  --target cli \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg\
+        \ \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n\
+        \  --tag \"$CLI_IMAGE\" \\\n  --load \\\n  .\n"
     - name: Build locked non-publishing canary test runner
       shell: bash
-      run: "set -euo pipefail\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\" \\\n  --target\
-        \ test-runner \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
-        \ \\\n  --build-arg \"VCS_REF=$GITHUB_SHA\" \\\n  --tag \"$TEST_IMAGE\" \\\n  --load \\\n  .\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker buildx build \\\n  --platform \"$DECLARED_PLATFORM\"\
+        \ \\\n  --target test-runner \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg\
+        \ \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\" \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n\
+        \  --tag \"$TEST_IMAGE\" \\\n  --load \\\n  .\n"
     - name: Prove one marker absent across application disclosure boundaries
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 128 \\\n  --memory\
-        \ 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777 \\\n\
-        \  --env SERVICE_SECRET_CANARY \\\n  --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\"\
-        \ \\\n  \"$TEST_IMAGE\" \\\n  -m pytest -q -p no:cacheprovider \\\n  /workspace/tests/test_service_api.py::test_one_marker_is_absent_across_full_app_disclosure_boundaries\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
+        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  \"\
+        $TEST_IMAGE\" \\\n  -m pytest -q -p no:cacheprovider \\\n  /workspace/tests/test_service_api.py::test_one_marker_is_absent_across_full_app_disclosure_boundaries\n"
     - name: Inject the same marker through bounded malformed-input benchmark evidence
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user \"\
-        $(id -u):$(id -g)\" \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
-        \ 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
-        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --workdir /workspace \\\n  --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user \"$(id -u):$(id -g)\" \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
+        \ \\\n  --pids-limit 128 \\\n  --memory 2g \\\n  --cpus 2.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=134217728,mode=1777\
+        \ \\\n  --env SERVICE_SECRET_CANARY \\\n  --workdir /workspace \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\"\
         \ \\\n  --volume \"$EVIDENCE_DIR:/evidence\" \\\n  \"$TEST_IMAGE\" \\\n  scripts/benchmark_service_operability.py\
         \ \\\n  --output /evidence/service-canary-evidence.json\n"
     - name: Verify image parity, history, filesystem, and budgets
       shell: bash
-      run: "set -euo pipefail\npython scripts/verify_service_container.py container \\\n  --service-image-a\
-        \ \"$SERVICE_IMAGE_A\" \\\n  --service-image-b \"$SERVICE_IMAGE_B\" \\\n  --cli-image \"$CLI_IMAGE\"\
-        \ \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\"\
-        \ \\\n  --canary-env SERVICE_SECRET_CANARY \\\n  --source-revision \"$GITHUB_SHA\" \\\n  --summary\
-        \ \"$EVIDENCE_DIR/container-summary.json\"\n"
-    - name: Exercise the exact default Compose service profile
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\npython scripts/verify_service_container.py container\
+        \ \\\n  --service-image-a \"$SERVICE_IMAGE_A\" \\\n  --service-image-b \"$SERVICE_IMAGE_B\" \\\
+        \n  --cli-image \"$CLI_IMAGE\" \\\n  --metadata-a \"$EVIDENCE_DIR/build-a-metadata.json\" \\\n\
+        \  --metadata-b \"$EVIDENCE_DIR/build-b-metadata.json\" \\\n  --canary-env SERVICE_SECRET_CANARY\
+        \ \\\n  --source-revision \"$SERVICE_REVISION\" \\\n  --summary \"$EVIDENCE_DIR/container-summary.json\"\
+        \n"
+    - name: Exercise read-only Compose service with a mounted test key
       shell: bash
-      run: "set -euo pipefail\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\ncompose_project=\"\
-        signalattice-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\nmkdir -p \\\n  \"$runtime_root/registry\"\
-        \ \\\n  \"$runtime_root/cas\"\nchmod 0700 \"$runtime_root\" \"$runtime_root/registry\" \"$runtime_root/cas\"\
-        \nsudo chown -R 10001:10001 \"$runtime_root\"\n\ncompose() {\n  env \\\n    SIGNALATTICE_REGISTRY_DIGEST_KEY=\"\
-        $SERVICE_SECRET_CANARY\" \\\n    SIGNALATTICE_REGISTRY_DIR=\"$runtime_root/registry\" \\\n   \
-        \ SIGNALATTICE_CAS_DIR=\"$runtime_root/cas\" \\\n    docker compose --project-name \"$compose_project\"\
-        \ \"$@\"\n}\nlock_container=\"\"\nlock_pid=\"\"\ncleanup() {\n  if [[ -n \"$lock_container\" ]];\
-        \ then\n    docker container rm --force \"$lock_container\" >/dev/null 2>&1 || true\n  fi\n  if\
-        \ [[ -n \"$lock_pid\" ]]; then\n    wait \"$lock_pid\" >/dev/null 2>&1 || true\n  fi\n  compose\
-        \ down --remove-orphans >/dev/null 2>&1 || true\n}\ntrap cleanup EXIT\n\nprintf '%s' \"$SERVICE_SECRET_CANARY\"\
-        \ | docker run --rm --interactive \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 32 \\\n  --memory\
-        \ 768m \\\n  --cpus 1.0 \\\n  --ulimit nofile=256:256 \\\n  --ulimit nproc=32:32 \\\n  --tmpfs\
-        \ /tmp:rw,noexec,nosuid,nodev,size=16777216,mode=1770,uid=10001,gid=10001 \\\n  --mount \"type=bind,src=$runtime_root,dst=/state\"\
-        \ \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\" \\\n  -c \"import sys; from pathlib import Path;\
-        \ from quant_platform.tracking.cas import ArtifactStore; from quant_platform.tracking.registry\
-        \ import RunRegistry; secret=sys.stdin.buffer.read(); store=ArtifactStore(Path('/state/cas'));\
-        \ store.initialize(); registry=RunRegistry(Path('/state/registry/registry.sqlite3'), digest_secret=secret,\
-        \ artifact_verifier=store); registry.initialize()\"\n\ndocker run --rm \\\n  --network none \\\
-        \n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
-        \ \\\n  --pids-limit 32 \\\n  --memory 256m \\\n  --cpus 0.5 \\\n  --mount \"type=bind,src=$runtime_root/registry,dst=/registry\"\
-        \ \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\" \\\n  -c \"import sqlite3; connection=sqlite3.connect('/registry/registry.sqlite3',\
-        \ isolation_level=None, timeout=2.0); mode=connection.execute('PRAGMA journal_mode=DELETE').fetchone()[0];\
-        \ connection.close(); raise SystemExit(0 if mode == 'delete' else 1)\"\n\ndocker image tag \"\
-        $SERVICE_IMAGE_A\" signalattice-service:local\ncompose up --no-build --detach --wait --wait-timeout\
-        \ 35 service\ncontainer_id=\"$(compose ps --quiet service)\"\n[[ \"$container_id\" =~ ^[0-9a-f]{64}$\
-        \ ]]\nbaseline_health_end=\"$(\n  docker container inspect \"$container_id\" | python -c \\\n\
-        \    \"import json,sys; health=json.load(sys.stdin)[0]['State']['Health']; logs=health.get('Log',[]);\
-        \ print(logs[-1]['End'] if logs else '')\"\n)\"\n[[ -n \"$baseline_health_end\" ]]\n\nprintf '%s'\
-        \ \"$SERVICE_SECRET_CANARY\" | \\\n  docker exec --interactive \"$container_id\" python -c \"\
-        import hmac,json,os,stat,sys; from pathlib import Path; secret_path=Path('/run/secrets/registry-digest-key');\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nruntime_root=\"$RUNNER_TEMP/signalattice-service-runtime\"\
+        \ncompose_project=\"signalattice-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"\nmkdir -m 0700 \"\
+        $runtime_root\"\nmkdir -m 0700 \"$runtime_root/registry\"\nsudo chown -R 10001:10001 \"$runtime_root\"\
+        \n\ncanary_dir=\"$(mktemp -d \"$RUNNER_TEMP/key.XXXXXXXX\")\"\ncompose() {\n  env \\\n    SIGNALATTICE_DIGEST_FILE=\"\
+        $canary_dir/key\" \\\n    SIGNALATTICE_REGISTRY_DIR=\"$runtime_root/registry\" \\\n    SIGNALATTICE_CAS_DIR=\"\
+        $runtime_root/cas\" \\\n    docker compose -f docker-compose.yml -f \"$canary_dir/source.yml\"\
+        \ --project-name \"$compose_project\" \"$@\"\n}\nlock_container=\"\"\nlock_pid=\"\"\ncleanup()\
+        \ {\n  if [[ -n \"$lock_container\" ]]; then\n    docker container rm --force \"$lock_container\"\
+        \ >/dev/null 2>&1 || true\n  fi\n  if [[ -n \"$lock_pid\" ]]; then\n    wait \"$lock_pid\" >/dev/null\
+        \ 2>&1 || true\n  fi\n  compose down --remove-orphans >/dev/null 2>&1 || true\n  rm -f \"$canary_dir/key\"\
+        \ \"$canary_dir/source.yml\"\n  rmdir \"$canary_dir\"\n}\ntrap cleanup EXIT\n(\n  umask 077\n\
+        \  printf '%s' \"$SERVICE_SECRET_CANARY\" > \"$canary_dir/key\"\n  sudo chown 10001:10001 \"$canary_dir/key\"\
+        \n  sudo chmod 0400 \"$canary_dir/key\"\n  cat > \"$canary_dir/source.yml\" <<'YAML'\nsecrets:\n\
+        \  registry-digest-key: !override\n    file: ${SIGNALATTICE_DIGEST_FILE:?missing CI canary}\n\
+        YAML\n)\ncompose config --quiet\n\nprintf '%s' \"$SERVICE_SECRET_CANARY\" | docker run --rm --interactive\
+        \ \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges \\\n  --pids-limit 32 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --ulimit\
+        \ nofile=256:256 \\\n  --ulimit nproc=32:32 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16777216,mode=1770,uid=10001,gid=10001\
+        \ \\\n  --mount \"type=bind,src=$runtime_root,dst=/state\" \\\n  --entrypoint python \\\n  \"\
+        $CLI_IMAGE\" \\\n  -c \"import sys; from pathlib import Path; from quant_platform.tracking.cas\
+        \ import ArtifactStore; from quant_platform.tracking.registry import RunRegistry; secret=sys.stdin.buffer.read();\
+        \ store=ArtifactStore(Path('/state/cas')); store.initialize(); registry=RunRegistry(Path('/state/registry/registry.sqlite3'),\
+        \ digest_secret=secret, artifact_verifier=store); registry.initialize()\"\n\ndocker run --rm \\\
+        \n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt\
+        \ no-new-privileges \\\n  --pids-limit 32 \\\n  --memory 256m \\\n  --cpus 0.5 \\\n  --mount \"\
+        type=bind,src=$runtime_root/registry,dst=/registry\" \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\"\
+        \ \\\n  -c \"import sqlite3; connection=sqlite3.connect('file:/registry/registry.sqlite3?mode=ro',\
+        \ uri=True, isolation_level=None, timeout=2.0); mode=connection.execute('PRAGMA journal_mode').fetchone()[0];\
+        \ connection.close(); raise SystemExit(0 if mode == 'wal' else 1)\"\n\ndocker image tag \"$SERVICE_IMAGE_A\"\
+        \ signalattice-service:local\ncompose up --no-build --detach --wait --wait-timeout 35 service\
+        \ || {\n  # Never publish container logs. Classify common startup failures only.\n  compose logs\
+        \ --no-log-prefix --tail 32 service 2>&1 | python -c '\nimport sys\nlog = sys.stdin.buffer.read(16384)\n\
+        for category in (\"ModuleNotFoundError\", \"PermissionError\", \"ImportError\",\n            \
+        \     \"FileNotFoundError\", \"OSError\", \"ValueError\", \"RuntimeError\",\n                \
+        \ \"signalattice-service\", \"Traceback\"):\n    if category.encode() in log:\n        print(\"\
+        service startup failure category: \" + category)\n        break\n'\n  exit 1\n}\ncontainer_id=\"\
+        $(compose ps --quiet service)\"\n[[ \"$container_id\" =~ ^[0-9a-f]{64}$ ]]\nbaseline_health_end=\"\
+        $(\n  docker container inspect \"$container_id\" | python -c \\\n    \"import json,sys; health=json.load(sys.stdin)[0]['State']['Health'];\
+        \ logs=health.get('Log',[]); print(logs[-1]['End'] if logs else '')\"\n)\"\n[[ -n \"$baseline_health_end\"\
+        \ ]]\n\nprintf '%s' \"$SERVICE_SECRET_CANARY\" | \\\n  docker exec --interactive \"$container_id\"\
+        \ python -c \"import hmac,json,os,stat,sys; from pathlib import Path; secret_path=Path('/run/secrets/registry-digest-key');\
         \ socket_path=Path('/run/signalattice/api.sock'); secret=secret_path.read_bytes(); expected=sys.stdin.buffer.read();\
         \ secret_stat=secret_path.stat(); socket_stat=socket_path.stat(); parent_stat=socket_path.parent.stat();\
         \ result={'schema_version':1,'result':'passed','secret_environment_present':'SIGNALATTICE_REGISTRY_DIGEST_KEY'\
         \ in os.environ,'secret_file':{'regular':stat.S_ISREG(secret_stat.st_mode),'uid':secret_stat.st_uid,'gid':secret_stat.st_gid,'mode':stat.S_IMODE(secret_stat.st_mode),'nlink':secret_stat.st_nlink,'matches_source':hmac.compare_digest(secret,expected)},'socket':{'socket':stat.S_ISSOCK(socket_stat.st_mode),'uid':socket_stat.st_uid,'gid':socket_stat.st_gid,'mode':stat.S_IMODE(socket_stat.st_mode)},'socket_parent':{'directory':stat.S_ISDIR(parent_stat.st_mode),'uid':parent_stat.st_uid,'gid':parent_stat.st_gid,'mode':stat.S_IMODE(parent_stat.st_mode)}};\
         \ print(json.dumps(result,sort_keys=True,separators=(',',':')))\" \\\n  > \"$EVIDENCE_DIR/runtime-probe.json\"\
-        \n\nlock_container=\"${compose_project}-sqlite-lock\"\ndocker run --rm --name \"$lock_container\"\
-        \ \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop ALL \\\n  --security-opt\
-        \ no-new-privileges \\\n  --pids-limit 16 \\\n  --memory 128m \\\n  --cpus 0.25 \\\n  --tmpfs\
-        \ /tmp:rw,noexec,nosuid,nodev,size=1048576,mode=1770,uid=10001,gid=10001 \\\n  --mount \"type=bind,src=$runtime_root,dst=/state\"\
-        \ \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\" - > \"$EVIDENCE_DIR/lock-helper.log\" 2>&1 <<'PY'\
-        \ &\nimport sqlite3\nimport time\nfrom pathlib import Path\n\nroot = Path(\"/state\")\nready =\
-        \ root / \"sqlite-lock-ready\"\nready.unlink(missing_ok=True)\nconnection = sqlite3.connect(\n\
-        \    root / \"registry\" / \"registry.sqlite3\",\n    isolation_level=None,\n    timeout=2.0,\n\
-        )\ntry:\n    mode = connection.execute(\"PRAGMA journal_mode\").fetchone()[0]\n    if mode !=\
-        \ \"delete\":\n        raise RuntimeError(\"unexpected journal mode\")\n    connection.execute(\"\
-        PRAGMA locking_mode=EXCLUSIVE\")\n    connection.execute(\"BEGIN EXCLUSIVE\")\n    ready.write_text(\"\
+        \n\nlock_container=\"${compose_project}-sqlite-lock\"\ndocker run --rm --interactive --name \"\
+        $lock_container\" \\\n  --network none \\\n  --read-only \\\n  --user 10001:10001 \\\n  --cap-drop\
+        \ ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 16 \\\n  --memory 128m \\\n  --cpus\
+        \ 0.25 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1048576,mode=1770,uid=10001,gid=10001 \\\
+        \n  --mount \"type=bind,src=$runtime_root,dst=/state\" \\\n  --entrypoint python \\\n  \"$CLI_IMAGE\"\
+        \ - > \"$EVIDENCE_DIR/lock-helper.log\" 2>&1 <<'PY' &\nimport sqlite3\nimport time\nfrom pathlib\
+        \ import Path\n\nroot = Path(\"/state\")\nready = root / \"sqlite-lock-ready\"\nready.unlink(missing_ok=True)\n\
+        connection = sqlite3.connect(\n    root / \"registry\" / \"registry.sqlite3\",\n    isolation_level=None,\n\
+        \    timeout=2.0,\n)\ntry:\n    connection.execute(\"PRAGMA locking_mode=EXCLUSIVE\")\n    if\
+        \ connection.execute(\"PRAGMA journal_mode\").fetchone()[0] != \"wal\":\n        raise RuntimeError(\"\
+        the service requires WAL\")\n    connection.execute(\"BEGIN EXCLUSIVE\")\n    ready.write_text(\"\
         locked\\n\", encoding=\"ascii\")\n    ready.chmod(0o600)\n    time.sleep(5.0)\nfinally:\n    if\
-        \ connection.in_transaction:\n        connection.rollback()\n    connection.close()\n    ready.unlink(missing_ok=True)\n\
-        PY\nlock_pid=\"$!\"\nlock_deadline=\"$((SECONDS + 8))\"\nwhile ! sudo test -f \"$runtime_root/sqlite-lock-ready\"\
+        \ connection.in_transaction:\n        connection.rollback()\n    connection.close()\n    probe\
+        \ = sqlite3.connect(\n        (root / \"registry\" / \"registry.sqlite3\").as_uri() + \"?mode=ro\"\
+        ,\n        uri=True, isolation_level=None, timeout=2.0,\n    )\n    try:\n        if probe.execute(\"\
+        PRAGMA journal_mode\").fetchone()[0] != \"wal\":\n            raise RuntimeError(\"WAL recovery\
+        \ failed\")\n    finally:\n        probe.close()\n    ready.unlink(missing_ok=True)\nPY\nlock_pid=\"\
+        $!\"\nlock_deadline=\"$((SECONDS + 8))\"\nwhile ! sudo test -f \"$runtime_root/sqlite-lock-ready\"\
         ; do\n  if ! kill -0 \"$lock_pid\" 2>/dev/null; then\n    echo \"bounded SQLite lock helper failed\"\
         \ >&2\n    exit 1\n  fi\n  if (( SECONDS >= lock_deadline )); then\n    echo \"bounded SQLite\
         \ lock helper timed out\" >&2\n    exit 1\n  fi\n  sleep 0.05\ndone\n\ndocker exec --interactive\
@@ -1100,12 +1148,17 @@ jobs:
         \ (\n            status,\n            problem_code,\n            retryable,\n            retry_after,\n\
         \            (time.perf_counter_ns() - started) / 1_000_000.0,\n        )\n    finally:\n    \
         \    writer.close()\n        await writer.wait_closed()\n\n\nasync def main() -> dict[str, object]:\n\
-        \    tasks = [\n        asyncio.create_task(request(\"/api/v1/runs?page_size=1\"))\n        for\
-        \ _ in range(SUBMITTED)\n    ]\n    peak, maximum = current_pids()\n    deadline = time.monotonic()\
-        \ + 1.0\n    saw_rejection = False\n    while time.monotonic() < deadline:\n        peak = max(peak,\
-        \ current_pids()[0])\n        for task in tasks:\n            if task.done() and not task.cancelled():\n\
-        \                saw_rejection = saw_rejection or task.result()[0] == 429\n        if saw_rejection\
-        \ and peak >= 26:\n            break\n        await asyncio.sleep(0.001)\n    if not saw_rejection\
+        \    # Fill the 24 data slots before contending for them. A single\n    # simultaneous burst can\
+        \ trip the 32-connection cap on every request.\n    def burst(count):\n        return [asyncio.create_task(request(\"\
+        /api/v1/runs?page_size=1\"))\n                for _ in range(count)]\n\n    deadline = time.monotonic()\
+        \ + 1.0\n    tasks = burst(24)\n    peak, maximum = current_pids()\n    while time.monotonic()\
+        \ < deadline and peak < 26:\n        await asyncio.sleep(0.001)\n        peak = max(peak, current_pids()[0])\n\
+        \    if peak < 26 or any(task.done() for task in tasks):\n        raise RuntimeError(\"data slots\
+        \ did not saturate under the lock\", peak)\n    tasks.extend(burst(SUBMITTED - len(tasks)))\n\
+        \    saw_rejection = False\n    while time.monotonic() < deadline:\n        peak = max(peak, current_pids()[0])\n\
+        \        for task in tasks:\n            if task.done() and not task.cancelled():\n          \
+        \      saw_rejection = saw_rejection or task.result()[0] == 429\n        if saw_rejection and\
+        \ peak >= 26:\n            break\n        await asyncio.sleep(0.001)\n    if not saw_rejection\
         \ or peak < 26 or maximum != 64:\n        raise RuntimeError(\"container did not reach the bounded\
         \ saturation profile\")\n\n    (\n        live_status,\n        live_code,\n        live_retryable,\n\
         \        live_retry_after,\n        live_latency,\n    ) = await request(\"/health/live\")\n \
@@ -1123,21 +1176,21 @@ jobs:
         \ not None\n        or ready_status != 503\n        or ready_code != \"registry_busy\"\n     \
         \   or ready_retryable is not True\n        or ready_retry_after != \"1\"\n        or live_latency\
         \ > 250.0\n        or ready_latency > 1_000.0\n        or peak > 60\n    ):\n        raise RuntimeError(\"\
-        container saturation or reserved probe contract failed\")\n    return {\n        \"data_problem_code_counts\"\
-        : dict(sorted(problem_codes.items())),\n        \"data_status_counts\": dict(sorted(counts.items())),\n\
-        \        \"docker_healthcheck_recovered\": False,\n        \"liveness_latency_ms\": live_latency,\n\
-        \        \"liveness_status\": live_status,\n        \"pids_headroom\": maximum - peak,\n     \
-        \   \"pids_limit\": maximum,\n        \"pids_peak\": peak,\n        \"readiness_code\": ready_code,\n\
-        \        \"readiness_latency_ms\": ready_latency,\n        \"readiness_retry_after_seconds\":\
-        \ int(ready_retry_after),\n        \"readiness_retryable\": ready_retryable,\n        \"readiness_status\"\
-        : ready_status,\n        \"result\": \"passed\",\n        \"schema_version\": 1,\n        \"submitted_requests\"\
-        : SUBMITTED,\n    }\n\n\nprint(json.dumps(asyncio.run(main()), sort_keys=True, separators=(\"\
-        ,\", \":\")))\nPY\nchmod 0600 \"$EVIDENCE_DIR/runtime-saturation.json\"\nwait \"$lock_pid\"\n\
-        lock_pid=\"\"\nlock_container=\"\"\n\nhealth_deadline=\"$((SECONDS + 30))\"\nhealth_recovered=\"\
-        false\"\nwhile (( SECONDS < health_deadline )); do\n  read -r health_status health_end health_exit\
-        \ < <(\n    docker container inspect \"$container_id\" | python -c \\\n      \"import json,sys;\
-        \ health=json.load(sys.stdin)[0]['State']['Health']; logs=health.get('Log',[]); last=logs[-1]\
-        \ if logs else {}; print(health.get('Status',''), last.get('End',''), last.get('ExitCode',''))\"\
+        container saturation or reserved probe contract failed\", dict(counts), live_status, ready_status,\
+        \ live_latency, ready_latency, peak)\n    return {\n        \"data_problem_code_counts\": dict(sorted(problem_codes.items())),\n\
+        \        \"data_status_counts\": dict(sorted(counts.items())),\n        \"docker_healthcheck_recovered\"\
+        : False,\n        \"liveness_latency_ms\": live_latency,\n        \"liveness_status\": live_status,\n\
+        \        \"pids_headroom\": maximum - peak,\n        \"pids_limit\": maximum,\n        \"pids_peak\"\
+        : peak,\n        \"readiness_code\": ready_code,\n        \"readiness_latency_ms\": ready_latency,\n\
+        \        \"readiness_retry_after_seconds\": int(ready_retry_after),\n        \"readiness_retryable\"\
+        : ready_retryable,\n        \"readiness_status\": ready_status,\n        \"result\": \"passed\"\
+        ,\n        \"schema_version\": 1,\n        \"submitted_requests\": SUBMITTED,\n    }\n\n\nprint(json.dumps(asyncio.run(main()),\
+        \ sort_keys=True, separators=(\",\", \":\")))\nPY\nchmod 0600 \"$EVIDENCE_DIR/runtime-saturation.json\"\
+        \nwait \"$lock_pid\"\nlock_pid=\"\"\nlock_container=\"\"\n\nhealth_deadline=\"$((SECONDS + 30))\"\
+        \nhealth_recovered=\"false\"\nwhile (( SECONDS < health_deadline )); do\n  read -r health_status\
+        \ health_end health_exit < <(\n    docker container inspect \"$container_id\" | python -c \\\n\
+        \      \"import json,sys; health=json.load(sys.stdin)[0]['State']['Health']; logs=health.get('Log',[]);\
+        \ last=logs[-1] if logs else {}; print(health.get('Status',''), last.get('End',''), last.get('ExitCode',''))\"\
         \n  )\n  if [[ \"$health_status\" == \"healthy\" && \"$health_end\" != \"$baseline_health_end\"\
         \ && \"$health_exit\" == \"0\" ]]; then\n    health_recovered=\"true\"\n    break\n  fi\n  sleep\
         \ 1\ndone\n[[ \"$health_recovered\" == \"true\" ]]\n\npython - \"$EVIDENCE_DIR/runtime-saturation.json\"\
@@ -1150,57 +1203,64 @@ jobs:
         \ --saturation \"$EVIDENCE_DIR/runtime-saturation.json\" \\\n  --canary-env SERVICE_SECRET_CANARY\
         \ \\\n  --summary \"$EVIDENCE_DIR/runtime-summary.json\"\n\nstarted=\"$(date +%s)\"\ncompose stop\
         \ --timeout 15 service >/dev/null\nelapsed=\"$(( $(date +%s) - started ))\"\n[[ \"$elapsed\" -le\
-        \ 16 ]]\n[[ \"$(docker inspect --format '{{.State.ExitCode}}' \"$container_id\")\" == 0 ]]\n"
+        \ 16 ]]\nexit_code=\"$(docker inspect --format '{{.State.ExitCode}}' \"$container_id\")\"\necho\
+        \ \"Compose stop returned $exit_code after $elapsed seconds\"\n[[ \"$exit_code\" == 0 ]]\n"
     - name: Export one immutable scanner input without daemon delegation
       shell: bash
-      run: "set -euo pipefail\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\nmkdir -p \"$scan_root\"\n\
-        chmod 0700 \"$scan_root\"\ndocker image save --output \"$scan_root/service-image.tar\" \"$SERVICE_IMAGE_A\"\
-        \ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\" \"$scan_root/empty.trivyignore\"\
-        \narchive_bytes=\"$(stat --format=%s \"$scan_root/service-image.tar\")\"\n[[ \"$archive_bytes\"\
-        \ =~ ^[0-9]+$ ]]\n[[ \"$archive_bytes\" -le 1342177280 ]]\nmanifest_digest=\"$(python - \"$EVIDENCE_DIR/container-summary.json\"\
-        \ <<'PY'\nimport json\nimport sys\nfrom pathlib import Path\n\ndocument = json.loads(Path(sys.argv[1]).read_text(encoding=\"\
-        utf-8\"))\nvalue = document[\"oci_manifest_digest\"]\nif not isinstance(value, str) or len(value)\
-        \ != 71 or not value.startswith(\"sha256:\"):\n    raise SystemExit(1)\nprint(value)\nPY\n)\"\n\
-        echo \"SCAN_ROOT=$scan_root\" >> \"$GITHUB_ENV\"\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\"\
-        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\
-        \n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\n\
+        mkdir -m 0700 \"$scan_root\"\nchmod 0700 \"$scan_root\"\narchive=\"$RUNNER_TEMP/service-a.tar\"\
+        \n[[ -f \"$archive\" && ! -L \"$archive\" ]]\ninstall -m 0444 -- \"$archive\" \"$scan_root/service-image.tar\"\
+        \nactual=\"$(sha256sum < \"$scan_root/service-image.tar\" | cut -d' ' -f1)\"\n[[ \"$actual\" ==\
+        \ \"$SERVICE_ARCHIVE_SHA256\" ]]\ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\"\
+        \ \"$scan_root/empty.trivyignore\"\narchive_bytes=\"$(stat --format=%s \"$scan_root/service-image.tar\"\
+        )\"\n[[ \"$archive_bytes\" =~ ^[0-9]+$ ]]\n[[ \"$archive_bytes\" -le 1342177280 ]]\nmanifest_digest=\"\
+        $(python - \"$EVIDENCE_DIR/container-summary.json\" <<'PY'\nimport json\nimport sys\nfrom pathlib\
+        \ import Path\n\ndocument = json.loads(Path(sys.argv[1]).read_text(encoding=\"utf-8\"))\nvalue\
+        \ = document[\"oci_manifest_digest\"]\nif not isinstance(value, str) or len(value) != 71 or not\
+        \ value.startswith(\"sha256:\"):\n    raise SystemExit(1)\nprint(value)\nPY\n)\"\necho \"SCAN_ROOT=$scan_root\"\
+        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\" >> \"$GITHUB_ENV\"\necho\
+        \ \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\n"
     - name: Generate source- and image-bound SPDX 2.3 SBOM
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 64 \\\n  --memory\
-        \ 768m \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n\
-        \  --env SYFT_CHECK_FOR_APP_UPDATE=false \\\n  --env SYFT_CACHE_DIR=/tmp/syft \\\n  --volume \"\
-        $SCAN_ROOT:/scan:ro\" \\\n  \"$SYFT_IMAGE\" \\\n  scan docker-archive:/scan/service-image.tar\
-        \ \\\n  --scope all-layers \\\n  --select-catalogers dpkg,python \\\n  --source-name \"$SERVICE_SBOM_IDENTITY\"\
-        \ \\\n  --source-version \"$GITHUB_SHA\" \\\n  --output spdx-json \\\n  > \"$EVIDENCE_DIR/service.spdx.json\"\
-        \n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 64 \\\n  --memory 2048m --env GOMEMLIMIT=704MiB \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=1409286144,mode=1777\
+        \ \\\n  --env SYFT_CHECK_FOR_APP_UPDATE=false \\\n  --env SYFT_CACHE_DIR=/tmp/syft \\\n  --mount\
+        \ \"type=bind,src=$SCAN_ROOT/service-image.tar,dst=/scan/service-image.tar,readonly\" \\\n  \"\
+        $SYFT_IMAGE\" \\\n  scan docker-archive:/scan/service-image.tar \\\n  --scope all-layers \\\n\
+        \  --select-catalogers dpkg,apk,python \\\n  --source-name \"$SERVICE_SBOM_IDENTITY\" \\\n  --source-version\
+        \ \"$SERVICE_REVISION\" \\\n  --output spdx-json \\\n  > \"$EVIDENCE_DIR/service.spdx.json\"\n"
     - name: Acquire the pinned vulnerability database without daemon authority
       shell: bash
-      run: "set -euo pipefail\nmkdir -p \"$RUNNER_TEMP/trivy-cache\"\nsudo chown -R 65532:65532 \"$RUNNER_TEMP/trivy-cache\"\
-        \ndocker run --rm \\\n  --network bridge \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop\
-        \ ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 64 \\\n  --memory 768m \\\n  --cpus\
-        \ 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
-        \ \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 10m \\\n  --disable-telemetry\
-        \ \\\n  --no-progress \\\n  --download-db-only\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nmkdir -p \"$RUNNER_TEMP/trivy-cache\"\nsudo chown\
+        \ -R 65532:65532 \"$RUNNER_TEMP/trivy-cache\"\ndocker run --rm \\\n  --network bridge \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 64 \\\n  --memory 768m \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --env TMPDIR=/cache --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  \"$TRIVY_IMAGE\"\
+        \ \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 10m \\\n  --disable-telemetry \\\n  --no-progress\
+        \ \\\n  --download-db-only\n"
     - name: Scan repository including fixed, unfixed, and suppressed findings
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$GITHUB_WORKSPACE/packages/signalattice:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
-        \ \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"$TRIVY_IMAGE\" \\\n  filesystem \\\n  --cache-dir\
-        \ /cache \\\n  --timeout 15m \\\n  --disable-telemetry \\\n  --skip-version-check \\\n  --skip-db-update\
-        \ \\\n  --skip-java-db-update \\\n  --skip-check-update \\\n  --skip-vex-repo-update \\\n  --offline-scan\
-        \ \\\n  --ignorefile /scan/empty.trivyignore \\\n  --show-suppressed \\\n  --quiet \\\n  --scanners\
-        \ vuln,secret,misconfig,license \\\n  --license-full \\\n  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL\
-        \ \\\n  --format json \\\n  /workspace \\\n  > \"$EVIDENCE_DIR/trivy-repository.json\"\n"
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\n[[ \"$(git rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
+        \ ]]\n[[ -z \"$(git status --porcelain --untracked-files=all)\" ]]\ndocker run --rm \\\n  --network\
+        \ none \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
+        \ \\\n  --pids-limit 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
+        \ \\\n  --mount \"type=bind,src=$SCAN_ROOT/empty.trivyignore,dst=/scan/empty.trivyignore,readonly\"\
+        \ \\\n  \"$TRIVY_IMAGE\" \\\n  filesystem \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+        \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
+        \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
+        \ \\\n  --show-suppressed \\\n  --quiet \\\n  --scanners vuln,secret,misconfig,license \\\n  --license-full\
+        \ \\\n  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \\\n  --format json \\\n  /workspace \\\n\
+        \  > \"$EVIDENCE_DIR/trivy-repository.json\"\n"
     - name: Scan final image and config including fixed, unfixed, and suppressed findings
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"\
-        $TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --mount \"type=bind,src=$SCAN_ROOT/service-image.tar,dst=/scan/service-image.tar,readonly\"\
+        \ \\\n  --mount \"type=bind,src=$SCAN_ROOT/empty.trivyignore,dst=/scan/empty.trivyignore,readonly\"\
+        \ \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
         \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
         \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
         \ \\\n  --show-suppressed \\\n  --quiet \\\n  --input /scan/service-image.tar \\\n  --scanners\
@@ -1208,28 +1268,59 @@ jobs:
         \ \\\n  --format json \\\n  > \"$EVIDENCE_DIR/trivy-image.json\"\n"
     - name: Scan the locked application dependency boundary for full licenses
       shell: bash
-      run: "set -euo pipefail\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
-        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
-        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
-        \ --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --volume \"$SCAN_ROOT:/scan:ro\" \\\n  \"\
-        $TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --mount \"type=bind,src=$SCAN_ROOT/service-image.tar,dst=/scan/service-image.tar,readonly\"\
+        \ \\\n  --mount \"type=bind,src=$SCAN_ROOT/empty.trivyignore,dst=/scan/empty.trivyignore,readonly\"\
+        \ \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
         \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
         \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
         \ \\\n  --show-suppressed \\\n  --quiet \\\n  --input /scan/service-image.tar \\\n  --scanners\
         \ license \\\n  --pkg-types library \\\n  --license-full \\\n  --skip-dirs /bin \\\n  --skip-dirs\
-        \ /etc \\\n  --skip-dirs /home \\\n  --skip-dirs /lib \\\n  --skip-dirs /lib64 \\\n  --skip-dirs\
-        \ /root \\\n  --skip-dirs /run \\\n  --skip-dirs /sbin \\\n  --skip-dirs /tmp \\\n  --skip-dirs\
-        \ /usr \\\n  --skip-dirs /var \\\n  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \\\n  --format\
-        \ json \\\n  > \"$EVIDENCE_DIR/trivy-image-license.json\"\n"
+        \ /home \\\n  --skip-dirs /lib \\\n  --skip-dirs /lib64 \\\n  --skip-dirs /root \\\n  --skip-dirs\
+        \ /run \\\n  --skip-dirs /sbin \\\n  --skip-dirs /tmp \\\n  --skip-dirs /usr \\\n  --skip-dirs\
+        \ /var \\\n  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \\\n  --format json \\\n  > \"$EVIDENCE_DIR/trivy-image-license.json\"\
+        \n"
+    - name: Check the complete runtime license inventory
+      shell: bash
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
+        \ \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit\
+        \ 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
+        \ \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\" \\\n  --mount \"type=bind,src=$SCAN_ROOT/service-image.tar,dst=/scan/service-image.tar,readonly\"\
+        \ \\\n  --mount \"type=bind,src=$SCAN_ROOT/empty.trivyignore,dst=/scan/empty.trivyignore,readonly\"\
+        \ \\\n  \"$TRIVY_IMAGE\" \\\n  image \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
+        \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
+        \ \\\n  --skip-vex-repo-update \\\n  --offline-scan \\\n  --ignorefile /scan/empty.trivyignore\
+        \ \\\n  --show-suppressed \\\n  --quiet \\\n  --input /scan/service-image.tar \\\n  --scanners\
+        \ license \\\n  --pkg-types os,library \\\n  --license-full \\\n  --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL\
+        \ \\\n  --format json \\\n  > \"$EVIDENCE_DIR/trivy-image-full-license.json\"\n"
     - name: Fail closed on SBOM and scanner evidence
       shell: bash
-      run: "set -euo pipefail\npython scripts/verify_service_container.py scans \\\n  --sbom \"$EVIDENCE_DIR/service.spdx.json\"\
-        \ \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\" \\\n  --repository-root \"$GITHUB_WORKSPACE/packages/signalattice\"\
-        \ \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\" \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\"\
+      run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\npython scripts/verify_service_container.py scans\
+        \ \\\n  --sbom \"$EVIDENCE_DIR/service.spdx.json\" \\\n  --repository-scan \"$EVIDENCE_DIR/trivy-repository.json\"\
+        \ \\\n  --repository-root \"$SERVICE_SOURCE\" \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\"\
+        \ \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\" \\\n  --image-full-license-scan\
+        \ \"$EVIDENCE_DIR/trivy-image-full-license.json\" \\\n  --internal-license-review \"$GITHUB_WORKSPACE/provenance/service-image-licenses.json\"\
+        \ \\\n  --scan-archive \"$SCAN_ROOT/service-image.tar\" \\\n  --scan-build \"$EVIDENCE_DIR/build-a-metadata.json\"\
         \ \\\n  --container-summary \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"\
         $EVIDENCE_DIR/runtime-summary.json\" \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\"\
-        \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$GITHUB_SHA\" \\\n  --canary-env\
-        \ SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+        \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n \
+        \ --canary-env SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+      id: verified_scans
+    - name: Count scanner findings without exposing report contents
+      if: failure() && steps.verified_scans.outcome == 'failure'
+      shell: bash
+      timeout-minutes: 1
+      run: 'set -euo pipefail
+
+        cd "$SERVICE_SOURCE"
+
+        ulimit -v 1048576
+
+        python -I -B "$GITHUB_WORKSPACE/foundry_build/scan_totals.py"
+
+        '
     - name: Upload verified non-publishing supply-chain evidence
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
@@ -1241,7 +1332,7 @@ jobs:
         compression-level: 9
     defaults:
       run:
-        working-directory: packages/signalattice
+        working-directory: workers/signalattice
     env:
       BUILDX_METADATA_PROVENANCE: max
       DECLARED_PLATFORM: linux/amd64
@@ -1292,6 +1383,7 @@ jobs:
     - signalattice-dependency-audit
     - signalattice-secret-scan
     - signalattice-dry-run
+    - signalattice-service-supply-chain
     if: always()
     steps:
     - name: Require every preserved source gate
@@ -1304,7 +1396,19 @@ jobs:
   assembly:
     name: assembly
     needs:
+    - integration
     - nexus
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+    - name: Require Linux integration and macOS browser evidence
+      env:
+        INTEGRATION: ${{ needs.integration.result }}
+        NEXUS: ${{ needs.nexus.result }}
+      run: test "$INTEGRATION" = success && test "$NEXUS" = success
+  integration:
+    name: integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -1318,11 +1422,13 @@ jobs:
     - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
       with:
         version: 0.11.32
+    - name: Start the installed CLI without development dependencies
+      run: uv run --locked --isolated --no-dev --no-editable signal-foundry --help
     - run: uv sync --locked --extra dev
-    - run: uv sync --project packages/alphaforge --locked --extra dev --extra data
-    - run: uv sync --project packages/signalattice --locked --extra dev
-    - run: uv run python -m foundry_build.context alphaforge
-    - run: uv run python -m foundry_build.context signalattice
+    - run: uv run --locked python -m foundry_build.workers alphaforge
+    - run: uv run --locked python -m foundry_build.workers signalattice
+    - run: uv sync --project workers/alphaforge --locked --extra dev --extra data --extra ml
+    - run: uv sync --project workers/signalattice --locked --extra dev
     - run: uv run black --check foundry_build signal_foundry tests
     - run: uv run ruff check foundry_build signal_foundry tests
     - run: uv run mypy foundry_build signal_foundry
@@ -1344,7 +1450,7 @@ jobs:
     - run: uv run python -m foundry_build.assembly verify
   nexus:
     name: nexus
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1361,15 +1467,15 @@ jobs:
       with:
         node-version: '24'
     - run: uv sync --locked --extra dev
-    - run: uv sync --project packages/alphaforge --locked --extra dev --extra data
-    - run: uv sync --project packages/signalattice --locked --extra dev
-    - run: uv run python -m foundry_build.context alphaforge
-    - run: uv run python -m foundry_build.context signalattice
+    - run: uv run --locked python -m foundry_build.workers alphaforge
+    - run: uv run --locked python -m foundry_build.workers signalattice
+    - run: uv sync --project workers/alphaforge --locked --extra dev --extra data --extra ml --compile-bytecode
+    - run: uv sync --project workers/signalattice --locked --extra dev --compile-bytecode
     - run: npm ci --ignore-scripts
       working-directory: apps/nexus
     - run: npm run format:check && npm run lint && npm run build && npm run test:coverage && npm audit
       working-directory: apps/nexus
-    - run: npx playwright install chromium
+    - run: npx playwright install chromium webkit
       working-directory: apps/nexus
     - run: npm run e2e
       working-directory: apps/nexus
@@ -1396,7 +1502,11 @@ jobs:
       with:
         version: 0.11.32
     - run: uv sync --locked --extra dev
+    - name: Audit the workstation runtime separately
+      run: uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/runtime.txt"
+        && uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off --requirement
+        "$RUNNER_TEMP/runtime.txt"
     - run: uv export --locked --no-dev --extra dev --no-emit-project --format requirements-txt --output-file
-        /tmp/foundry-audit.txt
+        "$RUNNER_TEMP/dev.txt"
     - run: uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off --requirement
-        /tmp/foundry-audit.txt
+        "$RUNNER_TEMP/dev.txt"

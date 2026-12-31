@@ -9,20 +9,287 @@ remain intact. A typed, loopback-only control plane now runs bounded research jo
 and publishes immutable diagnostic evidence. The Nexus workstation adds a typed,
 accessible browser workflow for configuring, comparing and inspecting research.
 
-**Research and explicit Alpaca paper operations. Live capability is absent.**
-The recorded capital-readiness verdict remains `NOT_READY`. Tests establish
-software properties, not a profitable trading strategy. The optional
-[paper workflow](docs/paper-operations.md) adds bounded intraday acquisition,
-qualification, reconciliation and operator controls; actual broker credentials
-and independently qualified research remain required.
+**Start with [the workstation guide](docs/operator-workstation.md).** You can
+train a model, replay fills and inspect both leaderboards without a broker.
+Portfolio can read a single explicitly selected Alpaca account. Paper orders
+still require a separate qualified campaign. Live routing is disabled and the
+authorized capital is zero.
+
+**Did more complex models pay for themselves?** XGBoost led the long/short
+test, but its estimated advantage over Ridge was uncertain. In a separate
+four-day test on ten stocks, adding peers to a learned policy earned an
+extra \$1.03 before costs. The extra trades cost \$1.33. None of our models
+earned 5% in a day. [Explore the comparisons](docs/paired-research.md)
+or [check the original results](docs/return-study.md).
+
+**How often did a run reach 2%?** The [workstation](docs/operator-workstation.md#check-each-trading-day)
+counts 2% and 5% days separately. It also shows how an intraday result
+changes at twice the cost or without the best day. [See a four-day example](docs/return-study.md#how-to-read-the-two-goals).
+
+**Can better timing rescue a losing strategy?** [Policy Lab](docs/policy-lab.md)
+holds the stock, quantity and sale time fixed. It compares buying immediately,
+waiting two minutes, Q-learning and proximal policy optimization. In the
+[synthetic example](docs/evidence/workstation/policy.png), both learned
+schedules cut purchase costs. All four schedules still lost money. A separate
+hindsight check asks whether the one-share schedule could reach the daily
+target with advance knowledge of every sale price.
+
+**Would more trades help?** In a [five-day synthetic example](docs/frequency-study.md),
+buying dips every minute gained \$0.24 before charges and lost \$2.59 after
+them. The new comparison shows how waiting for cash, changing the decision
+interval and adding short-time Fourier features affect the same test.
+[Perfect hindsight](docs/frequency-study.md#could-perfect-timing-have-reached-the-goal)
+compares the tested five- and fifteen-minute exits with any two observed
+opens. You can see whether even perfect foresight could have covered costs
+and earned the daily target.
+[Open the studies](docs/frequency-study.md#open-the-studies) and check
+each fill in Nexus.
+
+## Choose a workspace
+
+| Goal | Start here | What can happen |
+| --- | --- | --- |
+| Compare XGBoost, neural networks and trading rules | [Recorded results](docs/paired-research.md) | Inspect costs, forecast errors and held-out results from historical runs |
+| Compare stock rankings, news and execution | [Policy Lab](docs/policy-lab.md#run-the-example) | Offline bagging, boosting, Q-learning, PPO and a check on the daily goal |
+| Compare opening volume, technical indicators and trading frequency | [Morning and timing studies](docs/frequency-study.md#open-the-studies) | Inspect saved blocks, refit a panel and check two cash rules |
+| Practice recovery after a missing receipt | [Paper drill](docs/paper-drill.md) | Two isolated processes replay fills and reconcile cash with a local venue |
+| Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
+| Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
+| Watch positions and profit or loss | [Account monitor](docs/operator-workstation.md#watch-one-account) | Opt-in, read-only display for one account |
+| Practice manual order confirmation | [Order rehearsal](docs/operator-workstation.md#practice-one-order) | A local fictional venue and an audit trail |
+| Inspect simulated trades and blocked entries | [Trading desk](docs/trading-desk.md) | Offline history, two fixed rules, separate budgets |
+| Train and compare a model on one-minute bars | [Offline study](docs/intraday.md) | Local simulation, no broker access |
+| Validate a daily dataset or compare research runs | [Research guide](docs/control-plane.md) | Isolated Signalattice and AlphaForge workers |
+| Check the exchange clock and the latest trades and quotes | [Market watch](docs/paper-operations.md#watch-the-market-without-order-permission) | Operator starts each read or 15-minute watch. Requires a disabled paper profile |
+| Check a paper account, spread and order size | [Read-only setup](docs/paper-operations.md#setup-and-account-binding) | Explicit broker reads. Submission and cancellation disabled |
+| Rehearse a separately qualified strategy | [Paper controls](docs/paper-operations.md#operate-inspect-and-stop) | Journaled, risk-limited paper orders only after all gates pass |
+
+## How the pieces connect
+
+These UML views follow requests from the local workstation to the code that
+handles them. A line shows a dependency. Only the browser uses HTTP. Terminal
+commands call local services directly.
+
+### Research and evidence
+
+```mermaid
+classDiagram
+    direction TB
+    class ResearchClient {
+        +submit()
+        +evidence()
+        +dailyBoard()
+    }
+    class Manager {
+        +submit()
+        +cancel()
+    }
+    class Runner {
+        +validate()
+        +run()
+    }
+    Nexus --> ResearchClient
+    ResearchClient --> LocalAPI : same origin
+    CLI --> Manager
+    LocalAPI --> Manager : daily jobs
+    LocalAPI --> DailyBoard : rankings
+    DailyBoard --> Store : verified curves
+    Manager --> Store : jobs and audit
+    Manager --> Runner : bounded workers
+    Runner --> Signalattice : validate data
+    Runner --> AlphaForge : simulate
+```
+
+### Minute training and historical replay
+
+```mermaid
+classDiagram
+    direction TB
+    class LocalAPI {
+        +paper_status()
+        +compare_models()
+        +rolling_models()
+        +paper_rehearsal()
+    }
+    LocalAPI --> StudyService
+    CLI --> StudyService
+    StudyService --> MinuteWorker : train
+    MinuteWorker --> Study
+    Study --> LocalCSV : pinned bars
+    Study --> Journal : fit and results
+    LocalAPI --> CapitalWorker : historical replay
+    CLI --> CapitalWorker
+    CapitalWorker --> Backtest
+    Backtest --> Study : verify frozen fit
+    Backtest --> Selection : prior dates
+    Backtest --> Rehearsal : entry and exit rules
+    Backtest --> SessionReturns : marks and fills
+    Rehearsal --> Sizing : limits
+    Nexus --> LocalAPI : symbol and artifact
+    Nexus --> RecordedResults : frozen aggregates
+    Nexus --> SessionCheck : completed days
+    SessionCheck --> SessionReturns : net and costs
+    StudyService --> RollingWorker : offline profile
+    RollingWorker --> Backtest : verify history
+    RollingWorker --> AlignedGrid : three price series
+    AlignedGrid --> RollingFits : earlier labels
+    RollingFits --> TradeLedger : simulated targets
+    RollingFits --> SupportBands : calibrated ranges
+    TradeLedger --> RollingReport : marks and fills
+    SupportBands --> RollingReport
+    RollingReport --> LedgerAudit : reconcile balances
+```
+
+### Stock selection and entry timing
+
+```mermaid
+classDiagram
+    direction TB
+    class PolicyLab {
+        +compare()
+    }
+    class PolicyReport {
+        +verify()
+    }
+    CLI --> PolicyLab
+    LocalAPI --> PolicyLab : empty request
+    PolicyLab --> Runner : pinned plan
+    Runner --> PolicyWorker : isolated process
+    PolicyWorker --> Grid : prior bars and delayed events
+    Grid --> StockRanking : settled returns
+    Grid --> Timing : past purchase costs
+    StockRanking --> Book : one share or cash
+    Timing --> Book : delay only
+    Book --> PolicyReport : dollar ledger
+    PolicyWorker --> OpeningStudy : five completed minutes
+    PolicyWorker --> TechnicalStudy : first hour
+    OpeningStudy --> PolicyReport : one trip per day
+    TechnicalStudy --> PolicyReport : votes and model scores
+    PolicyWorker --> Feasibility : after simulation
+    Feasibility --> PolicyReport : hindsight bound
+    PolicyLab --> PolicyReport : verify on return
+```
+
+The historical news reader uses a separate, disabled profile. The
+[offline scorer](foundry_build/policy_text.py) needs local model files
+and no credentials. Only numerical event records enter the comparison.
+The workstation cannot route a stock pick or change the study file.
+
+### Trading frequency and forecasting
+
+```mermaid
+sequenceDiagram
+    participant N as Nexus
+    participant A as Local API
+    participant P as PaceLab
+    participant W as AlphaForge worker
+    participant C as Cash ledgers
+    N->>A: Read saved timing blocks
+    A->>P: Get validated startup history
+    P-->>N: Dated blocks and limits via API
+    N->>A: Refit timing block with empty JSON
+    A->>P: Claim the shared comparison slot
+    P->>W: Send the pinned plan through Runner
+    loop Each test session
+        W->>W: Fit on 20 earlier days
+        W->>W: Rank from trailing prices and spectra
+        W->>C: Replay the same picks in both books
+        C-->>W: Fills, rejected purchases and balances
+        W->>W: Score future returns and hindsight separately
+    end
+    W-->>P: Report and source identities
+    P->>P: Reconcile the books and verify the plan
+    P-->>A: Return one block or a failure
+    A-->>N: Display the tested dates and outcomes
+```
+
+[Opening and first-hour tests](docs/frequency-study.md#two-ways-to-use-the-morning)
+extend the stock selection report. The [timing study](docs/frequency-study.md#does-checking-every-minute-help)
+uses an independent price-only plan. Select both at startup to inspect them
+together. A request can refit its configured block or read a saved archive.
+No endpoint accepts a new price file, order or brokerage account in this mode.
+
+### Paper controls and account monitoring
+
+```mermaid
+classDiagram
+    direction TB
+    class Engine {
+        +probe()
+        +market()
+        +preview()
+        +preflight()
+        +cycle()
+        +reconcile()
+    }
+    CLI --> Binding : hidden account check
+    Binding --> PaperService
+    LocalAPI --> PaperService : paper mode
+    PaperService --> Journal : priority stop
+    PaperService --> MinuteWorker : explicit action
+    MinuteWorker --> Engine : paper only
+    Engine --> Study : frozen fit
+    Engine --> Sizing : quote and cash
+    Engine --> Qualification
+    Qualification --> Runner
+    Engine --> Journal : decisions and fills
+    Engine --> Alpaca : paper REST
+    Engine --> MarketWatch : disabled profile
+    MarketWatch --> Alpaca : fixed GETs
+    MarketWatch --> Journal : timestamped snapshot
+    CLI --> PaperService : saved market status
+    LocalAPI --> Monitor : read only
+    Monitor --> CapitalWorker : bound account
+    CapitalWorker --> Portfolio : FIFO ledger
+    CapitalWorker --> LiveReads : live GET
+    CapitalWorker --> Alpaca : paper GET
+    LiveReads --> LiveKeychain
+    Alpaca --> PaperKeychain
+```
+
+### Capital review and terminal practice
+
+The manual ticket drill and the offline paper drill use separate simulations.
+Neither can submit an order to an account.
+
+```mermaid
+classDiagram
+    direction TB
+    LocalAPI --> CapitalReview : inspect only
+    CLI --> CapitalReview
+    CapitalReview --> Runner : verify checklist
+    CLI --> Drill : fictional account
+    PaperDrill --> DrillJournal : private temporary state
+    PaperDrill --> Engine : restart and reconcile
+    PaperDrill --> LocalVenue : synthetic receipts
+    Drill --> Book : journal and stop
+    Drill --> SimulatedVenue : local receipt
+    Drill --> Ticket : confirm once
+    LiveVenue --> Ticket : exact mandate
+    LiveVenue --> OrderWire : disabled
+    OrderWire --|> LiveReads
+```
+
+[LocalAPI](signal_foundry/api.py) is the FastAPI application. A server accepts
+one study or paper profile. [MinuteWorker](signal_foundry/trading/entry.py)
+keeps the [forecast](signal_foundry/trading/forecast.py) separate from
+the two [eligible paper rules](signal_foundry/trading/research.py).
+[MarketWatch](signal_foundry/trading/market.py) reads the configured feed
+without a model. A saved trade never supplies a missing bid or ask.
+The local status command reads the journal without using broker credentials.
+[CapitalWorker](signal_foundry/capital/entry.py) handles historical comparison
+and account reads. There is no path from a ranking or monitor to the dormant
+order transport. [ADR 0006](docs/adr/0006-manual-capital-review.md) explains
+the separate approval boundary.
 
 ## Repository layout
 
-- `packages/alphaforge`: unchanged research, strategy, portfolio, risk and execution
-  simulation package, with its original tests, C++ core, dashboards and evidence.
-- `packages/signalattice`: unchanged data, provenance, forecasting and read-only
-  observability package, including its existing web console.
-- `foundry_build`: offline history verification and package-context adapters.
+- `packages/` preserves both original source trees, including the old environments'
+  lockfiles, tests and reference figures. Treat those files as historical inputs.
+- [Worker recipes](docs/worker-compatibility.md) under `provenance/workers/`
+  pin the changes and locks that turn each import into a supported build.
+- `foundry_build` checks both histories and prepares a separate local checkout
+  per worker in `workers/`. Install and run the workers there.
 - `signal_foundry`: versioned contracts, isolated workers, durable jobs and local API.
 - `contracts`: generated OpenAPI and TypeScript bindings from one schema.
 - `provenance/assembly.json`: frozen source identities, object hashes, namespaced
@@ -31,39 +298,40 @@ and independently qualified research remain required.
 
 ## Verify a checkout
 
-Use a full clone, Python 3.13 and the committed uv resolution. Source environments
-remain separate: AlphaForge and Signalattice currently lock different pandas and
-other integration dependencies.
+Use a full clone, Python 3.13 and uv. The two workers have separate
+environments. Build each one before installing its dependencies. The commands
+below target the branch containing these recipes.
 
 ```bash
 git clone https://github.com/srgangaram-swe/SignalFoundry.git
 cd SignalFoundry
 git switch dev
-uv sync --locked --extra dev
-uv sync --project packages/alphaforge --locked --extra dev --extra data
-uv sync --project packages/signalattice --locked --extra dev
-uv run python -m foundry_build.assembly verify
-uv run python -m foundry_build.context alphaforge
-uv run python -m foundry_build.context signalattice
+uv sync --python 3.13 --locked --extra dev
+uv run --locked --extra dev python -m foundry_build.assembly verify
+uv run --locked --extra dev python -m foundry_build.workers alphaforge
+uv run --locked --extra dev python -m foundry_build.workers signalattice
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --compile-bytecode
+uv sync --project workers/signalattice --python 3.13 --locked --extra dev --compile-bytecode
 uv run signal-foundry serve
 ```
 
 Open `http://127.0.0.1:8765/api/v1/catalog` to inspect the actual model/strategy
 registries. See the [research workflow and launch guide](docs/control-plane.md)
 for validated configuration, historical bundles, jobs, cancellation and evidence.
-No credentials belong in the browser. Original dashboards remain available.
+Keep credentials out of the browser. Nexus and the Signalattice console
+are the supported graphical interfaces.
 
 For the workstation, install Node 24, run `npm --prefix apps/nexus ci --ignore-scripts`
 and `npm --prefix apps/nexus run build`, then launch `uv run signal-foundry serve --nexus`.
 Open `http://127.0.0.1:8765/nexus`. See the [Nexus guide and evidence](docs/nexus.md)
 and [source capability parity matrix](docs/nexus-parity.md).
 
-The context commands generate ignored package-local `.git` pointers backed by
-independent object copies inside the unified `.git` directory. They do not clone
-source worktrees or fetch credentials/network data. They allow original tools to
-resolve original root-relative source paths and tags while operating **inside the
-prefixed package directories**. Do not commit from these compatibility contexts;
-make reviewed changes on a work branch at the unified repository root.
+The build uses the full local Git history. It checks the source tree and
+each recipe before publishing a worker directory. If an existing worker
+differs, the build stops and leaves it intact. Use a fresh full clone or
+follow the [recovery steps](docs/worker-compatibility.md#recovery).
+Keep changes in the root repository. Neither the imported packages nor
+the generated workers are authoring directories.
 
 See [assembly architecture and recovery](docs/assembly.md),
 [validation evidence](docs/assembly_validation.md), [contribution workflow](CONTRIBUTING.md)
@@ -73,6 +341,42 @@ and [security boundaries](SECURITY.md).
 
 ## Research and engineering evidence
 
+[Rolling research](docs/paired-research.md) compares forecasts on 19 symbols,
+shows when an SVM band missed the next move and checks what each strategy
+kept after costs. The same study compares six daily learners and two controls
+under two portfolio rules. The [minute](docs/evidence/workstation/rolling.json)
+and [daily](docs/evidence/workstation/boosted.json) summaries power the
+workstation's Recorded results screen.
+
+![Five and thirty minute forecasts versus no change, with a fee sensitivity graph](docs/evidence/workstation/rolling.png)
+
+[Earlier daily model results](docs/evidence/workstation/daily.json) include all 16
+model and baseline comparisons. Each schedule uses a passive reference with
+matching dates and execution costs. These data end in 2018.
+
+![Daily historical runs versus equal-weight holding, with worst and best sessions](docs/evidence/workstation/daily.png)
+
+[Minute replay results](docs/evidence/workstation/returns.json) include 523
+simulated round trips and nine symbols. On the six lower-priced stocks, even
+the best daily gain with perfect foresight fell short of $4 for one share.
+
+![Four-session net returns and a free-trading upper bound on each stock](docs/evidence/workstation/returns.png)
+
+The [rule rehearsal](docs/trading-desk.md#what-happened) tested both
+rules on each instrument. An independent cash-flow calculation checked
+the timestamps, costs and balances of 259 simulated round trips. The
+tests share the same four dates. Adding their profits and losses would
+misrepresent the exposure of a single account.
+
+![All six runs that traded lost money after costs. Three other instruments exceeded the order cap.](docs/evidence/rehearsal/net-result.png)
+
+The [intraday study and independent numerical check](docs/intraday.md)
+use three two-week samples from [FirstRate Data](https://firstratedata.com/free-intraday-data).
+The study compares error by day and models the cost of entering every window.
+Only derived statistics, input hashes and reproduction instructions are public.
+
+![Ridge had slightly larger pooled errors for each symbol. Entering every window lost money after modeled costs.](docs/evidence/intraday/forecast-errors.png)
+
 The [control-plane report](docs/control-plane-validation.md) distinguishes local
 software checks, measured workstation resources, synthetic research and cached
 historical-data integration. Candidate and baseline losses remain visible; none
@@ -80,10 +384,10 @@ of these demonstrations establishes a profitable strategy.
 
 ![Synthetic development diagnostics and baseline uncertainty](docs/evidence/control-plane/research-diagnostics.png)
 
-## Preserved limitation
+## Release checks
 
+The [service image and dependency checks](docs/qualification.md) cover
+reproducible builds, admission under load, shutdown and security evidence.
+The Signalattice aggregate now requires the image job. Its source issue
 [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
-tracks an existing clean-container metadata reproducibility failure. Its source
-workflow is retained as a visible, non-required job, matching the source branch
-policy. All source-required checks remain mandatory through aggregate gates.
-Assembly does not resolve that issue or qualify live deployment.
+remains separate. Unresolved audit findings block promotion.

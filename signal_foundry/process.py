@@ -20,6 +20,77 @@ import psutil
 
 from signal_foundry.boundary import MAX_EVIDENCE_BYTES, MAX_REQUEST_BYTES, FoundryError
 
+_REAP_SECONDS = 2.0
+_EXIT_GRACE_SECONDS = 0.05
+
+
+def _exited(pid: int) -> bool:
+    """Observe termination without freeing the leader's process group ID."""
+    if hasattr(os, "waitid"):
+        event = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+        return event is not None and event.si_pid == pid
+    # Python 3.12 on macOS lacks waitid. Do not poll via Popen, which would
+    # reap the group leader before the final signal to its descendants.
+    try:
+        return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+    except psutil.AccessDenied as exc:
+        raise FoundryError(
+            "worker_monitor", "Worker exit monitoring became unavailable.", 503
+        ) from exc
+
+
+def _await_exit(pid: int, deadline: float, cancel: threading.Event) -> None:
+    """A worker may close all pipes before exiting. Keep cancellation active."""
+    while not _exited(pid):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise FoundryError(
+                "worker_timeout", "Worker did not exit within its budget.", 504
+            )
+        if cancel.wait(min(0.01, remaining)):
+            raise FoundryError("cancelled", "Research was cancelled.", 409)
+
+
+def _stop_group(process: subprocess.Popen[bytes]) -> None:
+    """Signal only the owned group, while its leader still reserves the ID."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except PermissionError as denied:
+        # Darwin can report EPERM when the last member is already a zombie.
+        # Accept only a reaped child AND a group that has ceased to exist.
+        # Once the PID can be reused, signal zero is the only safe probe.
+        try:
+            process.wait(timeout=_EXIT_GRACE_SECONDS)
+        except subprocess.TimeoutExpired as timeout:
+            raise denied from timeout
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            return
+        raise
+    process.wait(timeout=_REAP_SECONDS)
+
+
+def _reap(process: subprocess.Popen[bytes]) -> None:
+    """Bound final cleanup. Never return evidence if containment is uncertain."""
+    try:
+        _stop_group(process)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        failure = FoundryError(
+            "worker_cleanup", "Worker shutdown could not be confirmed.", 503
+        )
+        if process.returncode is None:
+            try:
+                process.kill()
+                process.wait(timeout=_REAP_SECONDS)
+            except (OSError, subprocess.TimeoutExpired) as final:
+                raise failure from final
+        raise failure from exc
+
 
 def execute(
     command: Sequence[str],
@@ -34,8 +105,9 @@ def execute(
 ) -> bytes:
     """Return bounded stdout or raise a sanitized, cause-preserving failure.
 
-    Combined stdout/stderr is capped. Every exit path reaps the process and closes
-    all pipes; cancellation and timeout kill its whole newly owned process group.
+    The stdout/stderr cap is shared. Close every pipe and stop the isolated
+    group before accepting output. Unconfirmed cleanup fails closed. Two
+    bounded two-second reap attempts can extend the work deadline on failure.
     No shell or preexec callback runs. The child sets its own POSIX resource limits.
     """
     if (
@@ -146,31 +218,21 @@ def execute(
                             )
                         if ready_stream is process.stdout:
                             output.extend(chunk)
-            remaining = deadline - time.monotonic()
-            try:
-                process.wait(timeout=max(0.001, remaining))
-            except subprocess.TimeoutExpired as exc:
-                raise FoundryError(
-                    "worker_timeout", "Worker did not exit within its budget.", 504
-                ) from exc
-        if cancel.is_set():
-            raise FoundryError("cancelled", "Research was cancelled.", 409)
-        if process.returncode != 0:
-            raise FoundryError(
-                "worker_failed",
-                "Worker failed; no partial evidence was published.",
-                422,
-            )
-        return bytes(output)
+            _await_exit(process.pid, deadline, cancel)
     except OSError as exc:
         raise FoundryError("worker_io", "Worker communication failed.", 503) from exc
     finally:
-        # The group is exclusively created above. Also contain descendants left
-        # behind after their parent exited; a vanished group is an expected race.
         try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        process.wait()
-        for stream in pipes:
-            stream.close()
+            _reap(process)
+        finally:
+            for stream in pipes:
+                stream.close()
+    if cancel.is_set():
+        raise FoundryError("cancelled", "Research was cancelled.", 409)
+    if process.returncode != 0:
+        raise FoundryError(
+            "worker_failed",
+            "Worker failed. No partial evidence was published.",
+            422,
+        )
+    return bytes(output)

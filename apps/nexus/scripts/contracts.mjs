@@ -20,18 +20,51 @@ const names = [
   "Problem",
   "PaperStatus",
   "PaperResult",
+  "ReplayView",
+  "Tape",
+  "RollingReport",
+  "PolicyReport",
+  "PolicyHistory",
+  "PaceHistory",
+  "Review",
+  "Portfolio",
+  "DailyBoard",
 ];
+
+function namedSchemas(entries) {
+  return Object.fromEntries(
+    Object.entries(entries).map(([key, value]) => [key, references(value)]),
+  );
+}
 
 function references(value) {
   if (Array.isArray(value)) return value.map(references);
   if (value && typeof value === "object") {
     const resolved = Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        key === "$ref"
-          ? item.replace("#/components/schemas/", "#/$defs/")
-          : references(item),
-      ]),
+      // Standalone validators also serialize some source schemas. Keep titles
+      // and descriptions in OpenAPI, but skip these string annotations in
+      // executable code. Preserve properties named "title" and literal data.
+      Object.entries(value)
+        .filter(
+          ([key, item]) =>
+            typeof item !== "string" ||
+            !(key === "title" || key === "description"),
+        )
+        .map(([key, item]) => [
+          key,
+          key === "$ref"
+            ? item.replace("#/components/schemas/", "#/$defs/")
+            : [
+                  "properties",
+                  "patternProperties",
+                  "$defs",
+                  "dependentSchemas",
+                ].includes(key)
+              ? namedSchemas(item)
+              : ["default", "const", "enum", "examples"].includes(key)
+                ? item
+                : references(item),
+        ]),
     );
     // The server emits fully resolved models. Require their declared properties
     // rather than silently inventing omitted response defaults in the browser.
@@ -43,17 +76,29 @@ function references(value) {
 
 const schema = {
   $id: "urn:signal-foundry:research:v1",
-  $defs: references(document.components.schemas),
+  $defs: namedSchemas(document.components.schemas),
 };
 const ajv = new Ajv2020({
   strict: true,
   allErrors: false,
+  // Clients only consume boolean guards. Keep schema checks and structured
+  // errors, omit unused prose from every generated branch.
+  messages: false,
+  // Emit compact loops for longer lists. The checks still require every
+  // own property and the exact allowed enum values on each response.
+  loopRequired: 4,
+  loopEnum: 4,
   ownProperties: true,
   inlineRefs: false,
   // CommonJS lets the bundler resolve Ajv's small Unicode-length runtime helper
   // without leaving a Node `require` inside an otherwise-ESM browser module.
   code: { source: true, esm: false, optimize: true },
 });
+// All exchange instants are normalized to UTC before serialization.
+ajv.addFormat(
+  "date-time",
+  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?Z$/,
+);
 ajv.addSchema(schema);
 const exports = Object.fromEntries(
   names.map((name) => ["is" + name, schema.$id + "#/$defs/" + name]),

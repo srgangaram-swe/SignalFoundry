@@ -26,7 +26,7 @@ resource limits are containment, not an algorithmic speedup claim.
 
 ## Local test and build procedure
 
-The final local root run passed **209 tests** in 113.91 seconds with **94.02%**
+The original control-plane release passed **209 tests** in 113.91 seconds with **94.02%**
 branch-inclusive coverage (required floor: 90%). Black, Ruff and strict mypy
 passed across all 24 implementation/tooling modules. This includes actual locked
 worker processes; the unchanged source repositories have additional required CI
@@ -66,9 +66,9 @@ is installed; no warning filter or compatibility gate was weakened. See
 
 Local checks are not remote CI. The MR records the exact head, local suite result
 and remote check URLs. Protected `assembly`, `alphaforge`, `signalattice` and
-`security` gates must all pass before merge. The previously documented,
-non-required Signalattice #67 container metadata failure remains visible and is
-not resolved or relabelled by this API work.
+`security` gates must all pass before merge. At the time of this report,
+Signalattice #67 was a separate check. The [current release procedure](qualification.md)
+requires the service image job.
 
 ## Measured local resource behavior
 
@@ -125,7 +125,7 @@ synthetic process is not a finding about real-market profitability. Fold MSE is
 out-of-sample error, not an invented epoch-by-epoch training curve.
 
 Both reference plots were visually inspected. Reproduce measurements in a new
-destination or render the saved inputs without rerunning research:
+destination or verify the saved aggregates without rerunning research.
 
 ```bash
 uv run python -m foundry_build.research_evidence \
@@ -136,9 +136,9 @@ uv run python -m foundry_build.research_evidence \
 ```
 
 Publication uses a reservation plus atomic directory rename. Existing evidence
-is never overwritten. Tests verify repeatable figure bytes and cleanup after an
-injected export failure. All plotting uses Seaborn; styling/export support comes
-from Matplotlib. Reference inputs are synthetic aggregates, not licensed bars.
+is never overwritten. Tests cover repeatable measurement bytes and cleanup after
+an injected export failure. Current exports include measurements and hashes.
+The inspected figures remain attached to their original synthetic inputs.
 
 ## Cached historical-data integration
 

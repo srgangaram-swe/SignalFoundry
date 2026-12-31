@@ -32,7 +32,12 @@ def setup(tmp_path, monkeypatch):
     # Operational fault injection only. Separate tests exercise the actual
     # qualification worker; no production switch admits this fixture verdict.
     monkeypatch.setattr(
-        engine, "qualification", lambda: {"verdict": "QUALIFIED_FOR_PAPER"}
+        engine,
+        "qualification",
+        lambda: {
+            "verdict": "QUALIFIED_FOR_PAPER",
+            "valid_until": (NOW + timedelta(days=1)).isoformat(),
+        },
     )
     engine.initialize()
     yield engine, journal, vendor

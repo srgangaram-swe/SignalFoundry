@@ -17,8 +17,11 @@ from signal_foundry.policy import (
 
 
 def catalog() -> Catalog:
-    from alphaforge.models.registry import MODEL_REGISTRY, available_models
-    from alphaforge.service import available_baselines
+    from alphaforge.models.registry import (
+        MODEL_REGISTRY,
+        available_baselines,
+        available_models,
+    )
 
     models: list[Capability] = []
     for name in available_models(task="regression"):

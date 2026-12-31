@@ -1,4 +1,4 @@
-"""Reproducibility and transaction tests for redistribution-safe visual evidence."""
+"""Reproducibility and transaction tests for redistribution-safe measurement records."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import matplotlib.pyplot as plt
 import pytest
 
 import foundry_build.evidence as evidence
@@ -30,7 +29,8 @@ def test_measured_artifacts_reproduce_and_refuse_overwrite(
         assert payload == (tmp_path / "b" / name).read_bytes()
     with pytest.raises(AssemblyError, match="already-exists"):
         evidence.publish(report, tmp_path / "a")
-    assert plt.get_fignums() == []
+    assert set(hashes) == {"summary.json"}
+    assert read_json(tmp_path / "a/summary.json") == report
 
 
 def test_publication_fault_cleanup(
@@ -39,7 +39,7 @@ def test_publication_fault_cleanup(
     def fail(*args: Any) -> None:
         raise OSError("injected save failure")
 
-    monkeypatch.setattr(evidence, "plot", fail)
+    monkeypatch.setattr(Path, "write_bytes", fail)
     with pytest.raises(AssemblyError, match="publication-failed"):
         evidence.publish({}, tmp_path / "result")
     assert list(tmp_path.iterdir()) == []

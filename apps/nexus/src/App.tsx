@@ -1,9 +1,12 @@
-import { ResearchClient } from "./api";
-import { PaperConsole } from "./PaperConsole";
-import { useState } from "react";
+import { ApiError, ResearchClient } from "./api";
+import { PaperConsole, intradayLocation } from "./PaperConsole";
+import { useEffect, useState } from "react";
 import { EvidenceView } from "./EvidenceView";
 import { ConfigurationFields } from "./ConfigurationFields";
+import { DailyLeaders } from "./DailyLeaders";
+import { comparisonSettings, titleFor } from "./modelNames";
 import { useWorkstation } from "./useWorkstation";
+import { ThemeControls, type Theme } from "./ThemeControls";
 
 const DEFAULT_CLIENT = new ResearchClient();
 
@@ -13,7 +16,40 @@ export function App({
 }: {
   readonly client?: ResearchClient;
 }) {
-  const [paperOpen, setPaperOpen] = useState(false);
+  const [leaders, setLeaders] = useState(() => location.hash === "#leaders");
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [paperOpen, setPaperOpen] = useState(() => Boolean(intradayLocation()));
+  // Leaving paper operations aborts the watch. Keep only its uncertainty
+  // across workspace changes, including failures before journal reservation.
+  const watchState = useState(false);
+  useEffect(() => {
+    function followLink() {
+      if (location.hash === "#workspace") return;
+      setLeaders(location.hash === "#leaders");
+      if (location.hash === "#leaders") {
+        setPaperOpen(false);
+        return;
+      }
+      if (!location.hash || intradayLocation()) {
+        setPaperOpen(Boolean(location.hash));
+      }
+    }
+    window.addEventListener("hashchange", followLink);
+    return () => {
+      window.removeEventListener("hashchange", followLink);
+    };
+  }, []);
+  function switchMode(open: boolean) {
+    setPaperOpen(open);
+    setLeaders(false);
+    history.replaceState(null, "", open ? "#intraday" : location.pathname);
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>("#workspace h1")
+        ?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    });
+  }
   const {
     catalog,
     text,
@@ -31,8 +67,6 @@ export function App({
     setComparison,
     selected,
     setSelected,
-    light,
-    setLight,
     setMonitor,
     operation,
     edit,
@@ -42,54 +76,114 @@ export function App({
     locked,
     draft,
   } = useWorkstation(client);
+  const dataset = catalog?.datasets.find(
+    (item) => item.bundle_id === draft?.data.bundle_id,
+  );
+  function loadSettings(id: string) {
+    void operation(async (signal) => {
+      const page = await client.jobs(signal);
+      const saved = page.jobs.find(
+        (job) => job.job_id === id && job.state === "succeeded",
+      );
+      if (!saved)
+        throw new ApiError(
+          "job_missing",
+          "This run is no longer available. Recheck the leaderboard.",
+        );
+      const record = await client.evidence(saved, signal);
+      if (signal.aborted || location.hash !== "#leaders") return;
+      setJobs(page.jobs);
+      edit(JSON.stringify(record.request, null, 2));
+      switchMode(false);
+    });
+  }
   return (
-    <div className={light ? "app light" : "app"}>
+    <div className={"app " + theme}>
       <a className="skip" href="#workspace">
         Skip to workspace
       </a>
-      <header>
+      <header className="masthead">
         <a className="brand" href="/nexus">
-          SIGNAL FOUNDRY <strong>NEXUS</strong>
+          <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+            <path d="M3 15v7m7-14v20m8-24v28m8-22v16m7-12v7" />
+          </svg>
+          <span>
+            SIGNAL FOUNDRY <strong>NEXUS</strong>
+          </span>
         </a>
-        <span className="badge">Research workstation</span>
-        <button
-          onClick={() => {
-            setLight(!light);
-          }}
-        >
-          {light ? "Dark theme" : "Light theme"}
-        </button>
+        <span className="badge">
+          {paperOpen ? "Intraday workstation" : "Research workstation"}
+        </span>
+        <ThemeControls theme={theme} select={setTheme} />
       </header>
-      <main id="workspace">
+      {paperOpen && (
+        <main id="workspace" tabIndex={-1}>
+          <button
+            className="back"
+            aria-label="Daily research"
+            onClick={() => {
+              switchMode(false);
+            }}
+          >
+            ← Daily research and leaderboard
+          </button>
+          <PaperConsole client={client} watchState={watchState} />
+        </main>
+      )}
+      <main
+        hidden={paperOpen}
+        tabIndex={-1}
+        id={paperOpen ? undefined : "workspace"}
+      >
         <div className="hero">
           <div>
-            <p className="eyebrow">LOCAL RESEARCH / EVIDENCE FIRST</p>
-            <h1>
-              Test the thesis.
-              <br />
-              Inspect the evidence.
-            </h1>
-            <p>Configure → validate → run → compare → inspect</p>
+            <p className="eyebrow">RESEARCH WORKSPACE</p>
+            <h1 tabIndex={-1}>Daily backtests</h1>
+            <p>
+              Train on earlier dates. Compare returns after costs on later
+              dates.
+            </p>
           </div>
           <aside>
-            <strong>NOT_READY</strong>
-            <p>Development simulation</p>
+            <strong>SIMULATION ONLY</strong>
             <p>
-              No live execution. A completed run does not establish a trading
-              edge.
+              Live orders are disabled. Past performance cannot tell us what a
+              model will earn tomorrow.
             </p>
           </aside>
         </div>
+        <nav aria-label="Workspaces" className="workspace-links">
+          <a href={leaders ? "#" : "#leaders"} aria-expanded={leaders}>
+            {leaders ? "Hide daily leaderboard" : "Daily leaderboard"}
+          </a>
+          <a href="#results">Recorded results</a>
+          <a href="#rolling">Rolling models</a>
+          <a href="#backtests">Intraday backtests</a>
+          <a href="#policies">Policy Lab</a>
+          <a href="#portfolio">Portfolio</a>
+          <a href="#readiness">Capital review</a>
+        </nav>
         {error && (
           <div role="alert" className="error">
             {error}
           </div>
+        )}
+        {!paperOpen && leaders && (
+          <DailyLeaders
+            client={client}
+            loadSettings={loadSettings}
+            locked={locked}
+          />
         )}
         {!catalog && !error && <p role="status">Loading local capabilities…</p>}
         {catalog && (
           <div className="workspace-grid">
             <section className="panel">
               <h2>01 / Configure research</h2>
+              <p>
+                Choose a model, validate the inputs and select Run simulation to
+                backtest. Compare completed runs in the queue.
+              </p>
               <p>
                 Defaults and available capabilities come from the local service.
                 Edit the complete configuration for parameters, folds, costs,
@@ -111,7 +205,7 @@ export function App({
                         value={item.name}
                         disabled={!item.available}
                       >
-                        {item.name}
+                        {titleFor(item.name)}
                         {item.available ? "" : " (unavailable)"}
                       </option>
                     ))}
@@ -150,6 +244,70 @@ export function App({
                     ))}
                   </select>
                 </label>
+                {dataset && draft && (
+                  <>
+                    <label>
+                      Benchmark symbol
+                      <select
+                        value={draft.data.benchmark}
+                        onChange={(event) => {
+                          choose("benchmark", event.target.value);
+                        }}
+                      >
+                        {!dataset.symbols.includes(draft.data.benchmark) && (
+                          <option value={draft.data.benchmark} disabled>
+                            Choose a symbol
+                          </option>
+                        )}
+                        {dataset.symbols.map((symbol) => (
+                          <option key={symbol} value={symbol}>
+                            {symbol}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <p>
+                      {dataset.date_min} to {dataset.date_max} ·{" "}
+                      {dataset.symbols.length} symbols. The benchmark is
+                      excluded from trading.
+                    </p>
+                  </>
+                )}
+                {draft && comparisonSettings(draft.model.name).length > 0 && (
+                  <div className="forest-option">
+                    <p>
+                      {titleFor(draft.model.name)} ·{" "}
+                      {comparisonSettings(draft.model.name).length === 1
+                        ? "Large forests can exceed the worker time limit. Start with 24 trees."
+                        : "Use 48 rounds, depth 4 and a 0.05 learning rate for the matched comparison."}
+                    </p>
+                    <button
+                      onClick={() => {
+                        const settings = comparisonSettings(draft.model.name);
+                        const others = draft.model.parameters.filter(
+                          (item) => !settings.some((p) => p.name === item.name),
+                        );
+                        edit(
+                          JSON.stringify(
+                            {
+                              ...draft,
+                              model: {
+                                ...draft.model,
+                                parameters: [...others, ...settings],
+                              },
+                            },
+                            null,
+                            2,
+                          ),
+                        );
+                      }}
+                    >
+                      {comparisonSettings(draft.model.name).length === 1
+                        ? "Use 24 trees"
+                        : "Use 48 rounds"}
+                    </button>
+                  </div>
+                )}
                 {draft && <ConfigurationFields request={draft} change={edit} />}
                 <label>
                   Complete research configuration
@@ -368,16 +526,16 @@ export function App({
           <button
             aria-expanded={paperOpen}
             onClick={() => {
-              setPaperOpen(!paperOpen);
+              switchMode(true);
             }}
           >
-            {paperOpen ? "Hide paper operations" : "Open paper operations"}
+            Open paper operations
           </button>
-          Loopback only · No credentials in the browser; live capability absent
-          · Legacy research and data consoles remain available through their
-          documented launch commands.
+          <span>
+            Local access only · No broker keys in the browser · Live orders
+            disabled
+          </span>
         </footer>
-        {paperOpen && <PaperConsole client={client} />}
       </main>
     </div>
   );

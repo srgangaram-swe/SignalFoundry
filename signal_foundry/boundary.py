@@ -151,18 +151,7 @@ def code_identity(root: Path) -> str:
 
 
 def package_identity(root: Path, source: str) -> str:
-    """Bind the imported Python/native implementation and its exact lock bytes."""
-    if source not in {"alphaforge", "signalattice"}:
-        raise FoundryError("unknown_package", "Unregistered package identity.")
-    package = root / "packages" / source
-    code = package / ("alphaforge" if source == "alphaforge" else "src/quant_platform")
-    paths = (
-        sorted(code.rglob("*.py")) + sorted(code.glob("*.so")) + [package / "uv.lock"]
-    )
-    if not 1 <= len(paths) <= 512:
-        raise FoundryError("code_identity", "Package source inventory is invalid.", 500)
-    digest = hashlib.sha256()
-    for path in paths:
-        digest.update(path.relative_to(package).as_posix().encode() + b"\0")
-        digest.update(read_file(path, 8 * 1024 * 1024))
-    return digest.hexdigest()
+    """Return the checked release identity for the executable worker."""
+    from signal_foundry.worker_build import identity
+
+    return identity(root, source)

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import copy
+import csv
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -297,7 +299,7 @@ def test_root_workflows_preserve_required_gates_and_no_publication() -> None:
     assert workflow["permissions"] == {"contents": "read"}
     assert "signalattice-publish" not in jobs
     assert "signalattice-service-supply-chain" in jobs
-    assert "signalattice-service-supply-chain" not in jobs["signalattice"]["needs"]
+    assert "signalattice-service-supply-chain" in jobs["signalattice"]["needs"]
     assert "signalattice-dry-run" in jobs["signalattice"]["needs"]
     for source in ("alphaforge", "signalattice"):
         for gate in (
@@ -320,6 +322,70 @@ def test_root_workflows_preserve_required_gates_and_no_publication() -> None:
         for step in job["steps"]:
             if "uses" in step:
                 assert len(step["uses"].rsplit("@", 1)[1]) == 40
+
+
+def test_nexus_prepares_both_locked_workers_before_browser_tests() -> None:
+    steps = generate(ROOT)["jobs"]["nexus"]["steps"]
+    commands = [step.get("run", "") for step in steps]
+    setup = commands[: commands.index("npm run e2e")]
+    assert [cmd for cmd in setup if cmd.startswith("uv sync --project ")] == [
+        "uv sync --project workers/alphaforge --locked --extra dev "
+        "--extra data --extra ml --compile-bytecode",
+        "uv sync --project workers/signalattice --locked --extra dev "
+        "--compile-bytecode",
+    ]
+
+
+def test_job_inventory_lists_each_job_and_its_generated_step_count() -> None:
+    jobs = generate(ROOT)["jobs"]
+    with (ROOT / "docs/worker-jobs.csv").open(encoding="utf-8", newline="") as raw:
+        rows = list(csv.DictReader(raw))
+    assert len(rows) == len(jobs)
+    assert {row["job"]: int(row["new_steps"]) for row in rows} == {
+        name: len(job["steps"]) for name, job in jobs.items()
+    }
+
+
+def test_integration_checks_the_installed_cli_without_development_packages() -> None:
+    steps = generate(ROOT)["jobs"]["integration"]["steps"]
+    smoke = "uv run --locked --isolated --no-dev --no-editable signal-foundry --help"
+    commands = [step.get("run") for step in steps]
+    assert commands.count(smoke) == 1
+    assert commands.index(smoke) < commands.index("uv sync --locked --extra dev")
+    step = steps[commands.index(smoke)]
+    assert set(step) == {"name", "run"}
+
+
+def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
+    jobs = generate(ROOT)["jobs"]
+    assert "needs" not in jobs["integration"] and "needs" not in jobs["nexus"]
+    assert jobs["integration"]["runs-on"] == "ubuntu-latest"
+    assert jobs["nexus"]["runs-on"] == "macos-15-intel"
+    assert any(
+        "--cov-fail-under=90" in step.get("run", "")
+        for step in jobs["integration"]["steps"]
+    )
+    assert any(
+        step.get("run") == "npx playwright install chromium webkit"
+        for step in jobs["nexus"]["steps"]
+    )
+    assert any(step.get("run") == "npm run e2e" for step in jobs["nexus"]["steps"])
+    gate = jobs["assembly"]
+    assert gate["if"] == "always()" and gate["needs"] == ["integration", "nexus"]
+    (step,) = gate["steps"]
+    assert step["env"] == {
+        "INTEGRATION": "${{ needs.integration.result }}",
+        "NEXUS": "${{ needs.nexus.result }}",
+    }
+    outcomes = ("success", "failure", "skipped", "cancelled", "")
+    for linux in outcomes:
+        for mac in outcomes:
+            result = subprocess.run(
+                ["bash", "-c", step["run"]],
+                env={"INTEGRATION": linux, "NEXUS": mac},
+                timeout=5,
+            )
+            assert (result.returncode == 0) == (linux == mac == "success")
 
 
 def test_published_ledgers_bind_every_frozen_path_and_object() -> None:
@@ -389,7 +455,7 @@ def test_job_relocation_does_not_mutate_original() -> None:
     relocated = relocate("alphaforge", original)
     assert original == saved
     assert relocated["steps"] == original["steps"]
-    assert relocated["defaults"]["run"]["working-directory"] == "packages/alphaforge"
+    assert relocated["defaults"]["run"]["working-directory"] == "workers/alphaforge"
 
 
 @pytest.mark.parametrize("distribution", ["wheel", "sdist", "service-wheel"])

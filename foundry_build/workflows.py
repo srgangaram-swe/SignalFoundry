@@ -1,7 +1,7 @@
 """Derive reviewable root workflows from the exact preserved source gates.
 
-Only location/context, bounded job deadlines and locked bootstrap adaptations are
-allowed. Original test commands, floors, action pins and permissions are retained.
+Adapt location/context, bounded job deadlines, locked bootstrap and OCI export.
+Original test commands, floors, action pins and permissions are retained.
 Release publication is intentionally not activated by repository assembly.
 """
 
@@ -14,6 +14,9 @@ from typing import Any
 
 import yaml
 
+from foundry_build.service_image import adapt_service
+from foundry_build.workers import recipe, verify
+
 CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 PYTHON = "actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97"
 UV = "astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9"
@@ -24,7 +27,7 @@ NODE = "actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903"
 def relocate(source: str, original: dict[str, Any]) -> dict[str, Any]:
     """Relocate one job while preserving all test/security semantics."""
     job = copy.deepcopy(original)
-    prefix = f"packages/{source}"
+    prefix = f"workers/{source}"
     job["name"] = f"{source}: {job.get('name', '')}".rstrip()
     matrix = job.get("strategy", {}).get("matrix", {})
     if "python-version" in matrix and "matrix.python-version" not in job["name"]:
@@ -87,9 +90,9 @@ def relocate(source: str, original: dict[str, Any]) -> dict[str, Any]:
         if uses.startswith("actions/checkout@"):
             steps.append(
                 {
-                    "name": "Verify offline package provenance context",
+                    "name": "Build and verify the supported offline worker",
                     "working-directory": ".",
-                    "run": f"python3 -m foundry_build.context {source}",
+                    "run": f"python3 -m foundry_build.workers {source}",
                 }
             )
         if source == "signalattice" and uses.startswith("actions/setup-python@"):
@@ -114,14 +117,15 @@ def generate(root: Path) -> dict[str, Any]:
     jobs: dict[str, Any] = {}
     required: dict[str, list[str]] = {"alphaforge": [], "signalattice": []}
     for source in required:
+        record = recipe(root, source)
+        worker = root / "workers" / source
+        verify(worker, source, record)
         paths = ["ci.yml", "security.yml"]
         if source == "signalattice":
             paths += ["release.yml", "service-security.yml"]
         for filename in paths:
             workflow = yaml.safe_load(
-                (
-                    root / "packages" / source / ".github" / "workflows" / filename
-                ).read_text()
+                (worker / ".github" / "workflows" / filename).read_text()
             )
             for key, original in workflow["jobs"].items():
                 if filename == "release.yml" and key != "dry-run":
@@ -132,6 +136,10 @@ def generate(root: Path) -> dict[str, Any]:
                 original = copy.deepcopy(original)
                 original.setdefault("name", key)
                 job = relocate(source, original)
+                if filename == "service-security.yml":
+                    adapt_service(
+                        job, f"workers/{source}", record["revision"], record["tree"]
+                    )
                 if "needs" in job:
                     dependencies = job["needs"]
                     job["needs"] = [
@@ -140,10 +148,7 @@ def generate(root: Path) -> dict[str, Any]:
                 # Preserve each workflow's isolated environment.
                 job["env"] = {**workflow.get("env", {}), **job.get("env", {})}
                 jobs[identifier] = job
-                # Source #67 is non-required and failing; retain it visibly,
-                # never relabel it as successful or quietly activate a different policy.
-                if filename != "service-security.yml":
-                    required[source].append(identifier)
+                required[source].append(identifier)
     for source, dependencies in required.items():
         jobs[source] = {
             "name": source,
@@ -169,9 +174,28 @@ def generate(root: Path) -> dict[str, Any]:
                 }
             ],
         }
+    # A macOS capacity cancellation used to skip all Linux integration tests
+    # and the protected assembly job itself. Run both independently and make
+    # the required status explicitly reject a skipped or cancelled prerequisite.
     jobs["assembly"] = {
         "name": "assembly",
-        "needs": ["nexus"],
+        "needs": ["integration", "nexus"],
+        "if": "always()",
+        "runs-on": "ubuntu-latest",
+        "timeout-minutes": 2,
+        "steps": [
+            {
+                "name": "Require Linux integration and macOS browser evidence",
+                "env": {
+                    "INTEGRATION": "${{ needs.integration.result }}",
+                    "NEXUS": "${{ needs.nexus.result }}",
+                },
+                "run": 'test "$INTEGRATION" = success && test "$NEXUS" = success',
+            }
+        ],
+    }
+    jobs["integration"] = {
+        "name": "integration",
         "runs-on": "ubuntu-latest",
         "timeout-minutes": 15,
         "steps": [
@@ -181,16 +205,23 @@ def generate(root: Path) -> dict[str, Any]:
             },
             {"uses": PYTHON, "with": {"python-version": "3.13"}},
             {"uses": UV, "with": {"version": "0.11.32"}},
+            {
+                "name": "Start the installed CLI without development dependencies",
+                "run": (
+                    "uv run --locked --isolated --no-dev --no-editable"
+                    " signal-foundry --help"
+                ),
+            },
             {"run": "uv sync --locked --extra dev"},
+            {"run": "uv run --locked python -m foundry_build.workers alphaforge"},
+            {"run": "uv run --locked python -m foundry_build.workers signalattice"},
             {
                 "run": (
-                    "uv sync --project packages/alphaforge --locked --extra dev --extra"
-                    " data"
+                    "uv sync --project workers/alphaforge --locked --extra dev --extra"
+                    " data --extra ml"
                 )
             },
-            {"run": "uv sync --project packages/signalattice --locked --extra dev"},
-            {"run": "uv run python -m foundry_build.context alphaforge"},
-            {"run": "uv run python -m foundry_build.context signalattice"},
+            {"run": "uv sync --project workers/signalattice --locked --extra dev"},
             {"run": "uv run black --check foundry_build signal_foundry tests"},
             {"run": "uv run ruff check foundry_build signal_foundry tests"},
             {"run": "uv run mypy foundry_build signal_foundry"},
@@ -215,7 +246,9 @@ def generate(root: Path) -> dict[str, Any]:
     }
     jobs["nexus"] = {
         "name": "nexus",
-        "runs-on": "macos-15",
+        # Keep Chromium's Darwin snapshots on macOS 15. The arm64 queue
+        # repeatedly cancelled without assigning a runner (actions/runner-images#15291).
+        "runs-on": "macos-15-intel",
         "timeout-minutes": 20,
         "steps": [
             {
@@ -226,15 +259,22 @@ def generate(root: Path) -> dict[str, Any]:
             {"uses": UV, "with": {"version": "0.11.32"}},
             {"uses": NODE, "with": {"node-version": "24"}},
             {"run": "uv sync --locked --extra dev"},
+            {"run": "uv run --locked python -m foundry_build.workers alphaforge"},
+            {"run": "uv run --locked python -m foundry_build.workers signalattice"},
+            # Prepare dependency bytecode at install. Only the browser starts the
+            # first catalog read, which must still exercise both isolated workers.
             {
                 "run": (
-                    "uv sync --project packages/alphaforge --locked --extra dev "
-                    "--extra data"
+                    "uv sync --project workers/alphaforge --locked --extra dev "
+                    "--extra data --extra ml --compile-bytecode"
                 )
             },
-            {"run": "uv sync --project packages/signalattice --locked --extra dev"},
-            {"run": "uv run python -m foundry_build.context alphaforge"},
-            {"run": "uv run python -m foundry_build.context signalattice"},
+            {
+                "run": (
+                    "uv sync --project workers/signalattice --locked --extra dev "
+                    "--compile-bytecode"
+                )
+            },
             {"run": "npm ci --ignore-scripts", "working-directory": "apps/nexus"},
             {
                 "run": (
@@ -244,7 +284,7 @@ def generate(root: Path) -> dict[str, Any]:
                 "working-directory": "apps/nexus",
             },
             {
-                "run": "npx playwright install chromium",
+                "run": "npx playwright install chromium webkit",
                 "working-directory": "apps/nexus",
             },
             {"run": "npm run e2e", "working-directory": "apps/nexus"},
@@ -273,15 +313,25 @@ def generate(root: Path) -> dict[str, Any]:
             {"uses": UV, "with": {"version": "0.11.32"}},
             {"run": "uv sync --locked --extra dev"},
             {
+                "name": "Audit the workstation runtime separately",
+                "run": (
+                    "uv export --locked --no-dev --no-emit-project "
+                    "--format requirements-txt "
+                    '--output-file "$RUNNER_TEMP/runtime.txt" && '
+                    "uv run pip-audit --strict --require-hashes --disable-pip "
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/runtime.txt"'
+                ),
+            },
+            {
                 "run": (
                     "uv export --locked --no-dev --extra dev --no-emit-project "
-                    "--format requirements-txt --output-file /tmp/foundry-audit.txt"
+                    '--format requirements-txt --output-file "$RUNNER_TEMP/dev.txt"'
                 )
             },
             {
                 "run": (
                     "uv run pip-audit --strict --require-hashes --disable-pip "
-                    "--progress-spinner=off --requirement /tmp/foundry-audit.txt"
+                    '--progress-spinner=off --requirement "$RUNNER_TEMP/dev.txt"'
                 )
             },
         ],

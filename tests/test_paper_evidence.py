@@ -49,13 +49,20 @@ def test_evidence_collection_retains_every_result_and_weak_module(monkeypatch):
     ]
 
 
-def test_committed_evidence_renders_all_samples(tmp_path):
+def test_committed_evidence_keeps_all_samples(tmp_path, monkeypatch):
     value = json.loads((paper_evidence.DESTINATION / "measurements.json").read_text())
     assert value["evidence_class"] == "software_fixture"
     assert all(row["passed"] for row in value["tests"])
     assert len(value["tests"]) >= 100
-    paper_evidence.render(value, tmp_path)
-    assert (tmp_path / "software-checks.png").stat().st_size > 20_000
+    from signal_foundry.boundary import FoundryError
+
+    dst = tmp_path / "checks"
+    monkeypatch.setattr(paper_evidence, "collect", lambda: value)
+    monkeypatch.setattr("sys.argv", ["paper-evidence", "--output", str(dst)])
+    paper_evidence.main()
+    assert json.loads((dst / "measurements.json").read_bytes()) == value
+    with pytest.raises(FoundryError, match="evidence_exists"):
+        paper_evidence.main()
 
 
 def test_collection_does_not_hide_test_failure(monkeypatch):

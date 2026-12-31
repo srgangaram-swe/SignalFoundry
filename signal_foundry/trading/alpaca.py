@@ -8,8 +8,10 @@ Requests are never retried here, especially when submission outcome is unknown.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import http.client
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -28,10 +30,12 @@ from signal_foundry.trading.models import (
     Order,
     Position,
     Quote,
+    timestamp,
 )
 from signal_foundry.trading.store import Journal
 
 SERVICE = "com.signal-foundry.alpaca-paper"
+NEWS_PATH = "/v1beta1/news"
 HOSTS = {"paper": "paper-api.alpaca.markets", "data": "data.alpaca.markets"}
 FORBIDDEN = (
     "ALPACA_API_KEY",
@@ -108,14 +112,70 @@ class Transport(Protocol):
     ) -> Any: ...
 
 
+def submission(intent: Intent) -> dict[str, object]:
+    """The only broker order body a journaled intention can authorize."""
+    return {
+        "client_order_id": intent.client_order_id,
+        "symbol": intent.symbol,
+        "side": intent.side,
+        "qty": str(intent.quantity),
+        "type": "limit",
+        "time_in_force": "day",
+        "limit_price": str(intent.limit_price),
+        "extended_hours": False,
+    }
+
+
 class HTTPS:
     """Fixed TLS hosts, no proxy/redirect/cookie handling, 32 requests per worker."""
 
-    def __init__(self, journal: Journal, keys: Credentials) -> None:
+    def __init__(
+        self,
+        journal: Journal,
+        keys: Credentials,
+        *,
+        write: Literal["POST", "DELETE"] | None = None,
+    ) -> None:
+        self._write = write
         self.journal = journal
         self.keys = keys
         self.deadline = time.monotonic() + 25
         self.remaining = 32
+
+    def _admit(
+        self,
+        connection: http.client.HTTPSConnection,
+        target: str,
+        body: dict[str, object] | None,
+    ) -> None:
+        """Check exact wire contents and consume the intent before sending bytes.
+
+        DNS and TLS can take longer than the quote remains valid. Recheck the
+        original deadline and stop after both TLS and durable journal writes.
+        """
+        client = body.get("client_order_id") if body else None
+        if target != "/v2/orders" or not isinstance(client, str) or len(client) > 48:
+            raise FoundryError("dispatch_conflict", "Missing order identity.", 409)
+        key = "order/" + client
+        row = self.journal.get(key)
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"intent", "order", "admitted", "expires"}
+            or row["order"] is not None
+            or encode(body) != encode(submission(Intent.model_validate(row["intent"])))
+        ):
+            raise FoundryError(
+                "dispatch_conflict", "No matching unclaimed paper intent.", 409
+            )
+        start, end = timestamp(row["admitted"]), timestamp(row["expires"])
+        if not start <= datetime.now(UTC) < end <= start + timedelta(seconds=15):
+            raise FoundryError("admission_expired", "Order window closed.", 409)
+        connection.connect()
+        self.journal.claim_submission(key, row)
+        if self.journal.get("stopped"):
+            raise FoundryError("paper_disabled", "Stopped before transmission.", 409)
+        if not start <= datetime.now(UTC) < end or time.monotonic() >= self.deadline:
+            raise FoundryError("admission_expired", "Order window closed.", 409)
 
     def request(
         self,
@@ -126,10 +186,34 @@ class HTTPS:
         query: dict[str, str] | None = None,
         body: dict[str, object] | None = None,
     ) -> Any:
-        if host not in HOSTS or method not in {"GET", "POST", "PATCH", "DELETE"}:
+        # Replacements need their own durable authority and remain fixture-only.
+        if host not in HOSTS or method not in {"GET", "POST", "DELETE"}:
             raise FoundryError("transport_policy", "Unsupported provider operation.")
-        if not path.startswith("/v2/") or any(c in path for c in "?#\\\r\n"):
+        headlines = (
+            host == "data"
+            and method == "GET"
+            and path == NEWS_PATH
+            and body is None
+            and self._write is None
+        )
+        if (not headlines and not path.startswith("/v2/")) or any(
+            c in path for c in "?#\\\r\n"
+        ):
             raise FoundryError("transport_policy", "Invalid provider path.")
+        if method != "GET" and (
+            method != self._write
+            or (
+                method == "DELETE"
+                and (
+                    query
+                    or body
+                    or not re.fullmatch(r"/v2/orders/[a-fA-F0-9-]{36}", path)
+                )
+            )
+        ):
+            raise FoundryError(
+                "transport_policy", "This operation has no such write authority."
+            )
         if host == "data" and method != "GET":
             raise FoundryError("transport_policy", "Market data is read-only.")
         remaining = self.deadline - time.monotonic()
@@ -151,14 +235,14 @@ class HTTPS:
         }
         target = path + ("?" + urlencode(query) if query else "")
         try:
-            if (
-                host == "paper"
-                and method in {"POST", "PATCH"}
-                and self.journal.get("stopped")
-            ):
-                raise FoundryError(
-                    "paper_disabled", "Stop reached the transport before dispatch.", 409
-                )
+            if method == "POST":
+                if self.journal.get("stopped"):
+                    raise FoundryError(
+                        "paper_disabled",
+                        "Stop reached the transport before dispatch.",
+                        409,
+                    )
+                self._admit(connection, target, body)
             connection.request(
                 method,
                 target,
@@ -221,6 +305,8 @@ def order(value: Any) -> Order:
         value["type"] != "limit"
         or value["time_in_force"] != "day"
         or value.get("order_class", "simple") not in {"simple", ""}
+        or value.get("extended_hours", False) is not False
+        or value.get("legs") not in (None, [])
     ):
         raise FoundryError(
             "unsupported_order",
@@ -260,9 +346,23 @@ class Alpaca:
             }
         )
 
-    def account(self) -> Account:
+    def account(self, *, expected_number: str | None = None) -> Account:
         observed_at = datetime.now(UTC)
         value = self.transport.request("paper", "GET", "/v2/account")
+        if expected_number is not None:
+            number = value.get("account_number")
+            if (
+                not isinstance(number, str)
+                or not 1 <= len(number) <= 64
+                or not hmac.compare_digest(
+                    hashlib.sha256(number.encode()).hexdigest(), expected_number
+                )
+            ):
+                raise FoundryError(
+                    "account_identity",
+                    "Cannot verify the dedicated paper account number.",
+                    409,
+                )
         rows = self.transport.request("paper", "GET", "/v2/positions")
         if not isinstance(rows, list) or len(rows) > 100 or value["currency"] != "USD":
             raise FoundryError(
@@ -301,9 +401,12 @@ class Alpaca:
         )
 
     def quote(self, symbol: str, feed: str) -> Quote:
-        value = self.transport.request(
+        snapshot = self.transport.request(
             "data", "GET", f"/v2/stocks/{symbol}/quotes/latest", query={"feed": feed}
-        )["quote"]
+        )
+        if not isinstance(snapshot, dict) or snapshot.get("symbol", symbol) != symbol:
+            raise FoundryError("data_symbol", "Unexpected quote instrument.")
+        value = snapshot["quote"]
         return Quote.model_validate(
             {
                 "at": value["t"],
@@ -335,16 +438,7 @@ class Alpaca:
         return None if value is None else order(value)
 
     def submit(self, intent: Intent) -> Order:
-        body = {
-            "client_order_id": intent.client_order_id,
-            "symbol": intent.symbol,
-            "side": intent.side,
-            "qty": str(intent.quantity),
-            "type": "limit",
-            "time_in_force": "day",
-            "limit_price": str(intent.limit_price),
-            "extended_hours": False,
-        }
+        body = submission(intent)
         return order(self.transport.request("paper", "POST", "/v2/orders", body=body))
 
     def cancel(self, value: Order) -> None:
@@ -395,6 +489,8 @@ class Alpaca:
             page = self.transport.request(
                 "data", "GET", f"/v2/stocks/{symbol}/bars", query=query
             )
+            if not isinstance(page, dict) or page.get("symbol", symbol) != symbol:
+                raise FoundryError("data_symbol", "Unexpected provider instrument.")
             rows = page["bars"]
             if not isinstance(rows, list) or len(rows) + len(bars) > 20000:
                 raise FoundryError(
@@ -418,7 +514,10 @@ class Alpaca:
             if token is None:
                 if (
                     not bars
-                    or any(not start <= b.at < end for b in bars)
+                    or any(
+                        b.at.second or b.at.microsecond or not start <= b.at < end
+                        for b in bars
+                    )
                     or any(a.at >= b.at for a, b in zip(bars, bars[1:], strict=False))
                 ):
                     raise FoundryError(
