@@ -155,8 +155,19 @@ def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
         'chmod 0444 "$scan_root/service-image.tar" "$scan_root/empty.trivyignore"'
         in export
     )
-    scans = [s for s in scripts if "$SCAN_ROOT" in s]
+    readers = [s for s in scripts if "$SCAN_ROOT" in s]
+    assert len(readers) == 6
+    *scans, check = readers
     assert len(scans) == 5
+    assert "verify_service_container.py scans" in check
+    assert '--scan-archive "$SCAN_ROOT/service-image.tar"' in check
+    assert '--scan-build "$EVIDENCE_DIR/build-a-metadata.json"' in check
+    assert "docker image save" not in export
+    assert 'archive="$RUNNER_TEMP/service-a.tar"' in export
+    assert '[[ "$actual" == "$SERVICE_ARCHIVE_SHA256" ]]' in export
+    first = next(step for step in scripts if "dest=$archive" in step)
+    assert first.index('sha256sum < "$archive"') < first.index("docker image load")
+    assert first.count("SERVICE_ARCHIVE_SHA256=") == 1
     assert "--select-catalogers dpkg,apk,python" in scans[0]
     assert "--pkg-types library" in scans[3] and "--license-full" in scans[3]
     assert "--skip-dirs /etc" not in scans[3]
@@ -214,6 +225,8 @@ def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
         "--pkg-types library",
         "--skip-dirs /usr",
         "--image-license-scan",
+        "docker image save",
+        "--container-summary",
     ],
 )
 def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:

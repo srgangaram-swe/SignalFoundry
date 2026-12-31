@@ -3757,7 +3757,7 @@ index 0000000000000000000000000000000000000000..41739e741d8396a56ca4c039aa2bd4e5
 +if __name__ == "__main__":
 +    main()
 diff --git a/scripts/verify_service_container.py b/scripts/verify_service_container.py
-index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53ebac93479f2 100644
+index acd3646bbaaf5a185df5a54aa0a310e7868da140..5f139aacb28f108a456981a7c53b71f315efcb50 100644
 --- a/scripts/verify_service_container.py
 +++ b/scripts/verify_service_container.py
 @@ -10,6 +10,7 @@ failures expose only a stable contract-level reason.
@@ -4130,7 +4130,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
      )
 
 
-@@ -1699,18 +1889,213 @@ def _verify_telemetry_source_artifact_bytes(value: int) -> None:
+@@ -1699,18 +1889,267 @@ def _verify_telemetry_source_artifact_bytes(value: int) -> None:
          raise VerificationError("telemetry source artifacts are outside the 100 MiB budget")
 
 
@@ -4181,6 +4181,10 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +        raise VerificationError("OCI object size or digest mismatch")
 +
 +    result = _strict_json(data)
++    if path == "manifest.json":
++        if not isinstance(result, list) or len(result) != 1:
++            raise VerificationError("scanner archive must contain one Docker image")
++        result = result[0]
 +    if not isinstance(result, dict):
 +        raise VerificationError("invalid OCI object")
 +    return result
@@ -4191,10 +4195,12 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +    entries: dict[str, tarfile.TarInfo],
 +    descriptors: list[dict[str, Any]],
 +    layers: list[str],
-+) -> None:
-+    """Check compressed digests and unpacked diff IDs within one total budget."""
++) -> list[dict[str, Any]]:
++    """Hash both representations and measure the unpacked bytes in manifest order."""
++    measured = []
 +    remaining = MAX_IMAGE_BYTES
 +    for item, expected in zip(descriptors, layers, strict=True):
++        before = remaining
 +        if (
 +            item["mediaType"] != "application/vnd.oci.image.layer.v1.tar+gzip"
 +            or not _DIGEST.fullmatch(item["digest"])
@@ -4223,6 +4229,10 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +                    digest.update(chunk)
 +            if "sha256:" + digest.hexdigest() != expected:
 +                raise VerificationError("unpacked layer digest mismatch")
++            measured.append(
++                {"DiffID": expected, "Digest": item["digest"], "Size": before - remaining}
++            )
++    return measured
 +
 +
 +def _check_platform(reference: dict[str, Any], config: dict[str, Any]) -> None:
@@ -4241,7 +4251,49 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +            raise VerificationError("loaded image platform constraints differ")
 +
 +
-+def _oci_config(path: Path, descriptor: dict[str, Any], layers: list[str]) -> str:
++@dataclass(frozen=True, slots=True)
++class _ScannerInput:
++    """Bind each report to the same Docker view of a verified OCI export."""
++
++    name: str
++    manifest_digest: str
++    metadata: tuple[dict[str, Any], ...]
++
++
++def _verify_docker_view(
++    archive: tarfile.TarFile,
++    entries: dict[str, tarfile.TarInfo],
++    manifest: dict[str, Any],
++    scan: _ScannerInput,
++    measured: list[dict[str, Any]],
++) -> None:
++    """Docker archive readers follow manifest.json. It must name the exact OCI blobs."""
++    config = "blobs/" + manifest["config"]["digest"].replace(":", "/")
++    paths = ["blobs/" + item["Digest"].replace(":", "/") for item in measured]
++    expected = {"Config": config, "Layers": paths, "RepoTags": [scan.name]}
++    manifest_path = "blobs/" + scan.manifest_digest.replace(":", "/")
++    files = {"index.json", "oci-layout", "manifest.json", manifest_path, config, *paths}
++    if (
++        set(entries) != files | {"blobs", "blobs/sha256"}
++        or not entries["blobs"].isdir()
++        or not entries["blobs/sha256"].isdir()
++        or _oci_object(archive, entries, "oci-layout") != {"imageLayoutVersion": "1.0.0"}
++        or _oci_object(archive, entries, "manifest.json") != expected
++    ):
++        raise VerificationError("scanner archive differs from the loaded image")
++    total = sum(item["Size"] for item in measured)
++    for report in scan.metadata:
++        if report["Layers"] != measured or report["Size"] != total:
++            raise VerificationError("scanner layer evidence differs from the verified archive")
++
++
++def _oci_config(
++    path: Path,
++    descriptor: dict[str, Any],
++    layers: list[str],
++    *,
++    scan: _ScannerInput | None = None,
++) -> str:
 +    """Follow index -> manifest -> config in a fresh save of the loaded image.
 +
 +    Bounded metadata reads only. Never extract a member to disk. The common
@@ -4294,7 +4346,9 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +                raise VerificationError("loaded config differs from inspected layers")
 +            _check_platform(item_ref, document)
 +            _check_platform(descriptor, document)
-+            _verify_oci_layers(archive, entries, manifest["layers"], layers)
++            measured = _verify_oci_layers(archive, entries, manifest["layers"], layers)
++            if scan is not None:
++                _verify_docker_view(archive, entries, manifest, scan, measured)
 +            return str(config["digest"])
 +    except (
 +        OSError,
@@ -4349,7 +4403,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
      _assert_canary_absent(inspect, canary)
      history_record_count = _verify_history(image, canary=canary.encode("ascii"))
      filesystem = _scan_exported_filesystem(image, canary=canary.encode("ascii"))
-@@ -1735,16 +2120,14 @@ def inspect_service_image(image: str, *, canary: str, expected_revision: str) ->
+@@ -1735,16 +2174,14 @@ def inspect_service_image(image: str, *, canary: str, expected_revision: str) ->
          regular_file_count=filesystem.regular_file_count,
          telemetry_source_artifact_bytes=filesystem.telemetry_source_artifact_bytes,
          telemetry_source_artifact_digest=filesystem.telemetry_source_artifact_digest,
@@ -4368,7 +4422,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 
 
  def _parse_tmpfs_size(value: str) -> int:
-@@ -2074,13 +2457,27 @@ def _atomic_json(path: Path, document: dict[str, Any]) -> None:
+@@ -2074,13 +2511,27 @@ def _atomic_json(path: Path, document: dict[str, Any]) -> None:
  def _container_command(args: argparse.Namespace) -> None:
      canary = _validated_canary(args.canary_env)
      revision = _validated_revision(args.source_revision)
@@ -4396,7 +4450,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
          canary=canary,
          expected_revision=revision,
      )
-@@ -2101,22 +2498,11 @@ def _container_command(args: argparse.Namespace) -> None:
+@@ -2101,22 +2552,11 @@ def _container_command(args: argparse.Namespace) -> None:
          or first.application_without_telemetry_source_artifacts_regular_bytes
          != second.application_without_telemetry_source_artifacts_regular_bytes
          or first.telemetry_source_artifact_digest != second.telemetry_source_artifact_digest
@@ -4420,7 +4474,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
      # Split into three named conditions. The bounded-inventory comparison above
      # already proved the two filesystems are identical, so a failure here is a
      # metadata divergence and the message must say which field moved.
-@@ -2172,6 +2558,7 @@ def _container_command(args: argparse.Namespace) -> None:
+@@ -2172,6 +2612,7 @@ def _container_command(args: argparse.Namespace) -> None:
              "application_without_telemetry_source_artifacts_regular_bytes": (
                  first.application_without_telemetry_source_artifacts_regular_bytes
              ),
@@ -4428,7 +4482,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
              "telemetry_source_artifact_digest": (
                  f"sha256:{first.telemetry_source_artifact_digest}"
              ),
-@@ -2198,11 +2585,8 @@ def _runtime_command(args: argparse.Namespace) -> None:
+@@ -2198,11 +2639,8 @@ def _runtime_command(args: argparse.Namespace) -> None:
      if len(payload) > 4 * 1024 * 1024:
          raise VerificationError("running-container inspection exceeds its byte ceiling")
      try:
@@ -4442,7 +4496,46 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
          raise VerificationError("running-container inspection is invalid") from exc
      _verify_running_container(inspection, canary=canary)
      verify_runtime_probe_document(_load_json(args.probe), canary=canary)
-@@ -2274,8 +2658,9 @@ def _scans_command(args: argparse.Namespace) -> None:
+@@ -2233,6 +2671,38 @@ def _runtime_command(args: argparse.Namespace) -> None:
+     )
+
+
++def _verify_scan_export(
++    path: Path,
++    build: Any,
++    summary: dict[str, Any],
++    reports: tuple[dict[str, Any], dict[str, Any], dict[str, Any]],
++) -> None:
++    """Check the read-only scan input after validating all three Trivy documents."""
++    descriptor = build.get("containerimage.descriptor") if isinstance(build, dict) else None
++    if (
++        not isinstance(descriptor, dict)
++        or descriptor.get("mediaType") != "application/vnd.oci.image.manifest.v1+json"
++        or descriptor.get("digest") != summary["oci_manifest_digest"]
++        or type(descriptor.get("size")) is not int
++        or build.get("containerimage.digest") != summary["oci_manifest_digest"]
++        or build.get("containerimage.config.digest") != summary["oci_config_digest"]
++    ):
++        raise VerificationError("scanner build differs from the verified provenance")
++    mode = path.lstat().st_mode
++    if not stat.S_ISREG(mode) or stat.S_IMODE(mode) != 0o444:
++        raise VerificationError("scanner archive must be a read-only regular file")
++    scan = _ScannerInput(
++        summary["image_name"], descriptor["digest"], tuple(report["Metadata"] for report in reports)
++    )
++    layers = scan.metadata[0]["DiffIDs"]
++    if (
++        type(summary.get("layer_count")) is not int
++        or len(layers) != summary["layer_count"]
++        or _oci_config(path, descriptor, layers, scan=scan) != summary["oci_config_digest"]
++    ):
++        raise VerificationError("scanner archive differs from the verified configuration")
++
++
+ def _scans_command(args: argparse.Namespace) -> None:
+     canary = _validated_canary(args.canary_env)
+     revision = _validated_revision(args.source_revision)
+@@ -2274,8 +2744,9 @@ def _scans_command(args: argparse.Namespace) -> None:
      ):
          raise VerificationError("scanner inputs are not bound to the verified image summary")
      sbom_identity = f"{image_name}@{manifest_digest}"
@@ -4453,7 +4546,18 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
          canary=canary,
          expected_name=sbom_identity,
          expected_revision=revision,
-@@ -2296,8 +2681,28 @@ def _scans_command(args: argparse.Namespace) -> None:
+@@ -2287,8 +2758,9 @@ def _scans_command(args: argparse.Namespace) -> None:
+         expected_type="repository",
+         expected_revision=revision,
+     )
++    security = _load_json(args.image_scan)
+     image_security = verify_trivy_document(
+-        _load_json(args.image_scan),
++        security,
+         canary=canary,
+         expected_name=_TRIVY_IMAGE_ARCHIVE_NAME,
+         expected_type="container_image",
+@@ -2296,8 +2768,29 @@ def _scans_command(args: argparse.Namespace) -> None:
          expected_config_digest=config_digest,
          expected_image_reference=image_name,
      )
@@ -4462,9 +4566,10 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +    full_path = getattr(args, "image_full_license_scan", None)
 +    if (policy is None) != (full_path is None):
 +        raise VerificationError("both image license review inputs are required")
-+    complete = _load_json(full_path) if full_path is not None else None
++    complete: dict[str, Any] = {}
 +    review = None
-+    if policy is not None:
++    if policy is not None and full_path is not None:
++        complete = _load_json(full_path)
 +        if not isinstance(complete, dict):
 +            raise VerificationError("missing full image license report")
 +        review = _internal_review(
@@ -4483,7 +4588,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
          canary=canary,
          expected_name=_TRIVY_IMAGE_ARCHIVE_NAME,
          expected_type="container_image",
-@@ -2321,7 +2726,35 @@ def _scans_command(args: argparse.Namespace) -> None:
+@@ -2321,7 +2814,41 @@ def _scans_command(args: argparse.Namespace) -> None:
          canary=canary,
      )
      unresolved = sbom.unresolved_license_packages - image_licenses.licensed_packages
@@ -4509,6 +4614,12 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
 +            or unresolved != review.unresolved
 +        ):
 +            raise VerificationError("license evidence differs from the internal image decision")
++        _verify_scan_export(
++            args.scan_archive,
++            _load_json(args.scan_build),
++            container_summary,
++            (security, application, complete),
++        )
 +        review_summary = {
 +            "internal_license_review_sha256": _INTERNAL_REVIEW_SHA256,
 +            "internal_license_observations": len(review.notices),
@@ -4520,7 +4631,7 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
          raise VerificationError("SBOM contains packages without a reviewed license decision")
      _atomic_json(
          args.summary,
-@@ -2336,6 +2769,7 @@ def _scans_command(args: argparse.Namespace) -> None:
+@@ -2336,6 +2863,7 @@ def _scans_command(args: argparse.Namespace) -> None:
              "sbom_packages": sbom.packages,
              "sbom_license_expressions": sbom.license_expressions,
              "sbom_unresolved_licenses": 0,
@@ -4528,12 +4639,16 @@ index acd3646bbaaf5a185df5a54aa0a310e7868da140..3df18362c141d95a07fa56f07bf53eba
              "repository_report_sha256": repository.report_digest,
              "repository_artifact_id": repository.artifact_id,
              "repository_source_identity_sha256": repository_source_digest,
-@@ -2384,6 +2818,8 @@ def _parser() -> argparse.ArgumentParser:
+@@ -2382,8 +2910,12 @@ def _parser() -> argparse.ArgumentParser:
+     scans.add_argument("--repository-scan", type=Path, required=True)
+     scans.add_argument("--repository-root", type=Path, required=True)
      scans.add_argument("--image-scan", type=Path, required=True)
++    scans.add_argument("--scan-archive", type=Path, required=True)
++    scans.add_argument("--scan-build", type=Path, required=True)
      scans.add_argument("--image-license-scan", type=Path, required=True)
      scans.add_argument("--container-summary", type=Path, required=True)
-+    scans.add_argument("--internal-license-review", type=Path)
-+    scans.add_argument("--image-full-license-scan", type=Path)
++    scans.add_argument("--internal-license-review", type=Path, required=True)
++    scans.add_argument("--image-full-license-scan", type=Path, required=True)
      scans.add_argument("--runtime-summary", type=Path, required=True)
      scans.add_argument("--benchmark-evidence", type=Path, required=True)
      scans.add_argument("--image-name", required=True)

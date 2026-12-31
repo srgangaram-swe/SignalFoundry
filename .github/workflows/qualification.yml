@@ -950,8 +950,8 @@ jobs:
         $RUNNER_TEMP/service-source\"\npatch=\"$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch\"\
         \nbefore=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768\nafter=c6985e55aae222d206f5cd321bfe07cff9718b09\n\
         digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985\n[[ \"$(sha256sum < \"\
-        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]]\nrelease=01ff27da6f3abe51632bda3e1302a5dccd5388e6\n\
-        tree=bd8e1a62a40a2b2b12785f321b56db80345dd9ee\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\n\
+        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]]\nrelease=6df051bced3e1dada14a45d659e7d6937b699ee0\n\
+        tree=366a30cb9e402518f44102650ba4d1fbddbaddca\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\n\
         [[ \"$(git rev-parse HEAD)\" == \"$release\" && ! -e \"$source_dir\" ]]\ngit -c core.hooksPath=/dev/null\
         \ -c protocol.file.allow=always \\\n  clone --quiet --no-local --no-tags --single-branch . \"\
         $source_dir\"\ncd \"$source_dir\"\ngit remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git\n\
@@ -975,11 +975,14 @@ jobs:
         \ service \\\n  --pull \\\n  --no-cache \\\n  --provenance=false \\\n  --build-arg \"SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH\"\
         \ \\\n  --build-arg \"VCS_REF=$SERVICE_REVISION\" \\\n  --metadata-file \"$EVIDENCE_DIR/build-a-metadata.json\"\
         \ \\\n  --tag \"$SERVICE_IMAGE_A\" \\\n  --output \"type=docker,oci-mediatypes=true,dest=$archive,rewrite-timestamp=true\"\
-        \ \\\n  .\ndocker image load --input \"$archive\"\ndocker image inspect --format '{{.Id}}' \"\
-        $SERVICE_IMAGE_A\"\ndocker run --rm --read-only --network none --cap-drop ALL \\\n  --security-opt\
-        \ no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_A\"\
-        \ -c 'import quant_platform.service.entrypoint\nimport sys\nif sys.version_info[:3] != (3, 13,\
-        \ 18):\n    raise SystemExit(\"service interpreter needs a new license review\")'\n"
+        \ \\\n  .\n[[ -f \"$archive\" && ! -L \"$archive\" ]]\nchmod 0400 \"$archive\"\narchive_hash=\"\
+        $(sha256sum < \"$archive\" | cut -d' ' -f1)\"\n[[ \"$archive_hash\" =~ ^[a-f0-9]{64}$ ]]\necho\
+        \ \"SERVICE_ARCHIVE_SHA256=$archive_hash\" >> \"$GITHUB_ENV\"\ndocker image load --input \"$archive\"\
+        \ndocker image inspect --format '{{.Id}}' \"$SERVICE_IMAGE_A\"\ndocker run --rm --read-only --network\
+        \ none --cap-drop ALL \\\n  --security-opt no-new-privileges --pids-limit 32 --memory 256m --cpus\
+        \ 1 \\\n  --entrypoint python \"$SERVICE_IMAGE_A\" -c 'import quant_platform.service.entrypoint\n\
+        import sys\nif sys.version_info[:3] != (3, 13, 18):\n    raise SystemExit(\"service interpreter\
+        \ needs a new license review\")'\n"
     - name: Build clean service image B without cache
       shell: bash
       run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\narchive=\"$RUNNER_TEMP/service-b.tar\"\ndocker\
@@ -1205,8 +1208,10 @@ jobs:
     - name: Export one immutable scanner input without daemon delegation
       shell: bash
       run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\nscan_root=\"$RUNNER_TEMP/service-scan-input\"\n\
-        mkdir -p \"$scan_root\"\nchmod 0700 \"$scan_root\"\ndocker image save --output \"$scan_root/service-image.tar\"\
-        \ \"$SERVICE_IMAGE_A\"\ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\"\
+        mkdir -m 0700 \"$scan_root\"\nchmod 0700 \"$scan_root\"\narchive=\"$RUNNER_TEMP/service-a.tar\"\
+        \n[[ -f \"$archive\" && ! -L \"$archive\" ]]\ninstall -m 0444 -- \"$archive\" \"$scan_root/service-image.tar\"\
+        \nactual=\"$(sha256sum < \"$scan_root/service-image.tar\" | cut -d' ' -f1)\"\n[[ \"$actual\" ==\
+        \ \"$SERVICE_ARCHIVE_SHA256\" ]]\ntouch \"$scan_root/empty.trivyignore\"\nchmod 0444 \"$scan_root/service-image.tar\"\
         \ \"$scan_root/empty.trivyignore\"\narchive_bytes=\"$(stat --format=%s \"$scan_root/service-image.tar\"\
         )\"\n[[ \"$archive_bytes\" =~ ^[0-9]+$ ]]\n[[ \"$archive_bytes\" -le 1342177280 ]]\nmanifest_digest=\"\
         $(python - \"$EVIDENCE_DIR/container-summary.json\" <<'PY'\nimport json\nimport sys\nfrom pathlib\
@@ -1297,6 +1302,7 @@ jobs:
         \ \\\n  --repository-root \"$SERVICE_SOURCE\" \\\n  --image-scan \"$EVIDENCE_DIR/trivy-image.json\"\
         \ \\\n  --image-license-scan \"$EVIDENCE_DIR/trivy-image-license.json\" \\\n  --image-full-license-scan\
         \ \"$EVIDENCE_DIR/trivy-image-full-license.json\" \\\n  --internal-license-review \"$GITHUB_WORKSPACE/provenance/service-image-licenses.json\"\
+        \ \\\n  --scan-archive \"$SCAN_ROOT/service-image.tar\" \\\n  --scan-build \"$EVIDENCE_DIR/build-a-metadata.json\"\
         \ \\\n  --container-summary \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"\
         $EVIDENCE_DIR/runtime-summary.json\" \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\"\
         \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n \

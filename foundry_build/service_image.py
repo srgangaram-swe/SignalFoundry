@@ -275,6 +275,44 @@ def _scanner_scratch(steps: dict[str, Any]) -> None:
     db["run"] = db["run"].replace(cache, "--env TMPDIR=/cache " + cache)
 
 
+_ARCHIVE_SEAL = r"""[[ -f "$archive" && ! -L "$archive" ]]
+chmod 0400 "$archive"
+archive_hash="$(sha256sum < "$archive" | cut -d' ' -f1)"
+[[ "$archive_hash" =~ ^[a-f0-9]{64}$ ]]
+echo "SERVICE_ARCHIVE_SHA256=$archive_hash" >> "$GITHUB_ENV"
+"""
+_SCAN_COPY = r"""mkdir -m 0700 "$scan_root"
+chmod 0700 "$scan_root"
+archive="$RUNNER_TEMP/service-a.tar"
+[[ -f "$archive" && ! -L "$archive" ]]
+install -m 0444 -- "$archive" "$scan_root/service-image.tar"
+actual="$(sha256sum < "$scan_root/service-image.tar" | cut -d' ' -f1)"
+[[ "$actual" == "$SERVICE_ARCHIVE_SHA256" ]]"""
+
+
+def _preserve_scan_archive(steps: dict[str, Any]) -> None:
+    """Keep the compressed layer digests that a classic Docker save drops."""
+    build = steps[_CLEAN.format("A")]
+    export = steps["Export one immutable scanner input without daemon delegation"]
+    verify = steps["Fail closed on SBOM and scanner evidence"]
+    load = 'docker image load --input "$archive"'
+    save = (
+        'mkdir -p "$scan_root"\nchmod 0700 "$scan_root"\n'
+        'docker image save --output "$scan_root/service-image.tar" "$SERVICE_IMAGE_A"'
+    )
+    summary = '  --container-summary "$EVIDENCE_DIR/container-summary.json"'
+    for step, token in ((build, load), (export, save), (verify, summary)):
+        if step["run"].count(token) != 1:
+            raise ValueError("unexpected image archive handoff")
+    build["run"] = build["run"].replace(load, _ARCHIVE_SEAL + load)
+    export["run"] = export["run"].replace(save, _SCAN_COPY)
+    verify["run"] = verify["run"].replace(
+        summary,
+        '  --scan-archive "$SCAN_ROOT/service-image.tar" \\\n'
+        '  --scan-build "$EVIDENCE_DIR/build-a-metadata.json" \\\n' + summary,
+    )
+
+
 def _scanner_inputs(steps: dict[str, Any]) -> None:
     """Bind only the files each scanner can read below the 0700 host root.
 
@@ -377,6 +415,7 @@ def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) ->
             ),
         },
     )
+    _preserve_scan_archive(steps)
     _scanner_inputs(steps)
     _scanner_scratch(steps)
     sbom = steps["Generate source- and image-bound SPDX 2.3 SBOM"]

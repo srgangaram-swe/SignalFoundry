@@ -70,10 +70,27 @@ reads a finding, even in fields the final summary omits.
 Both images must import the entry point as the service user with networking
 disabled. The CLI, test runner, service, canary checks, SPDX and scans all use
 the same derived revision. Scanning includes fixed, unfixed and suppressed
-findings. The runner keeps the export directory private. Syft gets a read-only
-bind of the archive. Trivy receives an empty ignore file and, for image scans,
-the same archive. Missing inputs fail at mount time. Both scanners run as UID
-65532 with no Docker socket. No scanner report or checksum is rewritten.
+findings.
+
+### Why we keep the archive from the build
+
+The classic Docker store unpacks the layers when it saves an image. On
+that export, Trivy reported the right file contents and sizes but omitted
+the compressed digests. The verifier rejected it. The same image passed
+that check on the containerd store, which kept the compressed layers.
+
+We now hash the first BuildKit archive before Docker loads it. The runner
+checks a read-only copy against that hash in a private directory. Syft and
+all three image scans read this copy as UID 65532 without a Docker socket.
+Trivy gets an empty ignore file. Missing inputs fail at mount time.
+
+The verifier follows the build descriptor through the OCI index to the
+manifest and config. The Docker manifest must point to the same config
+and ordered layer blobs under the tested tag. For every layer we compare
+the compressed digest, the digest of the unpacked bytes and the unpacked
+size against all three reports. A missing digest still fails the check.
+If the views disagree, keep the original evidence and check how the
+archive was exported before changing a scanner or a license decision.
 
 Syft caches uncompressed layers. Its 2 GiB container budget covers the
 existing 1,280 MiB image ceiling, 64 MiB of other temporary files and a
