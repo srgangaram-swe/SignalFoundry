@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from signal_foundry.boundary import FoundryError, code_identity
+from signal_foundry.boundary import FoundryError, code_identity, package_identity
 from signal_foundry.trading.backtest import run as reproduce
 from signal_foundry.trading.local_data import load_plan
 from signal_foundry.trading.rolling.contracts import (
@@ -126,6 +126,8 @@ def compare(root: Path, work: RollingWork) -> RollingReport:
         runs = tuple(b.report(m) for b in books)
     one, two = tuple(records)[1:]
     return RollingReport(
+        version="rolling-2",
+        worker=package_identity(root, "alphaforge"),
         symbol=tape.symbol,
         peers=(one, two),
         artifact=tape.artifact,

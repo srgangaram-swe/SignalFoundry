@@ -21,6 +21,12 @@ findings named in the current provenance record. Other license, secret, raw-data
 symlink and object-corruption findings still fail closed. Historical records are
 not falsified or removed.
 
+The service image has a [separate license decision](docs/qualification.md#license-review).
+It covers only the 27 named findings in the internal build and test image.
+The verifier checks the package inventories, SPDX declarations, notices and
+file hashes. Any change requires review. No image publication, vulnerability
+exception or change to the imported history follows from that decision.
+
 Root CI is read-only, uses full-SHA Action pins and separate package environments.
 Source credentialed publication workflows remain inert below package prefixes.
 Dependency audit results are time-dependent; passing audits do not prove that all

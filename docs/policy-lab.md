@@ -59,13 +59,12 @@ simulated transactions and prices.
    falls. Check whether enough predicted gains cleared costs to test the
    strategy on a useful number of days.
 
-The default fixture has eight warm-up days and two test days. To reproduce
-the chart with the optional XGBoost backend, stop the server and use the
-same shell. These commands keep the original environments separate. The
-worker includes the optional locked ML libraries for this comparison.
+The default fixture has eight warm-up days and two test days. To check
+the five-day example, stop the server and use the same shell. Prepare
+the [verified workers](../README.md#verify-a-checkout) first.
 
 ```bash
-uv sync --project packages/alphaforge --locked --extra dev --extra data --extra ml
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --extra ml
 uv run python - "$work/five" <<'PY'
 import sys
 from pathlib import Path
@@ -74,18 +73,22 @@ from foundry_build.policy_fixture import make_fixture
 make_fixture(Path(sys.argv[1]), backend="xgboost", test_days=5)
 PY
 uv run signal-foundry --state "$work/state" --policy-plan "$work/five/study.json" policies > "$work/five.json"
-uv run python -m foundry_build.policy_plot --fixture-report "$work/five.json" "$work/check.json"
+uv run --locked --extra dev python - "$work/five.json" "$work/check.json" <<'PY'
+import sys
+from pathlib import Path
+from foundry_build.policy_example import export
+
+export(Path(sys.argv[1]), Path(sys.argv[2]))
+PY
 cmp "$work/check.json" docs/evidence/workstation/policy.json
-MPLBACKEND=Agg uv run python -m foundry_build.policy_plot "$work/chart.png"
 ```
 
 The exporter accepts only the five-day synthetic panel, its fixed plan
-identity and XGBoost. The chart draws from the checked-in aggregate.
+identity and XGBoost. The archived figure uses the published aggregate.
 Review any numerical difference before comparing runs. Keep the original
 outputs. The reference used macOS arm64, Python 3.13.11, worker NumPy 2.5.1,
-scikit-learn 1.9.0 and XGBoost 3.3.0. The renderer used NumPy 2.5.3,
-Seaborn 0.13.2 and Matplotlib 3.11.1. The root and optional package
-[dependency qualifications](qualification.md) still block release.
+scikit-learn 1.9.0 and XGBoost 3.3.0. See the
+[release checks](qualification.md) for the current worker requirements.
 Do not load external models or expose the workstation as a network service.
 
 ## What the worker sees
@@ -282,7 +285,6 @@ For a longer series, supply the reports in chronological order after the
 output name. Use a new output path each time. Keep the summary private too.
 
 ```bash
-MPLBACKEND=Agg uv run python -m foundry_build.policy_distribution "$work/blocks.png" "$work/five.json"
 uv run python - "$work/summary.json" "$work/five.json" <<'PY'
 from dataclasses import asdict
 from pathlib import Path
@@ -303,7 +305,7 @@ with Path(sys.argv[1]).open("xb") as target:
 PY
 ```
 
-In the left plot, every blue dot is a test day, including days in cash.
+In the archived figure on the left, every blue dot is a test day, including days in cash.
 Compare the green diamonds with the dashed daily goal. A missing diamond
 means a price was unavailable. The [panel check](../foundry_build/policy_bound.py)
 also calculates the immediate-only ceiling directly from the study plans.

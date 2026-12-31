@@ -76,7 +76,7 @@ def counts(report: Path) -> dict[str, int]:
 
 
 def describe(directory: Path) -> None:
-    for target in ("repository", "image", "image-license"):
+    for target in ("repository", "image", "image-license", "image-full-license"):
         try:
             summary = counts(directory / f"trivy-{target}.json")
         except (

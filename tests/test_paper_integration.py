@@ -211,13 +211,14 @@ def test_real_elapsed_time_and_missing_sessions_cannot_be_manufactured(
 
 
 @pytest.fixture
-def dossier(tmp_path, monkeypatch):
+def dossier(tmp_path, monkeypatch, request):
     monkeypatch.setattr(engine_module, "datetime", FixedTime)
     journal = Journal(tmp_path / "paper")
+    request.addfinalizer(journal.close)
     engine = Engine(ROOT, journal, config())
     engine.initialize()
     command = [
-        str(ROOT / "packages/alphaforge/.venv/bin/python"),
+        str(ROOT / "workers/alphaforge/.venv/bin/python"),
         "-c",
         "import json; from alphaforge.research.qualification "
         "import standard_paper_rubric; "
@@ -226,7 +227,7 @@ def dossier(tmp_path, monkeypatch):
     rubric = json.loads(
         subprocess.run(
             command,
-            cwd=ROOT / "packages/alphaforge",
+            cwd=ROOT / "workers/alphaforge",
             capture_output=True,
             text=True,
             check=True,
@@ -269,8 +270,7 @@ def dossier(tmp_path, monkeypatch):
     }
     path = journal.root / "qualification.json"
     path.write_bytes(encode(value))
-    yield engine, journal, value, path
-    journal.close()
+    return engine, journal, value, path
 
 
 def test_recompute_actual_preserved_source_qualification(dossier, runner):

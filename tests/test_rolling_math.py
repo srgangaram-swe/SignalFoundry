@@ -228,5 +228,10 @@ def test_programmed_backends_failure_and_missing_optional(monkeypatch):
             learners.backends()
     with pytest.raises(ValueError, match="Unknown"):
         learners._regressor("momentum")
+    with pytest.raises(ValueError, match="Unknown"):
+        learners._regressor("catboost")
+    with patch.object(learners, "find_spec", return_value=object()) as lookup:
+        assert learners.backends()[1] == ("xgboost",)
+        lookup.assert_called_once_with("xgboost")
     with pytest.raises(FoundryError, match="rolling_forecast"):
         learners._check(np.ones(3), np.ones((5, 3)), np.ones(4))

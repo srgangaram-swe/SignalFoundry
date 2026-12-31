@@ -5,9 +5,8 @@ import sys
 from functools import partial
 
 import pytest
-from PIL import Image
 
-from foundry_build import return_plot, return_reference
+from foundry_build import archive_checks, return_reference
 from signal_foundry.boundary import encode
 from signal_foundry.cli import main
 from tests import minute_helpers
@@ -70,11 +69,9 @@ def test_reference_checks_cash_fills_calendar_and_calibration(
         verify()
 
 
-def test_reviewed_aggregate_reconciles_and_plot_has_readable_dimensions(
-    tmp_path, monkeypatch
-):
-    source = return_plot.BASE / "returns.json"
-    rows, ceilings = return_plot.observations(source)
+def test_reviewed_aggregate_reconciles_with_its_archive(tmp_path, monkeypatch):
+    source = archive_checks.BASE / "returns.json"
+    rows, ceilings = archive_checks.returns(source)
     assert len(rows) == 24 and len(ceilings) == 6
     totals = rows.groupby("version")[["trades", "pct"]].sum()
     assert totals.loc["Original", "trades"] == 485
@@ -82,19 +79,10 @@ def test_reviewed_aggregate_reconciles_and_plot_has_readable_dimensions(
     assert totals.loc["Original", "pct"] * 5 == pytest.approx(-28.9200454)
     assert totals.loc["Selective", "pct"] * 5 == pytest.approx(-1.726162)
     assert 0 < ceilings["ceiling"].max() < 0.8
-    output = tmp_path / "plot.png"
-    monkeypatch.setattr(sys, "argv", ["plot", str(output)])
-    return_plot.main()
-    for path in (output, source.with_suffix(".png")):
-        with Image.open(path) as image:
-            assert image.format == "PNG"
-            assert image.width > 1900 and image.height > 940
-            image.verify()
+    assert source.with_suffix(".png").stat().st_size > 20_000
     changed = tmp_path / "changed.json"
     evidence = json.loads(source.read_bytes())
     evidence["results"][-1]["results"][1]["target_days"] = 1
     changed.write_bytes(encode(evidence))
     with pytest.raises(ValueError, match="Revisit interpretation"):
-        return_plot.observations(changed)
-    with pytest.raises(FileExistsError):
-        return_plot.main()
+        archive_checks.returns(changed)

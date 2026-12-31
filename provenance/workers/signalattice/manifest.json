@@ -1,0 +1,18 @@
+{
+  "inputs": {
+    "dependency-changes.json": "433b6fceb85d695990b7f64ac91a72991ad535af3f15dc708f45a0246d3e9f03",
+    "pyproject.toml": "431cf326dfe3e8896928fa40a849cc3c833e253ddd125e2c74f15d9b00e87de4",
+    "source.patch": "e9777b70e1adef01238d046759209126952b10a0e2dac04764b306622c61d8ee",
+    "uv.lock": "1703372143459e24daae798d04dc00f0f599008232633495f3bd167b4b8f6b25",
+    "web/package-lock.json": "7b49426399d62c0ed478e494ba4c780a19d873c9658afe39b8f14fdff19ce446",
+    "web/package.json": "9ea01fe4926f64b44438ffe0efc8fd7b4ea3fe05656dbedb21134c7239e2daf8"
+  },
+  "original": "c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768",
+  "original_tree": "68eae95fbfc8b4fde579f655471b88187d32713d",
+  "parent": "c6985e55aae222d206f5cd321bfe07cff9718b09",
+  "revision": "01ff27da6f3abe51632bda3e1302a5dccd5388e6",
+  "runtime": "2fbdac549f8ba8af44b6954077c03e4d218e033ff88081445c49ef3d16e07cf0",
+  "schema": 1,
+  "source": "signalattice",
+  "tree": "bd8e1a62a40a2b2b12785f321b56db80345dd9ee"
+}

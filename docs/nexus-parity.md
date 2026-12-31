@@ -1,14 +1,10 @@
 # Source and workstation parity
 
-Parity has two distinct evidence boundaries: exact source preservation and
-runtime compatibility. `uv run python -m foundry_build.assembly verify` verifies
-all 167 AlphaForge and 115 Signalattice original commits, 1,972/1,246 objects,
-88/52 refs and both exact current package trees. Current source remote `dev`
-identities match the frozen inputs in [the assembly record](assembly.md).
-This covers every tracked source file, public symbol, CLI/API implementation,
-config/schema, test, fixture, document, evidence artifact and dependency lock.
-The GitHub metadata ledgers retain original issue/milestone/PR/release links.
-Tree equality proves preservation, not that an existing source defect is fixed.
+The assembly check validates 167 AlphaForge commits, 115 Signalattice commits,
+3,218 Git objects, 140 refs and both imported trees against the
+[assembly record](assembly.md). These checks preserve the old source,
+tests, locks and evidence. For the current application, check the
+[worker build](worker-compatibility.md) and the runtime tests below.
 
 The [workstation extension](operator-workstation.md) adds both leaderboards,
 a passive daily control, replay, account monitoring and a terminal drill.
@@ -17,16 +13,16 @@ acceptance. No confirmed broker run or live order authority is implied.
 
 | Source capability | Unified access | Qualification |
 | --- | --- | --- |
-| AlphaForge data source, symbols/days and benchmark | Nexus catalog/configuration; retained dashboard | Catalog/real-worker integration and `test_backtest_ui.py` |
-| Every model registry entry, optional backend status | Nexus catalog selector; original registry/extras retained | Runtime catalog and unchanged registry; unavailable extras remain explicit |
-| long_short, long_only_topk, rank_weighted, confidence_weighted | Nexus selector and original dashboard | Catalog contract and retained dashboard tests |
-| Baselines, seed, model parameters | Complete configuration; original dashboard | Schema/preflight and real-worker tests |
-| Costs, risk, portfolio limits, causal folds/regimes | Nexus grouped controls and complete configuration | Schema, preflight and existing worker evidence |
-| Backtest returns, costs, exposures, model metrics and turnover | Nexus evidence/charts; original dashboard | Real-worker browser test and bounded evidence tables |
-| IC, rank IC and prediction quantiles | Nexus evidence tables; original Signal Quality tab | Unchanged source helpers plus real-worker projection |
-| Regime performance, stress, capacity, holdings and concentration | Nexus evidence tables; original Risk & Regimes tab | Real-worker evidence; capacity is a proxy |
-| Latest-run artifacts, deflated Sharpe, PBO and detailed fills | Retained AlphaForge dashboard | Exact source tree and dashboard tests; not all projected by API v1 |
-| Simulated paper orders and execution/native core | Original AlphaForge CLI/dashboard/core | Exact source and historical qualification; no real brokerage |
+| Source, dates, benchmark and assets | Nexus configuration and catalog | Worker integration and API and bundle cases in `test_backtest_ui.py` |
+| Model choice and dependencies | Catalog of installed models and missing extras | Registry, optional XGBoost and worker preflight checks |
+| long_short, long_only_topk, rank_weighted, confidence_weighted | Nexus strategy selector | Catalog, dispatch and real worker tests |
+| Baselines, parameters and seed | Nexus configuration | Schema, preflight and worker tests |
+| Costs, risk, portfolio limits and regimes | Grouped controls and complete configuration | Schema, preflight and worker evidence |
+| Returns, costs, exposures, model metrics and turnover | Nexus charts and tables | Browser checks against the worker and bounded evidence tables |
+| IC, rank IC and prediction quantiles | Nexus tables | Worker projection tests |
+| Regimes, stress, capacity, holdings and concentration | Nexus tables | Real worker evidence. Capacity is an estimate. |
+| Artifact inspection, deflated Sharpe, PBO and fill details | Previous dashboard preserved in source history only | API v1 exposes a subset. See the original reports for fields absent from Nexus. |
+| Simulated orders and native execution | AlphaForge CLI and native core | Worker, simulation and core tests |
 | Stock selection, news and entry timing | [Policy Lab](policy-lab.md) at #policies | CLI and HTTP replay, fill accounting, forecast checks, browser regressions and after-the-fact ceiling |
 | Saved blocks, opening and technical signals | [All test periods](frequency-study.md#open-the-studies) | Validated local archive, individual block decisions and one configured refit |
 | Turnover, cash reuse and spectra | [Frequency & FFT](frequency-study.md#does-checking-every-minute-help) | CLI and HTTP replay, matched ledgers, multiple windows, forecast errors, tested exits and broader hindsight limits |
@@ -39,24 +35,14 @@ acceptance. No confirmed broker run or live order authority is implied.
 | Proper-score calibration and uncertainty | Retained `/console/calibration` | Console tests; never invented for regression-only Nexus runs |
 | Drift, latency and operational telemetry | Retained `/console/operations` | Console tests; not an execution-monitoring claim |
 | Governance lane state and chain health | Retained `/console/governance` | Console boundary tests; read-only authority retained |
-| Ingestion, forecasting, CLI/API, data contracts and providers | Original Signalattice package entry points | Exact source/lock preservation and real cross-package research integration |
+| Ingestion, forecasting, data contracts and provider interfaces | Signalattice worker CLI and API | Cross-worker research and native tests |
 
-Launch the original AlphaForge dashboard after preparing its compatibility context:
+Use [Nexus](nexus.md) for research. The Signalattice console runs separately.
+After you [prepare the workers](../README.md#verify-a-checkout), follow
+`workers/signalattice/docs/console.md` in that build. Supply a read port
+explicitly. Nexus does not mount private stores.
 
-```bash
-cd packages/alphaforge
-uv run streamlit run apps/dashboard.py --server.address 127.0.0.1
-```
-
-Signalattice's [console guide](../packages/signalattice/docs/console.md) retains its
-locked build and explicit read-port/service construction. No private store is
-silently discovered or mounted by Nexus. Its seven views remain separate, working
-applications; Nexus is an additive projection of API v1, not a claim that every
-legacy view has been ported into one screen.
-
-No unexplained source functionality loss was found at the frozen inputs. Runtime
-evidence is bounded to the focused tests and preserved earlier source qualification;
-optional backends are not claimed exercised by this local run. The existing
-Signalattice container reproducibility, governance lifecycle, console goldens,
-shadow ADR and wall-clock campaign issues remain visible in the source repository.
-Neither source repository is deleted, archived or rewritten by this release.
+The original AlphaForge dashboard and Python figure exporters remain in
+the historical checkout. Existing runs retain their original labels.
+A visible model label in a saved report says nothing about whether the
+current installation can execute that model.

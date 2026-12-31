@@ -18,8 +18,8 @@ from signal_foundry.trading.rolling.contracts import CALIBRATION, ModelName
 from signal_foundry.trading.rolling.grid import BPS, Array, Inputs, Sample
 from signal_foundry.trading.rolling.policy import Policy, learn
 
-Extra = Literal["xgboost", "catboost"]
-OPTIONAL: tuple[Extra, ...] = ("xgboost", "catboost")
+Extra = Literal["xgboost"]
+OPTIONAL: tuple[Extra, ...] = ("xgboost",)
 EPOCHS = 32
 SEED = 42
 TREES = 48
@@ -130,14 +130,6 @@ def _regressor(name: ModelName) -> Any:
     if name == "xgboost":
         return import_module("xgboost").XGBRegressor(
             tree_method="hist", n_estimators=TREES, n_jobs=1, **args
-        )
-    if name == "catboost":
-        return import_module("catboost").CatBoostRegressor(
-            iterations=TREES,
-            thread_count=1,
-            allow_writing_files=False,
-            verbose=False,
-            **args,
         )
     raise ValueError("Unknown regression model")
 

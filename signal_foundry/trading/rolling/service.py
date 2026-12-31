@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from signal_foundry.boundary import FoundryError, code_identity, encode
+from signal_foundry.boundary import (
+    FoundryError,
+    code_identity,
+    encode,
+    package_identity,
+)
 from signal_foundry.runner import Runner
 from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.rolling.contracts import RollingReport, RollingWork
@@ -35,7 +40,9 @@ def rolling(
             "rolling_contract", "Worker returned an invalid study.", 502
         ) from exc
     if (
-        report.build != code_identity(desk.root)
+        report.version != "rolling-2"
+        or report.worker != package_identity(desk.root, "alphaforge")
+        or report.build != code_identity(desk.root)
         or report.symbol != selection.symbol
         or report.artifact != selection.artifact
         or report.peers

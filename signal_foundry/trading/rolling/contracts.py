@@ -130,7 +130,8 @@ class ThirtyMinutes(Record):
 class RollingReport(Record):
     environment: Literal["offline-walk-forward"] = "offline-walk-forward"
     live_authorized: Literal[False] = False
-    version: Literal["rolling-1"] = "rolling-1"
+    version: Literal["rolling-1", "rolling-2"]
+    worker: Digest | None = None
     seed: Literal[42] = 42
     symbol: Symbol
     peers: tuple[Symbol, Symbol]
@@ -210,7 +211,17 @@ class RollingReport(Record):
             ):
                 raise ValueError("Misaligned 30-minute trade")
         expected = {("momentum", "own")}
-        models = {"neural", "histogram", "q_learning", "xgboost", "catboost"} - set(
+        # The original report keeps both optional names and its original denominator.
+        # New cohorts must identify their worker and may only request XGBoost.
+        legacy = self.version == "rolling-1"
+        optional = {"xgboost", "catboost"} if legacy else {"xgboost"}
+        if (
+            legacy != (self.worker is None)
+            or len(set(self.unavailable)) != len(self.unavailable)
+            or not set(self.unavailable) <= optional
+        ):
+            raise ValueError("Invalid worker or model set for this report version")
+        models = ({"neural", "histogram", "q_learning"} | optional) - set(
             self.unavailable
         )
         expected.update((model, feat) for model in models for feat in ("own", "peers"))

@@ -425,7 +425,7 @@ export function RollingStudy({
             </div>
             <p className="subline">
               Each run checks saved prices and retrains every two trading hours.
-              Optional XGBoost and CatBoost fits depend on the installed worker.
+              The ML extra adds XGBoost alongside histogram boosting.
             </p>
           </article>
         )

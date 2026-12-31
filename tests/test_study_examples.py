@@ -3,12 +3,11 @@
 import hashlib
 from unittest.mock import patch
 
-import matplotlib.pyplot as plt
 import pytest
 from pydantic import ValidationError
 
 from foundry_build import policy_history, study_examples
-from foundry_build.study_charts import _hindsight, draw
+from foundry_build.archive_checks import timing
 from foundry_build.study_examples import PUBLIC, Examples, Flow
 from signal_foundry.boundary import encode
 
@@ -44,12 +43,7 @@ def test_figure_input_and_costs_are_complete(tmp_path):
     with pytest.raises(ValueError, match="interrupted"):
         study_examples._settled(None)
     assert study_examples._settled(0.0) == 0.0
-    draw(EXAMPLE, tmp_path)
-    for f in ("morning.png", "frequency.png", "hindsight.png"):
-        assert (tmp_path / f).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    with pytest.raises(FileExistsError):
-        draw(EXAMPLE, tmp_path)
-    assert not plt.get_fignums()
+    assert timing(EXAMPLE) == example
 
 
 def test_report_guard_never_relabels_an_operator_study(tmp_path):
@@ -86,7 +80,7 @@ def test_publication_is_exclusive_and_rolls_back_partly_linked_outputs(tmp_path)
     assert list(dst.iterdir()) == [archive]
 
 
-def test_bad_caption_cannot_leave_one_new_figure_behind(tmp_path):
+def test_misleading_timing_caption_is_rejected(tmp_path):
     sample = Examples.model_validate_json(EXAMPLE.read_bytes())
     original = sample.timing[2]
     altered = list(sample.timing)
@@ -96,38 +90,4 @@ def test_bad_caption_cannot_leave_one_new_figure_behind(tmp_path):
         encode(sample.model_copy(update={"timing": tuple(altered)}).wire())
     )
     with pytest.raises(ValueError, match="caption"):
-        draw(broken, tmp_path)
-    assert not list(tmp_path.glob("*.png")) and not plt.get_fignums()
-
-
-def test_daily_chart_shows_every_amount_and_has_readable_contrast():
-    study = Examples.model_validate_json(EXAMPLE.read_bytes())
-    fig = plt.figure(figsize=(14.25, 7.6))
-    try:
-        _hindsight(fig, study)
-        fig.canvas.draw()
-        ax = fig.axes[0]
-        assert [t.get_text() for t in ax.texts] == [
-            f"{n:.2f}"
-            for d in study.hindsight
-            for n in (d.scheduled, d.frictionless, d.flexible)
-        ]
-        for cell, label in zip(
-            ax.collections[0].get_facecolor(), ax.texts, strict=True
-        ):
-            r, g, b = [
-                n / 12.92 if n <= 0.04045 else ((n + 0.055) / 1.055) ** 2.4
-                for n in cell[:3]
-            ]
-            base = 0.05 + 0.2126 * r + 0.7152 * g + 0.0722 * b
-            assert (base / 0.05 if label.get_color() == "black" else 1.05 / base) >= 4.5
-        for text in [
-            *fig.texts,
-            *ax.texts,
-            *ax.get_xticklabels(),
-            *ax.get_yticklabels(),
-        ]:
-            rect = text.get_window_extent()
-            assert fig.bbox.contains(*rect.p0) and fig.bbox.contains(*rect.p1)
-    finally:
-        plt.close(fig)
+        timing(broken)

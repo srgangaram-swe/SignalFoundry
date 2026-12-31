@@ -139,14 +139,12 @@ synthetic and redistributable. Generate a new sample attachment with
 `npm run e2e -- resources.spec.ts`; extract its `resources.json` attachment from
 the ignored Playwright JSON report and review before replacing the reference.
 
-```bash
-uv run python apps/nexus/scripts/plot-evidence.py \
-  docs/evidence/nexus/resources.json /new/path/nexus-resources.png
-```
+The figure below documents the original measurements. Check fresh
+samples against [their recorded inputs](evidence/nexus/resources.json).
 
 ![Local browser resource samples](evidence/nexus/resources.png)
 
-The current local run passed 161 frontend tests with 94.24% branch coverage
+The recorded local run passed 161 frontend tests with 94.24% branch coverage
 and 15 Chromium tests. The new cases cover the Matrix background, keyboard
 controls, contrast, motion settings, compact screens and the study results.
 The bundle used 1,043,637 of 1,048,576 bytes. Generated contract checks run
@@ -170,7 +168,11 @@ contract/workflow drift checks and wheel/sdist builds passed.
 ### Catalog readiness in browser tests
 
 The first catalog request starts AlphaForge and Signalattice in separate
-processes. Both load Python dependencies before the model list appears.
+processes. AlphaForge reads the model and baseline names from the same
+registry the backtest service uses. It inspects the actual factories and
+their parameter lists without importing scikit-learn for every visit.
+Validation constructs the selected estimator before admitting a job.
+That first validation can take longer when it has to load the backend.
 The [setup commands](../README.md) and the Nexus job use
 [uv's bytecode compilation option](https://docs.astral.sh/uv/guides/integration/docker/#compiling-bytecode)
 for the two locked worker environments. This spends extra time and disk space

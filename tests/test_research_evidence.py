@@ -1,4 +1,4 @@
-"""Measured-harness behavior, deterministic rendering and atomic fault cleanup."""
+"""Measured-harness behavior, deterministic export and atomic fault cleanup."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import json
 import threading
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import pytest
 
 import foundry_build.research_evidence as module
@@ -20,16 +19,16 @@ REFERENCE = (
 )
 
 
-def test_reference_figures_reproduce_and_refuse_overwrite(tmp_path: Path) -> None:
+def test_reference_measurements_reproduce_and_refuse_overwrite(tmp_path: Path) -> None:
     report = json.loads(REFERENCE.read_text())
     module.publish(report, tmp_path / "first")
     module.publish(report, tmp_path / "second")
     hashes = json.loads((tmp_path / "first/manifest.json").read_text())
+    assert set(hashes) == {"measurements.json"}
     for name, digest in hashes.items():
         data = (tmp_path / "first" / name).read_bytes()
         assert hashlib.sha256(data).hexdigest() == digest
         assert (tmp_path / "second" / name).read_bytes() == data
-    assert not plt.get_fignums()
     with pytest.raises(FoundryError, match="evidence_exists"):
         module.publish(report, tmp_path / "first")
 
@@ -40,14 +39,12 @@ def test_publication_faults_never_leave_completed_directory(
     report = json.loads(REFERENCE.read_text())
 
     def fail(*args, **kwargs) -> None:
-        plt.figure()
-        raise OSError("injected plot failure")
+        raise OSError("injected write failure")
 
-    monkeypatch.setattr(module, "_plot", fail)
+    monkeypatch.setattr(Path, "write_bytes", fail)
     with pytest.raises(FoundryError, match="publication_io"):
         module.publish(report, tmp_path / "result")
     assert not list(tmp_path.iterdir())
-    assert not plt.get_fignums()
     (tmp_path / ".result.reservation").mkdir()
     with pytest.raises(FoundryError, match="evidence_reserved"):
         module.publish(report, tmp_path / "result")
@@ -144,7 +141,7 @@ def test_measurement_propagates_background_sampler_fault(monkeypatch) -> None:
     assert isinstance(raised.value.__cause__, PermissionError)
 
 
-def test_render_cli_uses_saved_measurements(tmp_path: Path, monkeypatch) -> None:
+def test_export_cli_uses_saved_measurements(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
         "sys.argv",
         [

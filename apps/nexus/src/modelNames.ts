@@ -11,7 +11,7 @@ export const titleFor = (key: string) => names[key] ?? key.replaceAll("_", " ");
 export function comparisonSettings(key: string) {
   if (key === "random_forest" || key === "extra_trees")
     return [{ name: "n_estimators", value: 24 }];
-  if (!["xgboost", "catboost", "gradient_boosting"].includes(key)) return [];
+  if (!["xgboost", "gradient_boosting"].includes(key)) return [];
   return [
     {
       name: key === "gradient_boosting" ? "max_iter" : "n_estimators",

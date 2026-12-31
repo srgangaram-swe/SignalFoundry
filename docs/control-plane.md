@@ -1,9 +1,9 @@
 # Local research control plane (API v1)
 
-This additive interface composes the preserved AlphaForge and Signalattice
-packages. It runs development simulations, not live orders. A succeeded job
-means validated evidence was published atomically—not that a strategy passed
-qualification. Every result retains `live_readiness: NOT_READY`.
+The research API composes two [verified workers](worker-compatibility.md)
+built from the original AlphaForge and Signalattice imports. A successful job
+publishes a complete development result. Every result retains
+`live_readiness: NOT_READY`.
 
 ## Installation and launch
 
@@ -11,11 +11,12 @@ Use Python 3.13 on macOS or Linux, Node 24 for client-contract tooling, and the
 committed locks. From the unified repository root:
 
 ```bash
-uv sync --locked --extra dev
-uv sync --project packages/alphaforge --locked --extra dev --extra data
-uv sync --project packages/signalattice --locked --extra dev
-uv run python -m foundry_build.context alphaforge
-uv run python -m foundry_build.context signalattice
+uv sync --python 3.13 --locked --extra dev
+uv run --locked --extra dev python -m foundry_build.assembly verify
+uv run --locked --extra dev python -m foundry_build.workers alphaforge
+uv run --locked --extra dev python -m foundry_build.workers signalattice
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --compile-bytecode
+uv sync --project workers/signalattice --python 3.13 --locked --extra dev --compile-bytecode
 uv run signal-foundry serve
 ```
 
@@ -173,22 +174,15 @@ against a malicious owner replacing executable/source files, or provide kernel
 container isolation. Do not port-forward, reverse-proxy or expose this service.
 Remote use requires a separate reviewed TLS, authentication, authorization,
 CSRF/session, tenancy, data entitlement and deployment design. No configuration
-flag turns this release into that system. Broker connectivity remains absent.
+flag turns this release into that system. The research queue never routes orders.
+[The separate account interface](operator-workstation.md) has its own controls.
 
-## Preserved dashboards and rollback
+## Interfaces and rollback
 
-Original package trees and entry points are unchanged. In the AlphaForge package,
-the validated macOS Streamlit launch profile is:
-
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-VECLIB_MAXIMUM_THREADS=1 .venv/bin/streamlit run apps/dashboard.py \
-  --server.address 127.0.0.1 --server.port 8501 --server.headless true \
-  --browser.gatherUsageStats false
-```
-
-An unrestricted macOS run crashed in Arrow's allocator; three independent
-browser sessions completed backtests with the bounded profile. That is a tested
-launch constraint, not a proven upstream fix. Original Signalattice console/API
-instructions remain under its package documentation. Rollback the additive root
-adapter without changing either source package or deleting any historical refs.
+Use [Nexus](nexus.md) for research and the Signalattice console for its
+read-only operations views. [The capability table](nexus-parity.md)
+identifies historical functions that have no current graphical view.
+To investigate a failing build, keep its private state intact and use a
+clean checkout of a reviewed revision with its matching recipes. Never
+point a previous version at current state or install from the original
+package locks as a workaround.

@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from foundry_build import replay_plot, replay_reference
+from foundry_build import archive_checks, replay_reference
 from signal_foundry.boundary import encode
 from signal_foundry.trading.local_data import load_plan
 from signal_foundry.trading.service import configuration
@@ -13,7 +13,7 @@ from tests.paper_helpers import ROOT
 
 
 def test_verified_examples_and_daily_costs(tmp_path):
-    sheet = replay_plot.BASE / "measurements.json"
+    sheet = (archive_checks.EVIDENCE / "rehearsal") / "measurements.json"
     record = json.loads(sheet.read_bytes())
     plans = [
         load_plan(ROOT / f"configs/minute-{name}.example.json")
@@ -36,7 +36,9 @@ def test_verified_examples_and_daily_costs(tmp_path):
     for path, plan in zip(
         ("intraday/measurements.json", "rehearsal/forecast.json"), plans, strict=True
     ):
-        forecasts = json.loads((replay_plot.BASE.parent / path).read_bytes())
+        forecasts = json.loads(
+            ((archive_checks.EVIDENCE / "rehearsal").parent / path).read_bytes()
+        )
         assert forecasts["plan"] == plan.identity
         assert forecasts["decision"] == "NO_GO"
         assert [r["symbol"] for r in forecasts["instruments"]] == list(plan.symbols)
@@ -44,20 +46,17 @@ def test_verified_examples_and_daily_costs(tmp_path):
             assert r["bars"] == 3720
             assert r["holdout"]["count"] == 210 and r["trades"] == 0
             assert r["holdout"]["zero_mae_bps"] < r["holdout"]["mae_bps"]
-    dest = tmp_path / "chart.png"
-    replay_plot.render(sheet, dest)
-    assert dest.stat().st_size > 30_000
-    with pytest.raises(FileExistsError):
-        replay_plot.render(sheet, dest)
+    assert archive_checks.replay(sheet) == record["results"]
+    assert (sheet.parent / "net-result.png").stat().st_size > 30_000
     changed = tmp_path / "other.json"
     record["results"][8]["budget_blocks"] = 1
     changed.write_bytes(encode(record))
     with pytest.raises(ValueError, match="caption"):
-        replay_plot.render(changed, dest)
+        archive_checks.replay(changed)
     record["results"][8]["net"] = 1
     changed.write_bytes(encode(record))
     with pytest.raises(ValueError, match="balance"):
-        replay_plot.render(changed, dest)
+        archive_checks.replay(changed)
 
 
 def test_independent_reference_checks_signed_costs_and_execution_time():

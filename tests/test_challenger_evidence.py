@@ -4,13 +4,11 @@ import json
 import sys
 from decimal import Decimal
 from itertools import combinations, product
-from pathlib import Path
 
 import pytest
-from PIL import Image
 
+from foundry_build import archive_checks
 from foundry_build import boosted_reference as trees
-from foundry_build import challenger_plots as plots
 from foundry_build.rolling_reference import perfect_timing
 from signal_foundry.contracts import ResearchRequest
 from tests.test_daily_leaderboard import memory
@@ -19,7 +17,7 @@ from tests.test_daily_reference import fixture
 
 def test_fixed_profiles_export_matching_assumptions_once(tmp_path, monkeypatch):
     out = tmp_path / "batch"
-    monkeypatch.setattr(sys, "argv", ["profiles", str(out), "--requests"])
+    monkeypatch.setattr(sys, "argv", ["profiles", str(out), "--archive-profiles"])
     trees.main()
     assert len(list(out.iterdir())) == 12
     for style in trees.STYLES:
@@ -80,7 +78,7 @@ def test_hindsight_matches_exhaustive_legal_trade_lists(fee):
 
 
 def read(name):
-    return json.loads((plots.BASE / f"{name}.json").read_bytes())
+    return json.loads((archive_checks.BASE / f"{name}.json").read_bytes())
 
 
 def test_released_aggregates_reconcile_fees_counts_and_caps():
@@ -126,20 +124,13 @@ def test_released_aggregates_reconcile_fees_counts_and_caps():
     assert one["start"] == two["start"] and one["end"] == two["end"]
 
 
-def test_aggregate_plot_export_refuses_wrong_context_or_overwrite(
-    tmp_path, monkeypatch
-):
-    out = tmp_path / "figures"
-    monkeypatch.setattr(sys, "argv", ["render", str(out)])
-    plots.main()
-    with pytest.raises(FileExistsError):
-        plots.main()
-    for name, render in (("boosted", plots.daily), ("rolling", plots.rolling)):
-        with Image.open(out / f"{name}.png") as im:
-            assert im.format == "PNG" and im.width > 1500 and im.height > 1000
-            im.verify()
-        wrong = Path(tmp_path) / f"{name}.json"
+def test_archived_comparisons_refuse_wrong_context(tmp_path):
+    for name, check in (
+        ("boosted", archive_checks.boosted),
+        ("rolling", archive_checks.rolling),
+    ):
+        check(archive_checks.BASE / f"{name}.json")
+        wrong = tmp_path / f"{name}.json"
         wrong.write_text(json.dumps(read(name) | {"historical_only": False}))
         with pytest.raises(ValueError, match="Wrong"):
-            render(wrong, out / "untrusted.png")
-        assert not (out / "untrusted.png").exists()
+            check(wrong)

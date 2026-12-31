@@ -3,28 +3,21 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import matplotlib.pyplot as plt
 import pytest
 from pydantic import ValidationError
 
-from foundry_build.policy_plot import BASE, DEMO, Example, export, render
+from foundry_build.policy_example import BASE, DEMO, Example, export
 from signal_foundry.trading.policy_lab.contracts import PolicyReport
 
 
-def test_illustration_is_synthetic_and_cannot_overwrite(tmp_path):
+def test_synthetic_example_preserves_every_result():
     source = BASE / "policy.json"
     data = Example.model_validate_json(source.read_bytes())
     assert len(data.rows) == 15
     assert max(data.hindsight) < 10
     for row in data.rows:
         assert row.gross - row.fees == pytest.approx(sum(row.net))
-    dest = tmp_path / "proof.png"
-    render(source, dest)
-    assert dest.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-    assert not plt.get_fignums()
-    with pytest.raises(FileExistsError):
-        render(source, dest)
-    assert not plt.get_fignums()
+    assert (BASE / "policy.png").read_bytes().startswith(b"\x89PNG")
     with pytest.raises(ValidationError):
         Example(rows=data.rows[:-1], hindsight=data.hindsight)
     with pytest.raises(ValidationError):

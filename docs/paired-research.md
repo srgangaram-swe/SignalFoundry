@@ -1,5 +1,9 @@
 # Which models earned enough to cover their costs?
 
+These are archived comparisons. We kept the model names, failed trials,
+dates and fees as measured. The daily table includes a retired model.
+Use the [worker guide](worker-compatibility.md) to identify a new result.
+
 **The trade size set a hard limit on the daily goal.** Five percent of a
 fresh \$500 account is \$25. We gave a hypothetical trader every future
 price on the same five-minute schedule. Across 19 stocks and four dates
@@ -274,83 +278,35 @@ or live adaptation is involved. A credible follow-up needs later dates
 kept away from model selection, point-in-time histories, quote-level costs
 and separate broker reconciliation. See the [capital review](operator-workstation.md#check-readiness).
 
-## Reproduce the comparisons
+## Check the archived comparisons
 
-Start from the [checkout guide](../README.md#verify-a-checkout). The
-following optional worker installation uses the AlphaForge lock. This
-comparison does not use LightGBM. We leave it out of the research worker
-while [dependency review](https://github.com/srgangaram-swe/SignalFoundry/issues/23)
-remains open. Locked audit jobs still check the full dependency set.
+Start from the [checkout guide](../README.md#verify-a-checkout). Stop the
+server before changing the worker environment. The optional ML extra
+installs XGBoost. Histogram boosting remains available as well.
 
 ```sh
-set -eu
-umask 077
-uv sync --project packages/alphaforge --locked --extra dev --extra data \
-  --extra ml --no-install-package lightgbm
-packages/alphaforge/.venv/bin/python -I -c 'import xgboost, catboost'
-uv run python -m foundry_build.challenger_plots var/paired-figures
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --extra ml
+workers/alphaforge/.venv/bin/python -I -c 'import xgboost'
+uv run --locked --extra dev pytest tests/test_challenger_evidence.py
 ```
 
-That last command needs only the public summaries and a fresh destination.
-For a daily rerun, point `BUNDLES` at a private directory containing the
-validated bundle identified by `source` in the daily JSON. With one writer
-per fresh state directory, run the following in a POSIX shell.
+These tests check the archived profiles, paired statistics and summary
+structure without training on the historical test dates. The original
+six-model daily design included CatBoost. Running the remaining models
+would change the comparison count. Preserve the published rows and
+denominator. A new study needs its own plan, dates and output directory.
 
-```sh
-set -eu
-umask 077
-: "${BUNDLES:?Set BUNDLES to the approved parent directory}"
-mkdir var/paired-daily
-uv run python -m foundry_build.boosted_reference var/paired-daily/inputs --requests
-for style in long_only_topk long_short
-do
-  for job in var/paired-daily/inputs/"$style"-*.json
-  do
-    key=$(basename "$job" .json)
-    uv run signal-foundry --bundles "$BUNDLES" --state "var/paired-daily/$style" \
-      run "$job" --key "paired-$key" > "var/paired-daily/$key.report"
-  done
-done
-uv run python -m foundry_build.boosted_reference var/paired-daily \
-  > var/paired-daily/summary.json
-```
+The minute exporter checks the recorded design and dates. Keep that test
+period closed. Use [a fresh study plan](intraday.md#run-on-your-own-data)
+and the [rolling model commands](operator-workstation.md#run-rolling-models)
+for new observations under the [provider license](https://firstratedata.com/about/license).
+Keep the symbol order, costs, available features, training dates and
+untouched evaluation dates with each study. Set the comparison count before
+viewing any scores. A new worker or a changed model list starts a new study.
 
-For minute data, [freeze one local plan per triple](intraday.md#run-on-your-own-data)
-and follow the [provider license](https://firstratedata.com/about/license).
-Use the directory names and symbol order from
-[GROUPS](../foundry_build/rolling_reference.py). Use a new directory under
-`var`. Each plan goes in `var/profiles/GROUP/study.json` with the three
-CSV files. The study hashes in the published evidence identify the exact
-profiles. Later sample downloads can differ. Never substitute another
-calendar and call it a reproduction.
-
-```sh
-set -eu
-umask 077
-mkdir var/paired-reports
-for name in active transfer original bankpair airpair chips producers
-do
-  file="var/profiles/$name/study.json"
-  state="var/paired-reports/$name"
-  uv run signal-foundry --state "$state" --minute-study "$file" study \
-    > "var/paired-reports/$name-study.json"
-  for ticker in $(jq -r '.symbols[]' "$file")
-  do
-    if [ "$ticker" = SPY ] && [ "$name" != original ]
-    then
-      continue
-    fi
-    uv run signal-foundry --state "$state" --minute-study "$file" \
-      rolling --symbol "$ticker" > "var/paired-reports/$ticker.json"
-  done
-done
-uv run python -m foundry_build.rolling_reference var/profiles var/paired-reports \
-  > var/paired-reports/summary.json
-```
-
-The second loop requires jq. The saved reports contain private observations.
-Only reviewed aggregates and images derived from those aggregates belong
-in the repository. The exporter recomputes the 3 × 3 matrices, future
+The saved reports contain private observations. Only reviewed aggregates
+and figures derived from those aggregates belong in the repository.
+The exporter recomputes the 3 × 3 matrices, future
 ranges and prior ranges from the original bars. It checks dates, software,
 exposure, fees and daily totals before combining symbols. The receiving
 service independently marks the cash ledger and verifies forecast labels.

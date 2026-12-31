@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from foundry_build.git import oid
+
 _CLEAN = "Build clean service image {} without cache"
 _LOAD = "  --load \\\n  .\n"
 # BuildKit 0.32 shares the image writer across both archive variants. The
@@ -21,7 +23,10 @@ docker image load --input "$archive"
 docker image inspect --format '{{.Id}}' "$@TAG@"
 docker run --rm --read-only --network none --cap-drop ALL \
   --security-opt no-new-privileges --pids-limit 32 --memory 256m --cpus 1 \
-  --entrypoint python "$@TAG@" -c 'import quant_platform.service.entrypoint'
+  --entrypoint python "$@TAG@" -c 'import quant_platform.service.entrypoint
+import sys
+if sys.version_info[:3] != (3, 13, 18):
+    raise SystemExit("service interpreter needs a new license review")'
 """
 )
 _BIND = r"""source_dir="$RUNNER_TEMP/service-source"
@@ -30,22 +35,22 @@ before=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768
 after=c6985e55aae222d206f5cd321bfe07cff9718b09
 digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985
 [[ "$(sha256sum < "$patch" | cut -d' ' -f1)" == "$digest" ]]
-[[ "$(git rev-parse HEAD)" == "$before" && ! -e "$source_dir" ]]
+release=@REVISION@
+tree=@TREE@
 export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
-git -c core.hooksPath=/dev/null clone --quiet --no-local --no-tags \
-  --single-branch . "$source_dir"
+[[ "$(git rev-parse HEAD)" == "$release" && ! -e "$source_dir" ]]
+git -c core.hooksPath=/dev/null -c protocol.file.allow=always \
+  clone --quiet --no-local --no-tags --single-branch . "$source_dir"
 cd "$source_dir"
-[[ "$(git rev-parse HEAD)" == "$before" ]]
 git remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git
-git -c core.hooksPath=/dev/null switch --quiet -c fix/verified-service
-git -c core.hooksPath=/dev/null -c user.name=srgangaram-swe \
-  -c user.email=204621581+srgangaram-swe@users.noreply.github.com \
-  am --committer-date-is-author-date --no-3way "$patch"
-[[ "$(git rev-parse HEAD)" == "$after" && "$(git rev-parse HEAD^)" == "$before" ]]
+git remote set-url --push origin disabled://offline
+git config protocol.allow never
+[[ "$(git rev-parse HEAD)" == "$release" && "$(git rev-parse HEAD^{tree})" == "$tree" ]]
+[[ "$(git rev-parse HEAD^)" == "$after" && "$(git rev-parse HEAD^^)" == "$before" ]]
 [[ -z "$(git status --porcelain --untracked-files=all)" ]]
-echo "Service source: $before + reviewed patch = $after"
+echo "Service source $before -> $after -> $release"
 echo "SERVICE_SOURCE=$source_dir" >> "$GITHUB_ENV"
-echo "SERVICE_REVISION=$after" >> "$GITHUB_ENV"
+echo "SERVICE_REVISION=$release" >> "$GITHUB_ENV"
 echo "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"
 """
 _SCAN = r"""[[ "$(git rev-parse HEAD)" == "$SERVICE_REVISION" ]]
@@ -301,12 +306,40 @@ def _scanner_inputs(steps: dict[str, Any]) -> None:
         step["run"] = script.replace(parent, mounts)
 
 
-def adapt_service(job: dict[str, Any], prefix: str) -> None:
+def _full_license_scan(application: str) -> str:
+    """Repeat the isolated scan with OS packages and interpreter files included."""
+    opening = "--pkg-types library \\\n  --license-full \\\n"
+    skipped = "".join(
+        f"  --skip-dirs /{name} \\\n"
+        for name in (
+            "bin",
+            "home",
+            "lib",
+            "lib64",
+            "root",
+            "run",
+            "sbin",
+            "tmp",
+            "usr",
+            "var",
+        )
+    )
+    report = '"$EVIDENCE_DIR/trivy-image-license.json"'
+    if application.count(opening + skipped) != 1 or application.count(report) != 1:
+        raise ValueError("unexpected application license scanner settings")
+    complete = application.replace(
+        opening + skipped, "--pkg-types os,library \\\n  --license-full \\\n"
+    )
+    if "--skip-dirs" in complete:
+        raise ValueError("the complete license scan must include every directory")
+    return complete.replace(report, '"$EVIDENCE_DIR/trivy-image-full-license.json"')
+
+
+def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) -> None:
     """Bind sources, build labels and scans to one reproducible service commit.
 
-    A package-local .git file points outside a container's mount namespace.
-    Build and scan a clean clone with the reviewed service patch applied.
-    The preserved tree and its own tests remain unchanged.
+    Build and scan the same clean, locally reconstructed worker. Check the
+    original import and the earlier reviewed service patch in its ancestry.
     """
     for step in job["steps"]:
         if step.get("uses", "").startswith("docker/setup-buildx-action@"):
@@ -319,7 +352,9 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     for step in steps.values():
         step["run"] = step["run"].replace("$GITHUB_SHA", "$SERVICE_REVISION")
     bind = steps["Establish deterministic build and secret-canary inputs"]
-    bind["run"] += _BIND
+    bind["run"] += _BIND.replace("@REVISION@", oid(revision)).replace(
+        "@TREE@", oid(tree)
+    )
     # Only the CAS initializer can create its root and integrity marker.
     # A pre-existing empty root is correctly treated as an interrupted store.
     runtime = steps["Exercise the exact default Compose service profile"]
@@ -344,6 +379,40 @@ def adapt_service(job: dict[str, Any], prefix: str) -> None:
     )
     _scanner_inputs(steps)
     _scanner_scratch(steps)
+    sbom = steps["Generate source- and image-bound SPDX 2.3 SBOM"]
+    catalogers = "--select-catalogers dpkg,python"
+    if sbom["run"].count(catalogers) != 1:
+        raise ValueError("unexpected service SBOM catalogers")
+    sbom["run"] = sbom["run"].replace(catalogers, "--select-catalogers dpkg,apk,python")
+    # Trivy reads /etc/os-release to identify the image. The library scan
+    # must carry the same OS identity as the image vulnerability scan.
+    licenses = steps[
+        "Scan the locked application dependency boundary for full licenses"
+    ]
+    exclusion = "  --skip-dirs /etc \\\n"
+    if licenses["run"].count(exclusion) != 1:
+        raise ValueError("unexpected service license scan scope")
+    licenses["run"] = licenses["run"].replace(exclusion, "")
+    job["steps"].insert(
+        job["steps"].index(verify),
+        {
+            **licenses,
+            "name": "Check the complete runtime license inventory",
+            "run": _full_license_scan(licenses["run"]),
+        },
+    )
+    # Keep the scoped application scan intact. The verifier compares both
+    # original reports against the same image, file digests and SPDX inventory.
+    license_arg = '  --image-license-scan "$EVIDENCE_DIR/trivy-image-license.json"'
+    if verify["run"].count(license_arg) != 1:
+        raise ValueError("unexpected license verification arguments")
+    verify["run"] = verify["run"].replace(
+        license_arg,
+        license_arg + " \\\n  --image-full-license-scan "
+        '"$EVIDENCE_DIR/trivy-image-full-license.json"'
+        " \\\n  --internal-license-review "
+        '"$GITHUB_WORKSPACE/provenance/service-image-licenses.json"',
+    )
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):
         raise ValueError("unexpected service scan root")
     scan["run"] = _SCAN + scan["run"].removeprefix("set -euo pipefail\n")

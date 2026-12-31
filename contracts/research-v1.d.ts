@@ -2154,10 +2154,11 @@ export interface components {
             unavailable: ("xgboost" | "catboost")[];
             /**
              * Version
-             * @default rolling-1
-             * @constant
+             * @enum {string}
              */
-            version: "rolling-1";
+            version: "rolling-1" | "rolling-2";
+            /** Worker */
+            worker?: string | null;
         };
         /**
          * RoundTrip

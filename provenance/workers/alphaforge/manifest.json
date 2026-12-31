@@ -1,0 +1,16 @@
+{
+  "inputs": {
+    "dependency-changes.json": "d8849b6c142876564922088dd7d543bed067dd8da224d12cc235974d3f75b075",
+    "pyproject.toml": "f83766d255697a27b3c5ff0f4e88d37653505668c6e7a5c5be36c144d5ae601c",
+    "source.patch": "b5edfdd375b8e89516f0353ee9c5b02196948b36f1f2266bb5db446fb42ba419",
+    "uv.lock": "2cbe9f4a8a71b7b09c7ce9fad0b0dea750434832a735ff326f6c58a63e544ee5"
+  },
+  "original": "e3548cc4d08f32e08a706ccad28c5b0706c737f2",
+  "original_tree": "c26a439be174c2583a49c8c688c95088871c93dc",
+  "parent": "e3548cc4d08f32e08a706ccad28c5b0706c737f2",
+  "revision": "0f9a753dfb6201c27d9b51721750368ee93dcebb",
+  "runtime": "6a29c516ff4fea68c41d06263450bdd5e7c73164fdabff7b9ccede6667c1dc19",
+  "schema": 1,
+  "source": "alphaforge",
+  "tree": "7de6d30839581aca50d120fae6f455de95239a89"
+}

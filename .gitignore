@@ -16,3 +16,4 @@ playwright-report/
 test-results/
 coverage/
 packages/*/.git
+/workers/

@@ -35,12 +35,13 @@ distribution tests remain unchanged. A separate clone fetched from GitHub also
 passed full object/ref/ancestry verification and independently created both offline
 package contexts, without using the original checkouts or preservation backups.
 
-The original source workflow pins, test commands, coverage floors and required-job
-sets remain enforced by generated root workflows. The initial assembly tracked
+The [control inventory](worker-compatibility.md#control-inventory) covers
+the transition to worker builds and the cases tied to retired features.
+The initial assembly tracked
 [source #67](https://github.com/srgangaram-swe/Signalattice/issues/67) separately.
 The [current procedure](qualification.md) also requires the service-image job.
 
-## Reproducible visual evidence
+## Archived figure and current source counts
 
 The [summary](evidence/assembly/summary.json) binds the exact assembly manifest.
 The [artifact manifest](evidence/assembly/manifest.json) binds summary and PNG bytes.
@@ -54,7 +55,8 @@ uv run python -m foundry_build.evidence --output /new/empty/assembly-evidence
 ```
 
 The parent must exist and the destination must not. Fixed inputs reproduce the
-same summary and PNG bytes. Tests cover tampering, duplicate JSON keys, unsafe
+same summary. The current exporter writes JSON and a hash manifest. Keep
+the historical PNG with its original manifest. Tests cover tampering, duplicate JSON keys, unsafe
 files, byte/time limits, exact rights-resolution scope, missing ancestry, ref/object
 corruption, stale/foreign package Git contexts and staged publication failures.
 

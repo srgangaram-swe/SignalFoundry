@@ -8,7 +8,6 @@ import pytest
 from pydantic import ValidationError
 
 from foundry_build.policy_bound import _summary, measure
-from foundry_build.policy_distribution import render
 from foundry_build.policy_fixture import make_fixture
 from foundry_build.policy_reference import (
     checked,
@@ -85,14 +84,8 @@ def test_summaries_are_priced_by_day_and_validate_the_study(tmp_path):
     assert report.events is None and report.scored is None
     assert report.hindsight == (0.0, 0.0)
     assert report.zero_mae == 0
-    path = tmp_path / "ceilings.png"
-    render([report], path)
-    assert path.read_bytes().startswith(b"\x89PNG")
-    with pytest.raises(FileExistsError):
-        render([report], path)
     with pytest.raises(ValueError, match="Mixed"):
-        render([report, report], tmp_path / "bad.png")
-    assert not (tmp_path / "bad.png").exists()
+        summarize([report, report])
     stats = summarize([report])
     assert stats["days"] == 2 and stats["symbols"] == 5
     assert stats["errors"]["models"][0]["rank"] is None
@@ -139,7 +132,7 @@ def test_forecast_coverage_preserves_unpriced_labels(tmp_path):
     bars[-1, 2, 22, :] = np.nan
     report = engine.evaluate("a" * 64, plan, bars, (), WORKER)
     assert report.hindsight == (None,)
-    render([report], tmp_path / "partial.png")
+    assert summarize([report])["days"] == 1
     assert report.scores[0].rows == 44
     assert report.zero_mae == pytest.approx(mean([0] * 43 + [1000]))
     assert all(t.totals is not None for t in report.trials)

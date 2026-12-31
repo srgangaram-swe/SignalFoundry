@@ -8,7 +8,7 @@ version = "0.3.0"
 description = "Local-first quantitative research control plane and provenance tooling"
 requires-python = ">=3.12"
 authors = [{name = "srgangaram-swe"}]
-dependencies = ["fastapi==0.141.1", "pydantic==2.13.4", "uvicorn==0.52.1", "psutil>=7,<8"]
+dependencies = ["fastapi==0.141.1", "pydantic==2.13.4", "uvicorn==0.52.1", "psutil>=7,<8", "numpy==2.5.3"]
 
 [project.scripts]
 signal-foundry = "signal_foundry.cli:main"
@@ -22,7 +22,7 @@ dev = [
   "mypy>=2,<3",
   "PyYAML>=6,<7",
   "types-PyYAML>=6,<7",
-  "seaborn>=0.13.2,<0.14",
+  "pandas==3.0.5",
   "pip-audit>=2.10.1,<3",
   "pip>=26.2,<27",
   "httpx2==2.12.0",
@@ -51,10 +51,6 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-
-[[tool.mypy.overrides]]
-module = ["seaborn"]
-ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Independently locked source packages are deliberately not root dependencies.

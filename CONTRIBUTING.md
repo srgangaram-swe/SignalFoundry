@@ -12,20 +12,25 @@ historical authors, timestamps and signed objects are preserved, not rewritten t
 change a contributor display. GitHub may use its standard web-flow committer for
 server-generated merges.
 
-Keep source namespaces and environments independent. Run commands inside each
-package only after `python -m foundry_build.context <source>`. Git metadata there is
-a compatibility view of original history; commit new work only from the root.
-Do not change preserved package trees as incidental cleanup. Such changes require
-a separately reviewed compatibility/provenance design and its own evidence.
+Leave the original source trees and tags intact. Use the
+[worker recipes](docs/worker-compatibility.md) for supported code, locks
+and test changes. Review the source diff, dependency changes, test
+inventory and expected tree together. Each worker has its own interpreter.
+A local worker commit identifies a build inside that checkout. It has no
+remote release status.
 
-Run these checks at the root.
+Run these checks at the root. Start with the installed command in an
+isolated environment. The command imports NumPy at startup, and a
+development install can hide missing runtime dependencies.
 
 ```bash
-uv sync --locked --extra dev
-uv sync --project packages/alphaforge --locked --extra dev --extra data --compile-bytecode
-uv sync --project packages/signalattice --locked --extra dev --compile-bytecode
-uv run python -m foundry_build.context alphaforge
-uv run python -m foundry_build.context signalattice
+uv run --locked --isolated --no-dev --no-editable signal-foundry --help
+uv sync --python 3.13 --locked --extra dev
+uv run --locked --extra dev python -m foundry_build.assembly verify
+uv run --locked --extra dev python -m foundry_build.workers alphaforge
+uv run --locked --extra dev python -m foundry_build.workers signalattice
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --compile-bytecode
+uv sync --project workers/signalattice --python 3.13 --locked --extra dev --compile-bytecode
 uv run black --check foundry_build signal_foundry tests
 uv run ruff check foundry_build signal_foundry tests
 uv run mypy foundry_build signal_foundry
@@ -40,22 +45,18 @@ uv run python -m foundry_build.workflows --check
 uv run python -m foundry_build.assembly verify
 ```
 
-The root workflow generator retains source test commands, coverage thresholds,
-action pins and minimum permissions. Its reviewed adaptations are package working
-directories, Git compatibility contexts, locked environment bootstrap, prefixed
-cache/artifact paths and explicit timeouts. Source release publication is not
-activated here; the source release dry-run gate remains mandatory.
-
-The [service verification procedure](docs/qualification.md) also builds
-a separate, digest-pinned revision in temporary storage. Review changes
-to the parent, patch, tests and measurements together. Do not apply a
-service patch to either archived package. Run both the runtime and full
-development dependency audits. Passing one does not replace the other.
+The root workflow generator starts with the original jobs. Review its
+changes against the [control inventory](docs/worker-compatibility.md#control-inventory). Keep both
+dependency reviews, the browser tests, the dry run, the independent audits
+and the image checks. The workflow never publishes the worker images.
+[Service verification](docs/qualification.md) uses the same reconstructed
+Signalattice revision as the other jobs. Keep the original patch and the
+subsequent worker changes separately reviewable.
 
 Research integration tests instrument the real isolated package workers when
 `FOUNDRY_TEST_COVERAGE=1`; this is a test-only boundary, not a runtime feature or
 inherited provider environment. There is no skipped stand-in for these tests.
-The two source locks remain independent, including their pandas major versions.
+Resolve the two worker locks independently.
 Optional source model backends are catalogued as unavailable until explicitly
 installed through their own locked extras. Root typing treats these independently
 installed packages as external dependencies; typed wire validation and actual

@@ -88,6 +88,7 @@ export const sample: RollingReport = {
   artifact: study.artifact,
   build: "a".repeat(64),
   version: "rolling-1",
+  worker: null,
   environment: "offline-walk-forward",
   live_authorized: false,
   seed: 42,

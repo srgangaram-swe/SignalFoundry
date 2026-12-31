@@ -23,7 +23,7 @@ np.savez(sys.argv[2],**data)
 
 def compare(root: Path) -> float:
     """Reference only. Run the installed, locked worker on deterministic arrays."""
-    python = root / "packages/signalattice/.venv/bin/python"
+    python = root / "workers/signalattice/.venv/bin/python"
     bars = np.arange(512)
     x = np.random.default_rng(17).normal(size=len(bars)) + np.sin(2 * np.pi * bars / 16)
     x[:80] = 0

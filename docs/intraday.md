@@ -188,11 +188,9 @@ uv run python -m foundry_build.minute_reference \
 diff -u docs/evidence/intraday/measurements.json "$out/measurements.json"
 ```
 
-To redraw the [figure](../foundry_build/minute_plot.py) without private data,
-run `uv run python -m foundry_build.minute_plot var/forecast-errors.png`
-with a fresh destination. The reference run used macOS 15.5 on arm64,
-Python 3.13.11, NumPy 2.5.3, pandas 3.0.5 and Seaborn 0.13.2. Small
-floating-point or font differences can occur on another platform.
+The archived figure summarizes the checked measurements. The original
+run used macOS 15.5 on arm64, Python 3.13.11, NumPy 2.5.3 and pandas 3.0.5.
+Inspect any difference in the inputs and numbers before comparing builds.
 
 The [decision record](adr/0004-minute-research.md) covers storage, complexity
 and rollback. To use the same calculation with a dedicated paper feed, see

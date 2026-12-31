@@ -69,6 +69,15 @@ it("guards source identity, time order, deal math and coverage of both feature s
     new AbortController().signal,
   );
   expect(ok).toEqual(sample);
+  const current = {
+    ...sample,
+    version: "rolling-2" as const,
+    worker: "a".repeat(64),
+    unavailable: ["xgboost"] as const,
+  };
+  expect(
+    await clientFor(current).rolling(selection, new AbortController().signal),
+  ).toEqual(current);
   const [one, ...rest] = sample.experiments;
   const point = sample.points[0],
     block = sample.blocks[0];
@@ -76,6 +85,10 @@ it("guards source identity, time order, deal math and coverage of both feature s
   const trade = one.path.deals[0];
   if (!trade) throw Error("missing fill");
   for (const change of [
+    { version: "rolling-2" },
+    { ...current, unavailable: ["catboost"] },
+    { ...current, unavailable: ["xgboost", "xgboost"] },
+    { worker: "a".repeat(64) },
     { symbol: "BAD" },
     { artifact: "e".repeat(64) },
     { live_authorized: true },
@@ -229,7 +242,9 @@ it("offers the predeclared settings for each daily booster", async () => {
     { name: "n_estimators", value: 24 },
   ]);
   expect(comparisonSettings("gradient_boosting")[0]?.name).toBe("max_iter");
-  expect(comparisonSettings("catboost")[0]?.name).toBe("n_estimators");
+  expect(titleFor("catboost")).toBe("CatBoost");
+  expect(comparisonSettings("catboost")).toEqual([]);
+  expect(comparisonSettings("xgboost")[0]?.name).toBe("n_estimators");
   expect(comparisonSettings("ridge")).toEqual([]);
   expect(titleFor("other_rule")).toBe("other rule");
   const api = new ResearchClient(

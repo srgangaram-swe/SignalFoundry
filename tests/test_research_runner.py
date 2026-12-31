@@ -18,6 +18,9 @@ from tests.research_helpers import FakeRunner, evidence
 @pytest.fixture
 def runner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Runner:
     monkeypatch.setattr(module, "code_identity", lambda _: "a" * 64)
+    monkeypatch.setattr(module, "package_identity", lambda *_: "b" * 64)
+    for source in ("alphaforge", "signalattice"):
+        (tmp_path / "workers" / source / ".venv/bin").mkdir(parents=True)
     return Runner(tmp_path, tmp_path / "state")
 
 

@@ -25,7 +25,7 @@ umask 077
 mkdir -p var
 D=$(mktemp -d "$PWD/var/studies.XXXXXXXX")
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-uv sync --project packages/alphaforge --locked --extra dev --extra data --extra ml
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --extra ml
 for name in opening technical pace; do
   uv run --locked python -m foundry_build.policy_fixture "$D/$name" "--$name" --test-days 5 --xgboost
   verb=policies
@@ -68,18 +68,17 @@ in the same shell to inspect **Opening trades** after **Run comparison**.
 uv run --locked signal-foundry --state "$D/state" --policy-plan "$D/opening/study.json" serve --nexus
 ```
 
-Stop it again before continuing. To rebuild all three charts in the new directory,
-run the following commands once. The exporter checks the three fixed plans,
-the fixture source, the worker identities and each report. It refuses
-historical panels. The renderer preserves existing files.
+Stop the server. Export the three synthetic examples into a fresh file.
+The exporter checks the plans, worker identities and reports. It refuses
+historical panels.
 
 ```bash
 uv run --locked --extra dev python -m foundry_build.study_examples "$D" "$D/studies.json"
-MPLBACKEND=Agg uv run --locked --extra dev python -m foundry_build.study_charts "$D/studies.json" "$D"
 cmp "$D/studies.json" docs/evidence/workstation/studies.json
 ```
 
-Inspect any difference before comparing outputs across machines. The
+A new worker changes the recorded identity. Inspect any difference in the
+inputs, measurements and toolchain before comparing runs. The
 [reference environment](policy-lab.md#run-the-example) uses CPU XGBoost
 3.3.0, Python 3.13.11, NumPy 2.5.1 in the worker and seed 17. The charts
 show a software check on invented paths. Five dates cannot establish a

@@ -31,6 +31,7 @@ def test_archive_identity_and_full_verification() -> None:
         assert '--file "$SERVICE_RECIPE"' in step
         assert step.count(f"$SERVICE_IMAGE_{suffix}") == 3
         assert "import quant_platform.service.entrypoint" in step
+        assert "sys.version_info[:3] != (3, 13, 18)" in step
     combined = "\n".join(scripts.values())
     assert "foundry_build/check_service.sh" in combined
     assert "$GITHUB_SHA" not in combined
@@ -126,9 +127,11 @@ def test_scan_counts_are_diagnostic_and_never_log_report_text(
     }
     (tmp_path / "trivy-image.json").symlink_to(report)
     (tmp_path / "trivy-image-license.json").write_text(private)
+    (tmp_path / "trivy-image-full-license.json").write_bytes(report.read_bytes())
     scan_totals.describe(tmp_path)
     captured = capsys.readouterr()
     assert captured.out.count("unavailable") == 2
+    assert "Scan counts for image-full-license" in captured.out
     assert private not in captured.out and captured.err == ""
     for invalid in (
         {},
@@ -153,7 +156,28 @@ def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
         in export
     )
     scans = [s for s in scripts if "$SCAN_ROOT" in s]
-    assert len(scans) == 4
+    assert len(scans) == 5
+    assert "--select-catalogers dpkg,apk,python" in scans[0]
+    assert "--pkg-types library" in scans[3] and "--license-full" in scans[3]
+    assert "--skip-dirs /etc" not in scans[3]
+    assert "--skip-dirs /opt" not in scans[3]
+    assert "--skip-dirs /" not in scans[2]
+    assert "--skip-dirs /usr" in scans[3]
+    assert "--skip-dirs" not in scans[4]
+    assert "--pkg-types os,library" in scans[4]
+    assert "--license-full" in scans[4]
+    for command in scans[3:]:
+        assert "--severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL" in command
+        assert "--show-suppressed" in command and "--offline-scan" in command
+    verify = next(s for s in scripts if "verify_service_container.py scans" in s)
+    assert (
+        "--image-full-license-scan "
+        '"$EVIDENCE_DIR/trivy-image-full-license.json"' in verify
+    )
+    assert (
+        "--internal-license-review "
+        '"$GITHUB_WORKSPACE/provenance/service-image-licenses.json"' in verify
+    )
     assert "--memory 2048m --env GOMEMLIMIT=704MiB" in scans[0]
     assert "--tmpfs /tmp:rw,noexec,nosuid,nodev,size=1409286144," in scans[0]
     fetch = next(s for s in scripts if "--download-db-only" in s)
@@ -187,6 +211,9 @@ def test_nonroot_scanners_receive_only_required_readonly_files() -> None:
         "--user 65532:65532",
         "/scan/empty.trivyignore",
         "--memory 768m",
+        "--pkg-types library",
+        "--skip-dirs /usr",
+        "--image-license-scan",
     ],
 )
 def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
@@ -200,7 +227,7 @@ def test_unreviewed_recipe_or_mount_changes_fail(token: str) -> None:
                 token if token != "/workspace:ro" else "$GITHUB_WORKSPACE", replacement
             )
     with pytest.raises(ValueError, match="unexpected"):
-        adapt_service(job, "packages/signalattice")
+        adapt_service(job, "workers/signalattice", "d" * 40, "1" * 40)
 
 
 def test_recipe_delta_and_both_service_fixes_are_pinned(
@@ -252,23 +279,20 @@ def test_recipe_delta_and_both_service_fixes_are_pinned(
     assert denied.returncode != 0 and b"patch does not apply" in denied.stderr
 
 
-def test_service_measurements_are_current_and_plot_is_repeatable(
+def test_archived_service_measurement_and_image_are_pinned(
     tmp_path: Path,
 ) -> None:
-    from foundry_build.service_plot import REFERENCE, render
+    from foundry_build.archive_checks import EVIDENCE, service
 
-    source = REFERENCE / "service.json"
-    a, b = tmp_path / "a.png", tmp_path / "b.png"
-    render(source, a)
-    render(source, b)
-    assert a.read_bytes() == b.read_bytes() and a.stat().st_size > 20_000
-    with pytest.raises(FileExistsError):
-        render(source, a)
+    reference = EVIDENCE / "qualification"
+    source = reference / "service.json"
+    assert len(service(source)) == 7
+    assert (reference / "service.png").stat().st_size > 20_000
     stale = tmp_path / "changed.json"
     stale.write_bytes(source.read_bytes() + b" ")
     with pytest.raises(ValueError, match="measurement"):
-        render(stale, b)
-    actual = hashlib.sha256((REFERENCE / "service.png").read_bytes()).hexdigest()
+        service(stale)
+    actual = hashlib.sha256((reference / "service.png").read_bytes()).hexdigest()
     assert actual in (ROOT / "docs/qualification.md").read_text()
     subprocess.run(
         ["bash", "-n", ROOT / "foundry_build/check_service.sh"], check=True, timeout=5

@@ -236,15 +236,37 @@ def _opportunity(records: Reports) -> dict[str, Any]:
     )
 
 
+def study_identity(records: Reports) -> dict[str, Any]:
+    """Check all groups together, even those without a symbol in common."""
+    if not records:
+        raise ValueError("Missing study reports")
+    first = records[0]
+    if any(
+        r.version != first.version
+        or r.worker != first.worker
+        or r.build != first.build
+        or r.backends != first.backends
+        or r.unavailable != first.unavailable
+        for r in records
+    ):
+        raise ValueError("Mixed worker or model inventory across study groups")
+    if first.version == "rolling-1":
+        return {"schema": "paired-forecasts-1", "backends": first.backends}
+    return {
+        "schema": "paired-forecasts-2",
+        "report_version": first.version,
+        "build": first.build,
+        "worker": first.worker,
+        "backends": first.backends,
+    }
+
+
 def cohort(records: Reports) -> dict[str, Any]:
     if not records or len({r.symbol for r in records}) != len(records):
         raise ValueError("Expected distinct focal symbols")
+    study_identity(records)
     if any(
-        r.times != records[0].times
-        or r.build != records[0].build
-        or r.backends != records[0].backends
-        or r.fee_bps != 10
-        or r.starting_equity != 500
+        r.times != records[0].times or r.fee_bps != 10 or r.starting_equity != 500
         for r in records
     ):
         raise ValueError("Mixed calendars, costs, software or starting equity")
@@ -308,19 +330,12 @@ def summarize(root: Path, replays: Path) -> dict[str, Any]:
         k: tuple(r for name in v for r in records[name]) for k, v in SECTIONS.items()
     }
     groups["new_names"] = groups["market_pairs"] + groups["industries"]
-    reference = records["active"][0]
-    if any(
-        r.build != reference.build or r.backends != reference.backends
-        for batch in records.values()
-        for r in batch
-    ):
-        raise ValueError("Recompute all groups under the same build")
+    identity = study_identity(tuple(r for batch in records.values() for r in batch))
     return dict(
-        schema="paired-forecasts-1",
+        **identity,
         dates=list(DATES),
         study_hashes=manifest,
         historical_only=True,
-        backends=reference.backends,
         seed=42,
         fee_bps_per_side=10,
         cohorts={name: cohort(batch) for name, batch in groups.items()},

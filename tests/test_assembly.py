@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import csv
 import hashlib
 import json
 import os
@@ -328,11 +329,31 @@ def test_nexus_prepares_both_locked_workers_before_browser_tests() -> None:
     commands = [step.get("run", "") for step in steps]
     setup = commands[: commands.index("npm run e2e")]
     assert [cmd for cmd in setup if cmd.startswith("uv sync --project ")] == [
-        "uv sync --project packages/alphaforge --locked --extra dev "
-        "--extra data --compile-bytecode",
-        "uv sync --project packages/signalattice --locked --extra dev "
+        "uv sync --project workers/alphaforge --locked --extra dev "
+        "--extra data --extra ml --compile-bytecode",
+        "uv sync --project workers/signalattice --locked --extra dev "
         "--compile-bytecode",
     ]
+
+
+def test_job_inventory_lists_each_job_and_its_generated_step_count() -> None:
+    jobs = generate(ROOT)["jobs"]
+    with (ROOT / "docs/worker-jobs.csv").open(encoding="utf-8", newline="") as raw:
+        rows = list(csv.DictReader(raw))
+    assert len(rows) == len(jobs)
+    assert {row["job"]: int(row["new_steps"]) for row in rows} == {
+        name: len(job["steps"]) for name, job in jobs.items()
+    }
+
+
+def test_integration_checks_the_installed_cli_without_development_packages() -> None:
+    steps = generate(ROOT)["jobs"]["integration"]["steps"]
+    smoke = "uv run --locked --isolated --no-dev --no-editable signal-foundry --help"
+    commands = [step.get("run") for step in steps]
+    assert commands.count(smoke) == 1
+    assert commands.index(smoke) < commands.index("uv sync --locked --extra dev")
+    step = steps[commands.index(smoke)]
+    assert set(step) == {"name", "run"}
 
 
 def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
@@ -434,7 +455,7 @@ def test_job_relocation_does_not_mutate_original() -> None:
     relocated = relocate("alphaforge", original)
     assert original == saved
     assert relocated["steps"] == original["steps"]
-    assert relocated["defaults"]["run"]["working-directory"] == "packages/alphaforge"
+    assert relocated["defaults"]["run"]["working-directory"] == "workers/alphaforge"
 
 
 @pytest.mark.parametrize("distribution", ["wheel", "sdist", "service-wheel"])

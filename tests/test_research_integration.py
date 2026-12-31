@@ -129,7 +129,7 @@ def test_real_unavailable_model_never_executes(runner: Runner, model: str) -> No
 def publish_bundle(parent: Path, *, constant_volume: bool = False) -> str:
     exported = subprocess.run(
         [
-            str(ROOT / "packages/signalattice/.venv/bin/python"),
+            str(ROOT / "workers/signalattice/.venv/bin/python"),
             "-I",
             str(ROOT / "tests/fixtures/publish_bundle.py"),
             str(parent),

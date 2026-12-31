@@ -92,8 +92,9 @@ model target controls, so its risk can differ. Older jobs can lack this series.
 The gap to holding uses percentage points over the entire period. The
 [2% and 5% columns](#check-each-trading-day) count individual sessions.
 
-The [optional worker setup](paired-research.md#reproduce-the-comparisons)
-adds XGBoost and CatBoost. Select one in **Daily backtests**. The study
+The [optional worker setup](paired-research.md#check-the-archived-comparisons)
+adds XGBoost. Histogram boosting also remains available. Check the catalog
+in **Daily backtests** before selecting a model. The study
 presets use 48 rounds for boosting and 24 trees for the forest models.
 Review the parameters and the portfolio rule in the draft before running.
 Use separate state directories to compare more than eight completed jobs.

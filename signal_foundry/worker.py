@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from signal_foundry.boundary import MAX_REQUEST_BYTES, FoundryError, decode, encode
 from signal_foundry.contracts import ResearchRequest
+from signal_foundry.worker_build import verify_environment
 
 
 def limits() -> None:
@@ -102,9 +103,9 @@ def main() -> int:
         # Reserve stdout exclusively for the typed envelope; stderr remains
         # inside the same combined byte/time bounds, never an API response.
         with redirect_stdout(sys.stderr):
-            result = dispatch(
-                sys.argv[1], sys.argv[2], payload, Path(__file__).resolve().parents[1]
-            )
+            root = Path(__file__).resolve().parents[1]
+            verify_environment(root, sys.argv[1])
+            result = dispatch(sys.argv[1], sys.argv[2], payload, root)
         response = {"result": result}
     except FoundryError as exc:
         response = {

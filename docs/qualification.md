@@ -20,39 +20,53 @@ before moving to another macOS version.
 
 ## Which source runs?
 
-The [reviewed service patch](../foundry_build/signalattice-service.patch)
-applies only in an independent local clone. CI checks its SHA-256, the
-preserved parent `c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768`, the derived
-commit `c6985e55aae222d206f5cd321bfe07cff9718b09` and a clean checkout.
-That second ID identifies a reproducible build input. It exists locally in
-the runner. Neither imported repository acquires a commit. To inspect the
-delta after [setting up the source contexts](../CONTRIBUTING.md), use
+Signalattice jobs use the [verified worker](worker-compatibility.md).
+The [first patch](../foundry_build/signalattice-service.patch) takes the
+original `c5b3d2ec` to `c6985e55`. The
+[worker recipe](../provenance/workers/signalattice/manifest.json) then
+pins the final source, tree and lockfiles. Both are local build steps.
+Neither writes a change to the imported tree or to an upstream branch.
+From a [full checkout](../README.md#verify-a-checkout), inspect both
+changes before checking the final Dockerfile.
 
 ```bash
-dest=$(mktemp -d)
-git clone --quiet --no-local --no-tags --single-branch \
-  packages/signalattice "$dest/service"
-git -C "$dest/service" apply --check \
-  "$PWD/foundry_build/signalattice-service.patch"
-git -C "$dest/service" apply "$PWD/foundry_build/signalattice-service.patch"
-git -C "$dest/service" diff --check
-git -C "$dest/service" diff
+uv run --locked --extra dev python -m foundry_build.workers signalattice
+git -C workers/signalattice log -3 --format='%H %T'
+git -C workers/signalattice diff HEAD~2 HEAD~1 --stat
+git -C workers/signalattice diff HEAD~1 HEAD --stat
+git -C workers/signalattice diff HEAD~2 HEAD -- Dockerfile
 ```
 
-The builder and runtime use the same [Python 3.13.18 Bookworm base](https://hub.docker.com/_/python).
-On December 28 the 3.13 and 3.13.18 slim Bookworm tags resolved to the same
-manifest. The recipe pins that digest. Recheck both tags and run the complete
-scan on each update. A newer image can still have unfixed dependencies.
+The CLI and scientific tests use the pinned [Python](https://hub.docker.com/_/python)
+3.13 slim Bookworm image. The service uses the pinned 3.13 Alpine 3.25
+image on Linux amd64 for both its builder and its runtime. The build verifies
+the downloaded APK digests and package signatures, then updates the runtime
+without network access. It pins both musl packages to 1.2.6-r9, the revision
+[Alpine lists for OVE-20261229-0001](https://raw.githubusercontent.com/alpinelinux/aports/f38c79623bcab99467ca6e99bc76a85f6bdd0ba7/main/musl/APKBUILD).
+Replacing Python's temporary dependency group with its shared library
+requirements must leave every concrete package and version intact.
 
-The patch grants directory search permission to UID 10001. Source files stay
+The builder removes pip and the copy bundled with ensurepip before the first
+runtime layer. Deleting them later would leave installer files in the image
+archive. The runtime retains the Alpine inventory and licenses. The wheel and
+ABI checks cover the native Pydantic module and its bundled runtime.
+
+The first patch grants directory search permission to UID 10001. Source files stay
 read-only. It translates SQLite lock errors during the initial metadata query
 to the same bounded busy error used during reads. On a normal foreground
 SIGTERM, Uvicorn finishes draining and the socket owner removes its own socket.
 Startup interruption, a forced exit and unexpected exceptions remain failures.
 
 Two clean BuildKit builds export Docker-compatible archives with OCI layers
-and normalized timestamps. Docker loads those archives. The original verifier
-compares both actual image IDs, metadata, history, filesystem and inventory.
+and normalized timestamps. Docker loads those archives. The verifier compares
+both builds, their loaded identities, history, file trees and inventories.
+A classic store uses the config digest. For a containerd store, the verifier
+also reads the saved OCI index and manifest, follows the single expected
+platform to its exact config and checks compressed and uncompressed layers.
+If Docker or the index supplies a platform, it must agree with the Linux
+amd64 image. Missing optional annotations leave the config check in force.
+The verifier rejects duplicate JSON keys and nonfinite numbers before it
+reads a finding, even in fields the final summary omits.
 Both images must import the entry point as the service user with networking
 disabled. The CLI, test runner, service, canary checks, SPDX and scans all use
 the same derived revision. Scanning includes fixed, unfixed and suppressed
@@ -95,27 +109,22 @@ few observations. The saturation row shows ordinary admission pressure.
 The separate locked-database test deliberately forces admitted reads to
 time out. Neither test accesses a broker or measures market execution.
 
-[The original benchmark](../packages/signalattice/scripts/benchmark_service_operability.py)
-records the source closure, software, seed, warmups, timing distribution,
-responses, resource use and injected faults. The archived September record
-belongs to the original tree. Its digest correctly fails against changed
-service code. [The test adapter](../foundry_build/check_service.sh) stages
-the derived Git archive in a fresh directory and supplies the December JSON,
-plot and this page at the three fixture paths hardcoded in the source tests.
-The test files and assertions stay byte-for-byte identical. The original
-package workflow continues to check the September record against its own
-source. Neither checkout is modified by the adapter.
+The September benchmark and [December measurement](evidence/qualification/service.json)
+belong to earlier inputs. [The service tests](../foundry_build/check_service.sh)
+run on a clean archive of the current worker. They validate the December
+aggregate separately. Keep each reference with its original provenance.
+No archived latency or footprint measurement describes this Linux image.
 
-Run the following after preparing the temporary service copy above.
+To collect new local service timings, use a fresh output directory. The
+benchmark uses synthetic data. Record the worker revision, machine, toolchain
+and resolved dependencies with the output.
 
 ```bash
-(cd "$dest/service" && uv run --locked --extra dev python \
+dest=$(mktemp -d)
+(cd workers/signalattice && uv run --locked --extra dev python \
   scripts/benchmark_service_operability.py --output "$dest/new-measurement.json")
-uv run python -m foundry_build.service_plot "$dest/december-reference.png"
 ```
 
-The first command gathers fresh evidence. The second redraws the published
-[Seaborn figure](../foundry_build/service_plot.py). Timings vary across runs.
 The public service-operability plot SHA-256: `d348294ec226ba56ea7cd1698d7ff2d9644e49d2374a6d14b192e5a5a077c40c`.
 
 ## Dependency review on December 28, 2026
@@ -148,20 +157,16 @@ can appear in several environments. Do not add these counts together.
 
 The last row covers Python packages only. The container includes operating
 system packages and a Python interpreter. Check the image scan separately.
-Neither the trial locks nor the updated worker environments ship in this PR.
-The [worker migration](https://github.com/srgangaram-swe/SignalFoundry/issues/23)
-needs a compatibility review before either worker changes.
-
-For example, reproduce the first two imported rows from a prepared checkout.
-The source contexts, lockfiles and extras define the inputs. The advisory
-database can change after the measurement date. Run each audit independently
-so a failure in one cannot hide the other.
+This table records the earlier trial. It predates the current workers.
+To audit the supported versions, run each command independently after
+[building both workers](../README.md#verify-a-checkout). Inspect every
+profile used in CI, including the service runtime and development extras.
 
 ```bash
 work=$(mktemp -d)
-uv export --project packages/alphaforge --locked --no-dev --no-emit-project \
+uv export --project workers/alphaforge --locked --no-dev --no-emit-project \
   --extra data --extra ml --output-file "$work/alpha.txt" >/dev/null
-uv export --project packages/signalattice --locked --no-dev --no-emit-project \
+uv export --project workers/signalattice --locked --no-dev --no-emit-project \
   --extra service --extra mlflow --output-file "$work/lattice.txt" >/dev/null
 uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off \
   --requirement "$work/alpha.txt"
@@ -169,12 +174,13 @@ uv run pip-audit --strict --require-hashes --disable-pip --progress-spinner=off 
   --requirement "$work/lattice.txt"
 ```
 
-Upgrading AlphaForge's optional app changed its dependency graph. Its
-historical test permits only a pip change against that baseline. The test
-rejected the new lock. Changing Signalattice's lock correctly invalidated
-its historical service benchmark. Remeasuring the synthetic workload in a
-fresh copy restored that check. These are reasons to version the evidence
-and compare both workers before changing the research environment.
+The original optional app test and service benchmark depended on their
+old graphs. Keep those inputs and dates with their recorded measurements.
+Review each [dependency change](worker-compatibility.md#control-inventory)
+before interpreting a new result. In particular, an advisory can affect
+a native library bundled inside a Python wheel. The worker now uses
+[PyArrow 26.0.1](https://arrow.apache.org/blog/2026/11/03/26.0.1-release/).
+Run the repository scanner even when every Python export passes.
 
 ### Root checks
 
@@ -193,15 +199,47 @@ uv run pip-audit --strict --require-hashes --disable-pip \
   --progress-spinner=off --requirement "$audit_dir/development.txt"
 npm --prefix contracts audit
 npm --prefix apps/nexus audit
+npm --prefix workers/signalattice/web audit
 ```
 
-[Pillow](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) and
-[LightGBM](https://github.com/advisories/GHSA-fhjh-xqqj-cjf5) had no
-fixed package releases listed for these findings at review time. The
-workstation accepts neither uploaded model binaries nor user-defined image
-expressions. That limits reachability. It does not clear the audit.
-Keep the service local and do not publish images or promote while a required
-check fails. Review compatible fixes against the independent source contracts,
-rerun both source suites and regenerate affected measurements before release.
-If an upgrade changes outputs, retain both versions and investigate. Roll
-back through a reviewed change while keeping the gates enforced.
+The supported locks exclude the old chart stack and the two retired
+boosters. Keep dependency review on the entire change, including the new
+lockfiles. Never use an archived environment to bypass a failed check.
+
+### License review
+
+The owner accepted [27 named findings](../provenance/service-image-licenses.json)
+for internal builds and tests on December 30, 2026 and confirmed the scope
+on December 31. That decision does not authorize publishing the image.
+Keep the notices in the image. Review the distribution terms separately
+before shipping any image or making a source offer.
+
+| What the scanners reported | Findings | What the verifier checks |
+| --- | ---: | --- |
+| typing_extensions 4.16.0 | 4 | The wheel declares [PSF-2.0](https://spdx.org/licenses/PSF-2.0.html). Trivy also identifies three notices in the license file. |
+| CPython 3.13.18 | 3 | The interpreter ships its own copy of the notices. It has a different path and file digest. |
+| 18 Alpine packages | 20 | Each observation must match the package, version, declaration and scanner classification in the decision. |
+
+The application scan keeps its original library scope. A second
+[Trivy license scan](https://trivy.dev/docs/latest/scanner/license/)
+includes the operating system and interpreter. Both use the same archive,
+empty ignore file and full severity range. The verifier checks the image
+identity and both file inventories before it applies the decision. It
+compares all 41 dependency declarations in the SPDX report and the
+packages and notices from each scan. The order can change. Adding,
+losing or duplicating a record requires review.
+
+Two Alpine entries need an extra comparison. Syft reports
+LicenseRef-Public-Domain for tzdata 2026f-r0. For xz-libs 5.8.5-r0,
+the APK lists GPL-2.0-or-later, 0BSD, Public-Domain and LGPL-2.1-or-later.
+Syft also represents the AND separator as LicenseRef-AND. The decision
+covers those exact expressions. The original reports retain both
+NOASSERTION fields. The verification summary records the two reviewed
+names and the digest of the decision.
+
+To investigate a mismatch, compare the two clean builds and their
+checksums for the APK inventory, wheel metadata and both license files.
+Check the affected package in the original reports. Keep raw reports
+private. A change to an approved dependency needs a new review before
+updating the decision and its pin in the worker. The repository scan,
+vulnerability and secret checks still apply. A failed check blocks release.

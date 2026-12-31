@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from foundry_build import minute_plot, minute_reference
+from foundry_build import archive_checks, minute_reference
 from signal_foundry.boundary import encode
 from signal_foundry.trading.local_data import load_plan
 from signal_foundry.trading.service import Action, StudyService
@@ -49,26 +49,23 @@ def test_reference_never_fills_missing_minutes(tmp_path):
         minute_reference._grid(raw, plan, hashlib.sha256(raw.read_bytes()).hexdigest())
 
 
-def test_plot_matches_the_committed_aggregate_only(tmp_path):
-    sheet = minute_plot.BASE / "measurements.json"
+def test_forecast_matches_the_committed_aggregate_only(tmp_path):
+    sheet = (archive_checks.EVIDENCE / "intraday") / "measurements.json"
     record = json.loads(sheet.read_text())
     plan = load_plan(ROOT / "configs/minute-study.example.json")
     assert record["plan"] == plan.identity
     assert sum(row["bars"] for row in record["instruments"]) == 11160
     assert sum(row["holdout"]["count"] for row in record["instruments"]) == 630
-    dest = tmp_path / "reference.png"
-    minute_plot.render(sheet, dest)
-    assert dest.stat().st_size > 20000
-    with pytest.raises(FileExistsError):
-        minute_plot.render(sheet, dest)
+    assert archive_checks.minute(sheet).shape == (3, 5)
+    assert (sheet.parent / "forecast-errors.png").stat().st_size > 20000
     broken = tmp_path / "other.json"
     row = record["instruments"][0]
     row["trades"] = 1
     broken.write_bytes(encode(record))
     with pytest.raises(ValueError, match="caption"):
-        minute_plot.render(broken, dest)
+        archive_checks.minute(broken)
     row["trades"] = 0
     row["holdout"]["mae_bps"] = 0
     broken.write_bytes(encode(record))
     with pytest.raises(ValueError, match="interpretation"):
-        minute_plot.render(broken, dest)
+        archive_checks.minute(broken)

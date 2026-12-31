@@ -1,16 +1,14 @@
-"""Check matched holding periods, cost attribution and daily figure exports."""
+"""Check matched holding periods, cost attribution and archived daily results."""
 
 import json
-import sys
 from datetime import date, timedelta
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
-from PIL import Image
 
-from foundry_build import daily_plot, daily_reference
+from foundry_build import archive_checks, daily_reference
 from signal_foundry.boundary import FoundryError
 from signal_foundry.contracts import ResearchRequest
 from signal_foundry.worker_alpha import _passive_reference, table
@@ -136,27 +134,19 @@ def test_full_comparison_requires_all_eight_profiles_and_exports_no_observations
         daily_reference.check_profile(ResearchRequest())
 
 
-def test_inspected_daily_plot_stays_consistent_with_the_published_table(
-    tmp_path, monkeypatch
-):
-    source = daily_plot.BASE / "daily.json"
-    points = daily_plot.observations(source)
+def test_daily_archive_matches_the_published_table(tmp_path, monkeypatch):
+    source = archive_checks.BASE / "daily.json"
+    points = archive_checks.daily(source)
     assert len(points) == 18
     assert points.high.max() < 5
     assert (
         points.loc[points.policy == "Hold", "net"].min()
         > points.loc[points.policy != "Hold", "net"].max()
     )
-    out = tmp_path / "daily.png"
-    monkeypatch.setattr(sys, "argv", ["daily", str(out)])
-    daily_plot.main()
-    for file in (out, source.with_suffix(".png")):
-        with Image.open(file) as image:
-            assert image.width >= 1800 and image.height >= 1250
-            image.verify()
+    assert source.with_suffix(".png").stat().st_size > 20_000
     changed = json.loads(source.read_bytes())
     changed["groups"][0]["scores"][0]["days_at_target"] = 1
     wrong = tmp_path / "wrong.json"
     wrong.write_text(json.dumps(changed))
     with pytest.raises(ValueError, match="interpretation"):
-        daily_plot.observations(wrong)
+        archive_checks.daily(wrong)

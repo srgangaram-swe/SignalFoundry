@@ -28,14 +28,11 @@ calculations on a [fixed example](evidence/workstation/session-check.json).
 No strategy produced these numbers. The earlier historical study below
 retains the 5% threshold it used when we ran it.
 
-The [plot generator](../foundry_build/session_plot.py) and the browser
-component test share those four observations. From the repository root,
-use a fresh output path with the locked development environment.
+The archived example and the browser component test share those four
+observations. Check the arithmetic and the browser view from the root.
 
 ```bash
-out="$(mktemp -d)"
-uv run python -m foundry_build.session_plot "$out/session-check.png"
-uv run pytest tests/test_session_plot.py tests/test_daily_leaderboard.py
+uv run --locked --extra dev pytest tests/test_session_example.py tests/test_daily_leaderboard.py
 npm --prefix apps/nexus run test -- tests/performance.test.tsx
 ```
 
@@ -187,8 +184,7 @@ the exact hashes first. If the files differ, report a new study. See
    split above. Run study once per group with an isolated state. Save
    the output from backtest for each symbol as SYMBOL.json beside its CSV.
 3. Run the checks from the repository root. Use an unused output directory.
-   The plotting commands render the reviewed aggregates, so compare the
-   recomputed evidence before generating the figures.
+   Compare the recomputed summaries with the archived aggregates.
 
 ```sh
 umask 077
@@ -197,16 +193,14 @@ uv run python -m foundry_build.daily_reference var/study/daily > "$out/daily.jso
 uv run python -m foundry_build.return_reference var/study/original var/study/active var/study/transfer > "$out/returns.json"
 cmp "$out/daily.json" docs/evidence/workstation/daily.json
 cmp "$out/returns.json" docs/evidence/workstation/returns.json
-MPLBACKEND=Agg uv run python -m foundry_build.daily_plot "$out/daily.png"
-MPLBACKEND=Agg uv run python -m foundry_build.return_plot "$out/returns.png"
 ```
 
 The daily checker recomputes returns and drawdowns from each equity path.
 The minute checker reads the original bytes, estimates Ridge by covariance,
 sorts the calibration deviations independently and reconstructs fills and
 marks with a signed cash account. The checked run used Python 3.13.11,
-NumPy 2.5.3, Seaborn 0.13.2 and Matplotlib 3.11.1. Last-bit numerical
-differences and rendering can vary across platforms. Inspect any mismatch.
+NumPy 2.5.3 and the historical worker locks. Last-bit numerical differences
+can occur across platforms. Inspect any mismatch.
 
 Neither simulator verifies current liquidity, execution priority, short
 availability, taxes or future profitability. The next useful test requires

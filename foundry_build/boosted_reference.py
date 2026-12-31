@@ -1,4 +1,4 @@
-"""Reconcile two isolated six-model runs with the preregistered daily grid."""
+"""Verify archived six-model results under the original study definition."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ PAIRS = 2 * (8 + 7)
 
 
 def profile(name: str, strategy: str) -> ResearchRequest:
-    """Generate matched requests on one bundle and a five-day cadence."""
+    """Recover the historical request for comparison only. Never dispatch it."""
     if name not in MODELS or strategy not in STYLES:
         raise ValueError("Unexpected comparison model")
     params: dict[str, int | float] = {}
@@ -143,10 +143,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument(
-        "--requests", action="store_true", help="Write new job inputs only"
+        "--archive-profiles",
+        action="store_true",
+        help="Export the original six-model definitions for inspection only",
     )
     args = parser.parse_args()
-    if args.requests:
+    if args.archive_profiles:
         args.root.mkdir(mode=0o700, exist_ok=False)
         for name in MODELS:
             for style in STYLES:

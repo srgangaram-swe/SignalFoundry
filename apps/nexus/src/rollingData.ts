@@ -105,7 +105,17 @@ function pathOk(d: RollingReport, path: Path, minutes: Horizon) {
 
 export function alignedStudy(d: RollingReport) {
   const models: Fit["model"][] = ["neural", "histogram", "q_learning"];
-  for (const key of ["xgboost", "catboost"] as const)
+  const legacy = d.version === "rolling-1";
+  if (
+    legacy !== (d.worker == null) ||
+    (!legacy && d.unavailable.includes("catboost")) ||
+    new Set(d.unavailable).size !== d.unavailable.length
+  )
+    return false;
+  const optional = legacy
+    ? (["xgboost", "catboost"] as const)
+    : (["xgboost"] as const);
+  for (const key of optional)
     if (!d.unavailable.includes(key)) models.push(key);
   const expected = new Set([
     "momentum-own",

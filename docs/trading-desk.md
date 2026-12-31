@@ -180,9 +180,6 @@ before crediting sales. It compares every timestamp, exit reason and
 trade amount, both block counts, turnover, stress results, the passive
 reference and closed drawdown. Numeric tolerances are 1e−10 absolute and
 1e−12 relative. This check is specific to complete one-share runs. It
-rejects incomplete examples. The [Seaborn figure](../foundry_build/replay_plot.py)
-needs only public aggregates. Run
-`uv run python -m foundry_build.replay_plot var/desk-results.png`
-with an unused destination. We ran these deterministic checks on macOS
-arm64 with Python 3.13.11 and Seaborn 0.13.2. See the
+rejects incomplete examples. The archived figure uses public aggregates.
+The original checks ran on macOS arm64 with Python 3.13.11. See the
 [design and recovery notes](adr/0005-rule-rehearsal.md).

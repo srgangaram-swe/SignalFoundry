@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from foundry_build.rolling_reference import cohort
+from foundry_build.rolling_reference import cohort, study_identity
 from signal_foundry.api import create_app
 from signal_foundry.boundary import FoundryError
 from signal_foundry.cli import main
@@ -87,7 +87,48 @@ def test_worker_determinism_and_future_perturbation(tmp_path, capsys):
     prices[initial.points[0].opened] += 1
     with pytest.raises(ValueError, match="does not reconcile"):
         reconcile(initial.model_copy(update={"prices": tuple(prices)}))
-    assert len(initial.experiments) == 11 - 2 * len(initial.unavailable)
+    assert initial.version == "rolling-2" and initial.worker is not None
+    assert len(initial.experiments) == 9 - 2 * len(initial.unavailable)
+    for invalid in (
+        {"version": "rolling-1"},
+        {"worker": None},
+        {"unavailable": ["catboost"]},
+        {"unavailable": ["xgboost"] * 2},
+    ):
+        with pytest.raises(ValidationError):
+            RollingReport.model_validate_json(json.dumps(initial.wire() | invalid))
+    historical = initial.wire() | {
+        "version": "rolling-1",
+        "unavailable": [*initial.unavailable, "catboost"],
+    }
+    del historical["worker"]
+    archive = RollingReport.model_validate_json(json.dumps(historical))
+    assert len(archive.experiments) == 11 - 2 * len(archive.unavailable)
+    old_peer = archive.model_copy(update={"symbol": initial.peers[0]})
+    assert study_identity((archive, old_peer)) == {
+        "schema": "paired-forecasts-1",
+        "backends": archive.backends,
+    }
+    assert study_identity((initial,)) == {
+        "schema": "paired-forecasts-2",
+        "report_version": "rolling-2",
+        "worker": initial.worker,
+        "build": initial.build,
+        "backends": initial.backends,
+    }
+    with pytest.raises(ValueError, match="Missing"):
+        study_identity(())
+    for change in (
+        {"worker": "0" * 64},
+        {"build": "0" * 64},
+        {"backends": ("different", "libraries")},
+        {"unavailable": ("unknown",)},
+    ):
+        with pytest.raises(ValueError, match="Mixed"):
+            study_identity((initial, initial.model_copy(update=change)))
+    for pair in ((initial, old_peer), (old_peer, initial)):
+        with pytest.raises(ValueError, match="Mixed"):
+            cohort(pair)
     assert (len(initial.points), len(initial.longer.points)) == (58, 48)
     assert initial.blocks[0].training_points == 140
     assert initial.blocks[1].training_points == 163
