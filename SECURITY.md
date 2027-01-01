@@ -179,6 +179,29 @@ venue and two restricted workers. No API route starts it. The socket
 and subprocess guard catches mistakes in trusted code. It cannot contain
 a malicious interpreter or a compromised local dependency.
 
+## Separate crypto paper CLI
+
+[ADR 0007](docs/adr/0007-unattended-crypto-paper.md) permits unattended
+simulated spot orders only after separate campaign approval. It adds no
+browser route, live credentials or live order host. Starting budgets are
+$500 at most for weekly and $1,000 at most for daily Bitcoin. Reinvested
+gains can make exposure larger. The drawdown setting triggers an exit
+attempt and cannot guarantee a fill.
+
+One trusted Mac login owns the approval, installed code and private ledger.
+The caller's name is self-reported. Neither the local lock nor the source
+digest authenticates an operator or excludes a second computer. Keep one
+writer per account and do not run the stock desk against the same account.
+Treat account digests, order IDs, pricing archives, receipts and approvals
+as private. Keep the original environment intact through recovery.
+
+Order requests use only the paper host. The quote host and daily history
+archive receive no trading authority. A missing reply leaves exposure
+uncertain. An exit request, freeze, process timeout or stale local status
+cannot establish a flat account. Follow the
+[reconciliation steps](docs/crypto-paper.md#when-an-exit-stalls) before
+attempting recovery. Never copy an old ledger over a newer one.
+
 ## Threats and remaining limitations
 
 | Threat | Enforced boundary | Residual limit |

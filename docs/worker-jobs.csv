@@ -25,6 +25,6 @@ signalattice-service-supply-chain,1,packages/signalattice,workers/signalattice,2
 alphaforge,1,root,root,1,1,Unchanged.
 signalattice,1,root,root,1,1,Unchanged.
 assembly,1,root,root,1,1,Unchanged.
-integration,1,root,root,22,23,"Start the installed command without development packages. Verify both workers and keep coverage, wheel, source, schema and contract checks."
+integration,1,root,root,22,24,"Check both installed CLI help commands and match campaign code to the checkout without development packages. Verify both workers and keep coverage, wheel, source, schema and contract checks."
 nexus,1,root,root,14,14,Build both workers before syncing and compiling bytecode. Keep the original browser and screenshot checks.
 security,1,root,root,7,7,Unchanged.

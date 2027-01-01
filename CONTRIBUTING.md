@@ -25,6 +25,8 @@ development install can hide missing runtime dependencies.
 
 ```bash
 uv run --locked --isolated --no-dev --no-editable signal-foundry --help
+uv run --locked --isolated --no-dev --no-editable signal-foundry crypto-paper --help
+uv run --locked --isolated --no-dev --no-editable python -I foundry_build/check_installed.py
 uv sync --python 3.13 --locked --extra dev
 uv run --locked --extra dev python -m foundry_build.assembly verify
 uv run --locked --extra dev python -m foundry_build.workers alphaforge
@@ -34,8 +36,9 @@ uv sync --project workers/signalattice --python 3.13 --locked --extra dev --comp
 uv run black --check foundry_build signal_foundry tests
 uv run ruff check foundry_build signal_foundry tests
 uv run mypy foundry_build signal_foundry
-FOUNDRY_TEST_COVERAGE=1 uv run pytest --cov=foundry_build \
-  --cov=signal_foundry --cov-branch --cov-fail-under=90
+FOUNDRY_TEST_COVERAGE=1 uv run pytest -n 4 --dist=loadfile --max-worker-restart=0 \
+  --durations=12 --cov=foundry_build --cov=signal_foundry --cov-branch \
+  --cov-report=term-missing --cov-fail-under=90
 uv run python -m foundry_build.contracts --check
 npm --prefix contracts ci --ignore-scripts
 npm --prefix contracts run generate
@@ -44,6 +47,13 @@ git diff --exit-code -- contracts
 uv run python -m foundry_build.workflows --check
 uv run python -m foundry_build.assembly verify
 ```
+
+The crypto tests enumerate 8,192 combinations of holds and exercise
+ledger recovery across simulated weeks. Four local pytest processes
+divide the suite by file so each module builds its fixtures once.
+Coverage combines all workers. A worker crash fails the run. Local
+debugging can use `-n 0` to run the same tests serially. Keep paper
+credentials and campaign files out of every test environment.
 
 The root workflow generator starts with the original jobs. Review its
 changes against the [control inventory](docs/worker-compatibility.md#control-inventory). Keep both
