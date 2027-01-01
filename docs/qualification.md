@@ -3,7 +3,9 @@
 The release requires all four protected checks. The Signalattice check now
 depends on the service image job as well as its original package checks.
 [Issue 19](https://github.com/srgangaram-swe/SignalFoundry/issues/19)
-tracks this work. This workflow builds, exercises and scans local images.
+covers the original checks. [Issue 48](https://github.com/srgangaram-swe/SignalFoundry/issues/48)
+covers a pair of builds that can disagree across midnight.
+The workflow builds, exercises and scans local images.
 It runs the release rehearsal without credentials or publication.
 
 The Linux integration suite and macOS browser suite run in parallel. If a
@@ -24,18 +26,39 @@ Signalattice jobs use the [verified worker](worker-compatibility.md).
 The [first patch](../foundry_build/signalattice-service.patch) takes the
 original `c5b3d2ec` to `c6985e55`. The
 [worker recipe](../provenance/workers/signalattice/manifest.json) then
-pins the final source, tree and lockfiles. Both are local build steps.
-Neither writes a change to the imported tree or to an upstream branch.
-From a [full checkout](../README.md#verify-a-checkout), inspect both
-changes before checking the final Dockerfile.
+pins the supported worker at `6df051bc`. Only the image job takes a
+[third step](../foundry_build/service_recipe.py). In a fresh local clone,
+it applies a [Dockerfile patch](../foundry_build/service-calendar.patch)
+and checks the exact one-file diff, tree and local revision `8d793c4d`.
+The imported tree, worker and upstream branches stay intact. From a
+[full checkout](../README.md#verify-a-checkout), inspect all three changes.
 
 ```bash
 uv run --locked --extra dev python -m foundry_build.workers signalattice
 git -C workers/signalattice log -3 --format='%H %T'
 git -C workers/signalattice diff HEAD~2 HEAD~1 --stat
 git -C workers/signalattice diff HEAD~1 HEAD --stat
-git -C workers/signalattice diff HEAD~2 HEAD -- Dockerfile
+work="$(mktemp -d)"
+work="$(cd "$work" && pwd -P)"
+uv run --locked --extra dev python -B -m foundry_build.service_recipe --build-in "$work"
+git -C "$work/service-source" diff HEAD^ HEAD
 ```
+
+The local command leaves the checkout private. CI keeps a private parent
+directory (0700) and mounts only the verified child (0755) read-only.
+The test container and repository scanner run as UID 65532. They need to
+read files and traverse directories inside that mount. Neither receives
+the parent directory or a writable checkout.
+
+The clone uses a local branch named `build/service-image`. A detached
+checkout lost the branch field in the repository scan. The pinned
+[Trivy report format](https://github.com/aquasecurity/trivy/blob/v0.73.0/pkg/types/report.go#L51-L56)
+omits empty fields. The job verifies the branch and commit before the
+scan and checks the native report afterward. Both
+[status checks](https://git-scm.com/docs/git-status#_background_refresh)
+on the clone skip the optional index write. Otherwise a restrictive
+creation mask can leave the scanner unable to read that file. The clone
+cannot fetch or push. Its worker branch stays at `6df051bc`.
 
 The CLI and scientific tests use the pinned [Python](https://hub.docker.com/_/python)
 3.13 slim Bookworm image. The service uses the pinned 3.13 Alpine 3.25
@@ -69,8 +92,75 @@ The verifier rejects duplicate JSON keys and nonfinite numbers before it
 reads a finding, even in fields the final summary omits.
 Both images must import the entry point as the service user with networking
 disabled. The CLI, test runner, service, canary checks, SPDX and scans all use
-the same derived revision. Scanning includes fixed, unfixed and suppressed
-findings.
+the same local revision within this job. Scanning includes fixed,
+unfixed and suppressed findings.
+
+### Checking two UTC dates
+
+Two clean builds passed together on December 31. Two more passed on
+January 1. With the same source and build settings, the two days still
+produced different images. [BuildKit's timestamp option](https://github.com/moby/buildkit/blob/master/docs/build-repro.md)
+sets file times. Alpine had also written the day **inside** two files.
+
+The package update creates a locked system account. We set its date to
+the source day before copying the base filesystem. Creating the service
+account saves that first table as a backup, so the first date appears
+three times across the two layers. We set the service account date in the
+same instruction that creates it. Waiting until the following layer
+would leave the first copy in the archive.
+
+The helper runs only during the image build. A [read-only mount](https://docs.docker.com/reference/dockerfile/#run---mounttypebind)
+keeps it out of the runtime. It checks both tables, including the locked
+record, the backup and file permissions. It writes five digits in place
+only if the complete result matches the reviewed table. The source time
+is fixed at 2026-12-30 20:00 UTC. A changed account, package or source
+time needs a new review. Never run the helper on a host.
+
+![Layers one and two varied by day before the change. All eight matched afterward. An intentional edit changed layer five.](evidence/qualification/build-days.png)
+
+We ran BuildKit 0.32.2 in two offline Linux amd64 guests. We set the
+guest clocks to noon UTC on January 1 and 2, 2027. They shared the
+reviewed dependency layer from the previous image. We supplied that
+layer as the service builder input before the runtime cleanup step.
+This isolates the date effect. The hosted job still pulls the pinned
+inputs and builds dependencies from scratch twice.
+
+The [five archives](evidence/qualification/build-days.json) are recorded
+by digest only. The original January 1 manifest matched the
+[hosted control](https://github.com/srgangaram-swe/SignalFoundry/actions/runs/53064165539).
+Both corrected archives matched byte for byte. A comment added to the
+package initializer in a disposable context changed layer 5 and failed
+the comparison even with the same revision label. Both corrected images
+imported the service as UID and GID 10001 with networking disabled.
+
+To repeat the comparison, use separate disposable Linux builders on
+different UTC days. In each one, run the two clean service build steps
+in [qualification](../.github/workflows/qualification.yml) with the
+source copy above. Keep the platform, source epoch, builder, revision
+and export flags fixed. Compare the ordered layers, config and manifest
+in the build metadata and scanner reports. The [fixture tests](../tests/test_service_recipe.py)
+also cover an account created on either side of midnight in one build.
+
+After checking both clean images and all scans, CI compares the verified
+manifest to the two-date reference. A new digest stops promotion even
+when the pair agrees. Keep both sets of evidence, inspect the first
+differing layer and resolve it through review. Reverting the fix also
+restores the hold. For a local check, pass the verified summary to
+`python -m foundry_build.service_recipe --check-image container-summary.json`.
+
+This comparison covers the service image only. The CLI image still runs
+`useradd` at build time, so its account dates can vary. CI does not compare
+two CLI builds. When the base image, packages, worker or BuildKit change,
+repeat the two-date proof before updating the reference. Never copy a
+digest from a failed run into the check.
+
+To reproduce the chart, use the [documentation environment](crypto-study.md#recreate-the-figure)
+and a new output path. The [renderer](evidence/qualification/plot_days.py)
+checks the five inputs before comparing each pair.
+
+```sh
+python -I docs/evidence/qualification/plot_days.py /path/to/new-build-days.png
+```
 
 ### Why we keep the archive from the build
 

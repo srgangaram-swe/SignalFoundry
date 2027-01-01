@@ -59,7 +59,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -97,7 +96,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-optional-extras:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -143,7 +141,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-smoke-demo:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -176,7 +173,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-container:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -220,7 +216,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-dependency-review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -243,7 +238,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-dependency-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -284,7 +278,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   alphaforge-secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -303,7 +296,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/alphaforge
-    env: {}
   signalattice-quality:
     name: 'signalattice: Lint, format & type-check'
     runs-on: ubuntu-latest
@@ -779,7 +771,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/signalattice
-    env: {}
   signalattice-dependency-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -814,7 +805,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/signalattice
-    env: {}
   signalattice-secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -833,7 +823,6 @@ jobs:
     defaults:
       run:
         working-directory: workers/signalattice
-    env: {}
   signalattice-dry-run:
     name: 'signalattice: Release dry run (publishes nothing)'
     runs-on: ubuntu-latest
@@ -946,21 +935,28 @@ jobs:
         \ =~ ^[0-9]{9,12}$ ]]\ncanary=\"SF_CONTAINER_CANARY_$(openssl rand -hex 32)\"\necho \"::add-mask::$canary\"\
         \necho \"SOURCE_DATE_EPOCH=$source_date_epoch\" >> \"$GITHUB_ENV\"\necho \"SERVICE_SECRET_CANARY=$canary\"\
         \ >> \"$GITHUB_ENV\"\nevidence_dir=\"$RUNNER_TEMP/service-evidence\"\nmkdir -p \"$evidence_dir\"\
-        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nsource_dir=\"\
-        $RUNNER_TEMP/service-source\"\npatch=\"$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch\"\
+        \nchmod 0700 \"$evidence_dir\"\necho \"EVIDENCE_DIR=$evidence_dir\" >> \"$GITHUB_ENV\"\nservice_parent=\"\
+        $RUNNER_TEMP/service-build\"\nsource_dir=\"$service_parent/service-source\"\npatch=\"$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch\"\
         \nbefore=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768\nafter=c6985e55aae222d206f5cd321bfe07cff9718b09\n\
         digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985\n[[ \"$(sha256sum < \"\
-        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]]\nrelease=6df051bced3e1dada14a45d659e7d6937b699ee0\n\
-        tree=366a30cb9e402518f44102650ba4d1fbddbaddca\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\n\
-        [[ \"$(git rev-parse HEAD)\" == \"$release\" && ! -e \"$source_dir\" ]]\ngit -c core.hooksPath=/dev/null\
-        \ -c protocol.file.allow=always \\\n  clone --quiet --no-local --no-tags --single-branch . \"\
-        $source_dir\"\ncd \"$source_dir\"\ngit remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git\n\
-        git remote set-url --push origin disabled://offline\ngit config protocol.allow never\n[[ \"$(git\
-        \ rev-parse HEAD)\" == \"$release\" && \"$(git rev-parse HEAD^{tree})\" == \"$tree\" ]]\n[[ \"\
-        $(git rev-parse HEAD^)\" == \"$after\" && \"$(git rev-parse HEAD^^)\" == \"$before\" ]]\n[[ -z\
-        \ \"$(git status --porcelain --untracked-files=all)\" ]]\necho \"Service source $before -> $after\
-        \ -> $release\"\necho \"SERVICE_SOURCE=$source_dir\" >> \"$GITHUB_ENV\"\necho \"SERVICE_REVISION=$release\"\
-        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_RECIPE=$source_dir/Dockerfile\" >> \"$GITHUB_ENV\"\n"
+        $patch\" | cut -d' ' -f1)\" == \"$digest\" ]] || exit 1\nrelease=6df051bced3e1dada14a45d659e7d6937b699ee0\n\
+        tree=366a30cb9e402518f44102650ba4d1fbddbaddca\nimage=8d793c4d6e36ea081fede07c2f06e66dd8e34a8a\n\
+        image_tree=1feb20dc37536bd5a83340cf5411a709dece1d0d\nexport GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0\n\
+        mkdir -m 0700 \"$service_parent\" || exit 1\n[[ \"$(git rev-parse HEAD)\" == \"$release\" ]] ||\
+        \ exit 1\n[[ \"$(git rev-parse 'HEAD^{tree}')\" == \"$tree\" ]] || exit 1\n[[ \"$(git rev-parse\
+        \ HEAD^)\" == \"$after\" ]] || exit 1\n[[ \"$(git rev-parse HEAD^^)\" == \"$before\" ]] || exit\
+        \ 1\nchanges=\"$(git status --porcelain --untracked-files=all)\"\n[[ -z \"$changes\" ]] || exit\
+        \ 1\n(\n  umask 022\n  cd \"$GITHUB_WORKSPACE\"\n  python -B -m foundry_build.service_recipe --build-in\
+        \ \"$service_parent\"\n)\ncd \"$source_dir\"\n[[ \"$(git rev-parse HEAD)\" == \"$image\" ]] ||\
+        \ exit 1\n[[ \"$(git rev-parse HEAD^)\" == \"$release\" ]] || exit 1\n[[ \"$(git rev-parse 'HEAD^{tree}')\"\
+        \ == \"$image_tree\" ]] || exit 1\n[[ \"$(git show -s --format=%ct HEAD)\" == \"$source_date_epoch\"\
+        \ ]] || exit 1\n[[ \"$(git diff --name-only HEAD^ HEAD)\" == Dockerfile ]] || exit 1\n# A status\
+        \ refresh can replace the index with a private file under umask 077.\nchanges=\"$(git --no-optional-locks\
+        \ status --porcelain --untracked-files=all --ignored)\"\n[[ -z \"$changes\" ]] || exit 1\n# Only\
+        \ the verified child is mounted read-only for the test and scanner UIDs.\nchmod 0755 \"$source_dir\"\
+        \necho \"Service source $before -> $after -> $release -> $image\"\nprintf '%s\\n' \"SERVICE_SOURCE=$source_dir\"\
+        \ \"SERVICE_REVISION=$image\" \\\n  \"SERVICE_RECIPE=$source_dir/Dockerfile\" >> \"$GITHUB_ENV\"\
+        \n"
     - name: Test the derived service and its source-bound measurements
       shell: bash
       run: bash "$GITHUB_WORKSPACE/foundry_build/check_service.sh"
@@ -1218,8 +1214,9 @@ jobs:
         \ import Path\n\ndocument = json.loads(Path(sys.argv[1]).read_text(encoding=\"utf-8\"))\nvalue\
         \ = document[\"oci_manifest_digest\"]\nif not isinstance(value, str) or len(value) != 71 or not\
         \ value.startswith(\"sha256:\"):\n    raise SystemExit(1)\nprint(value)\nPY\n)\"\necho \"SCAN_ROOT=$scan_root\"\
-        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\" >> \"$GITHUB_ENV\"\necho\
-        \ \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\n"
+        \ >> \"$GITHUB_ENV\"\n[[ \"$manifest_digest\" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1\necho \"SERVICE_MANIFEST_DIGEST=$manifest_digest\"\
+        \ >> \"$GITHUB_ENV\"\necho \"SERVICE_SBOM_IDENTITY=$SERVICE_IMAGE_A@$manifest_digest\" >> \"$GITHUB_ENV\"\
+        \n"
     - name: Generate source- and image-bound SPDX 2.3 SBOM
       shell: bash
       run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\ndocker run --rm \\\n  --network none \\\n  --read-only\
@@ -1242,10 +1239,12 @@ jobs:
     - name: Scan repository including fixed, unfixed, and suppressed findings
       shell: bash
       run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\n[[ \"$(git rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
-        \ ]]\n[[ -z \"$(git status --porcelain --untracked-files=all)\" ]]\ndocker run --rm \\\n  --network\
-        \ none \\\n  --read-only \\\n  --user 65532:65532 \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges\
-        \ \\\n  --pids-limit 96 \\\n  --memory 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777\
-        \ \\\n  --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
+        \ ]] || exit 1\n[[ \"$(git symbolic-ref HEAD)\" == \"refs/heads/build/service-image\" ]] || exit\
+        \ 1\nchanges=\"$(git --no-optional-locks status --porcelain --untracked-files=all)\"\n[[ -z \"\
+        $changes\" ]] || exit 1\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
+        \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
+        \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
+        \ --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\
         \ \\\n  --mount \"type=bind,src=$SCAN_ROOT/empty.trivyignore,dst=/scan/empty.trivyignore,readonly\"\
         \ \\\n  \"$TRIVY_IMAGE\" \\\n  filesystem \\\n  --cache-dir /cache \\\n  --timeout 15m \\\n  --disable-telemetry\
         \ \\\n  --skip-version-check \\\n  --skip-db-update \\\n  --skip-java-db-update \\\n  --skip-check-update\
@@ -1306,7 +1305,9 @@ jobs:
         \ \\\n  --container-summary \"$EVIDENCE_DIR/container-summary.json\" \\\n  --runtime-summary \"\
         $EVIDENCE_DIR/runtime-summary.json\" \\\n  --benchmark-evidence \"$EVIDENCE_DIR/service-canary-evidence.json\"\
         \ \\\n  --image-name \"$SERVICE_IMAGE_A\" \\\n  --source-revision \"$SERVICE_REVISION\" \\\n \
-        \ --canary-env SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n"
+        \ --canary-env SERVICE_SECRET_CANARY \\\n  --summary \"$EVIDENCE_DIR/security-summary.json\"\n\
+        \ncd \"$GITHUB_WORKSPACE\"\npython -B -m foundry_build.service_recipe --check-image \"$EVIDENCE_DIR/container-summary.json\"\
+        \n"
       id: verified_scans
     - name: Count scanner findings without exposing report contents
       if: failure() && steps.verified_scans.outcome == 'failure'

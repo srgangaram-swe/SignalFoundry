@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from foundry_build.git import oid
+from foundry_build.service_recipe import BRANCH, REVISION, TREE
 
 _CLEAN = "Build clean service image {} without cache"
 _LOAD = "  --load \\\n  .\n"
@@ -29,32 +30,49 @@ if sys.version_info[:3] != (3, 13, 18):
     raise SystemExit("service interpreter needs a new license review")'
 """
 )
-_BIND = r"""source_dir="$RUNNER_TEMP/service-source"
+_BIND = r"""service_parent="$RUNNER_TEMP/service-build"
+source_dir="$service_parent/service-source"
 patch="$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch"
 before=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768
 after=c6985e55aae222d206f5cd321bfe07cff9718b09
 digest=46504e3bff0bc4aa956977130136d7599c5f4eb5042601d9e97e32afe3b7d985
-[[ "$(sha256sum < "$patch" | cut -d' ' -f1)" == "$digest" ]]
+[[ "$(sha256sum < "$patch" | cut -d' ' -f1)" == "$digest" ]] || exit 1
 release=@REVISION@
 tree=@TREE@
+image=@IMAGE@
+image_tree=@IMAGE_TREE@
 export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
-[[ "$(git rev-parse HEAD)" == "$release" && ! -e "$source_dir" ]]
-git -c core.hooksPath=/dev/null -c protocol.file.allow=always \
-  clone --quiet --no-local --no-tags --single-branch . "$source_dir"
+mkdir -m 0700 "$service_parent" || exit 1
+[[ "$(git rev-parse HEAD)" == "$release" ]] || exit 1
+[[ "$(git rev-parse 'HEAD^{tree}')" == "$tree" ]] || exit 1
+[[ "$(git rev-parse HEAD^)" == "$after" ]] || exit 1
+[[ "$(git rev-parse HEAD^^)" == "$before" ]] || exit 1
+changes="$(git status --porcelain --untracked-files=all)"
+[[ -z "$changes" ]] || exit 1
+(
+  umask 022
+  cd "$GITHUB_WORKSPACE"
+  python -B -m foundry_build.service_recipe --build-in "$service_parent"
+)
 cd "$source_dir"
-git remote set-url origin https://github.com/srgangaram-swe/SignalFoundry.git
-git remote set-url --push origin disabled://offline
-git config protocol.allow never
-[[ "$(git rev-parse HEAD)" == "$release" && "$(git rev-parse HEAD^{tree})" == "$tree" ]]
-[[ "$(git rev-parse HEAD^)" == "$after" && "$(git rev-parse HEAD^^)" == "$before" ]]
-[[ -z "$(git status --porcelain --untracked-files=all)" ]]
-echo "Service source $before -> $after -> $release"
-echo "SERVICE_SOURCE=$source_dir" >> "$GITHUB_ENV"
-echo "SERVICE_REVISION=$release" >> "$GITHUB_ENV"
-echo "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"
+[[ "$(git rev-parse HEAD)" == "$image" ]] || exit 1
+[[ "$(git rev-parse HEAD^)" == "$release" ]] || exit 1
+[[ "$(git rev-parse 'HEAD^{tree}')" == "$image_tree" ]] || exit 1
+[[ "$(git show -s --format=%ct HEAD)" == "$source_date_epoch" ]] || exit 1
+[[ "$(git diff --name-only HEAD^ HEAD)" == Dockerfile ]] || exit 1
+# A status refresh can replace the index with a private file under umask 077.
+changes="$(git --no-optional-locks status --porcelain --untracked-files=all --ignored)"
+[[ -z "$changes" ]] || exit 1
+# Only the verified child is mounted read-only for the test and scanner UIDs.
+chmod 0755 "$source_dir"
+echo "Service source $before -> $after -> $release -> $image"
+printf '%s\n' "SERVICE_SOURCE=$source_dir" "SERVICE_REVISION=$image" \
+  "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"
 """
-_SCAN = r"""[[ "$(git rev-parse HEAD)" == "$SERVICE_REVISION" ]]
-[[ -z "$(git status --porcelain --untracked-files=all)" ]]
+_SCAN = r"""[[ "$(git rev-parse HEAD)" == "$SERVICE_REVISION" ]] || exit 1
+[[ "$(git symbolic-ref HEAD)" == "refs/heads/@BRANCH@" ]] || exit 1
+changes="$(git --no-optional-locks status --porcelain --untracked-files=all)"
+[[ -z "$changes" ]] || exit 1
 """
 _BURST = """    tasks = [
         asyncio.create_task(request("/api/v1/runs?page_size=1"))
@@ -301,11 +319,25 @@ def _preserve_scan_archive(steps: dict[str, Any]) -> None:
         'docker image save --output "$scan_root/service-image.tar" "$SERVICE_IMAGE_A"'
     )
     summary = '  --container-summary "$EVIDENCE_DIR/container-summary.json"'
-    for step, token in ((build, load), (export, save), (verify, summary)):
+    manifest = 'echo "SERVICE_MANIFEST_DIGEST=$manifest_digest" >> "$GITHUB_ENV"'
+    for step, token in (
+        (build, load),
+        (export, save),
+        (export, manifest),
+        (verify, summary),
+    ):
         if step["run"].count(token) != 1:
             raise ValueError("unexpected image archive handoff")
     build["run"] = build["run"].replace(load, _ARCHIVE_SEAL + load)
-    export["run"] = export["run"].replace(save, _SCAN_COPY)
+    # Require one complete hex digest before exporting its value to later steps.
+    export["run"] = (
+        export["run"]
+        .replace(save, _SCAN_COPY)
+        .replace(
+            manifest,
+            '[[ "$manifest_digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1\n' + manifest,
+        )
+    )
     verify["run"] = verify["run"].replace(
         summary,
         '  --scan-archive "$SCAN_ROOT/service-image.tar" \\\n'
@@ -376,8 +408,8 @@ def _full_license_scan(application: str) -> str:
 def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) -> None:
     """Bind sources, build labels and scans to one reproducible service commit.
 
-    Build and scan the same clean, locally reconstructed worker. Check the
-    original import and the earlier reviewed service patch in its ancestry.
+    Check the original import, service patch and supported worker in order.
+    Build and scan one local child with only the Dockerfile changed.
     """
     for step in job["steps"]:
         if step.get("uses", "").startswith("docker/setup-buildx-action@"):
@@ -390,8 +422,11 @@ def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) ->
     for step in steps.values():
         step["run"] = step["run"].replace("$GITHUB_SHA", "$SERVICE_REVISION")
     bind = steps["Establish deterministic build and secret-canary inputs"]
-    bind["run"] += _BIND.replace("@REVISION@", oid(revision)).replace(
-        "@TREE@", oid(tree)
+    bind["run"] += (
+        _BIND.replace("@REVISION@", oid(revision))
+        .replace("@TREE@", oid(tree))
+        .replace("@IMAGE@", oid(REVISION))
+        .replace("@IMAGE_TREE@", oid(TREE))
     )
     # Only the CAS initializer can create its root and integrity marker.
     # A pre-existing empty root is correctly treated as an interrupted store.
@@ -452,9 +487,17 @@ def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) ->
         " \\\n  --internal-license-review "
         '"$GITHUB_WORKSPACE/provenance/service-image-licenses.json"',
     )
+    # Check the historical identity after the complete, fresh pair and scans.
+    verify["run"] += (
+        '\ncd "$GITHUB_WORKSPACE"\n'
+        "python -B -m foundry_build.service_recipe --check-image "
+        '"$EVIDENCE_DIR/container-summary.json"\n'
+    )
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):
         raise ValueError("unexpected service scan root")
-    scan["run"] = _SCAN + scan["run"].removeprefix("set -euo pipefail\n")
+    scan["run"] = _SCAN.replace("@BRANCH@", BRANCH) + scan["run"].removeprefix(
+        "set -euo pipefail\n"
+    )
     # Run the verifier, test runner, canary checks and scanner over the same
     # derived files, leaving the original package checkout untouched.
     prepared = False

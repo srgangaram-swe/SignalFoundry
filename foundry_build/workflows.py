@@ -147,6 +147,8 @@ def generate(root: Path) -> dict[str, Any]:
                     ]
                 # Preserve each workflow's isolated environment.
                 job["env"] = {**workflow.get("env", {}), **job.get("env", {})}
+                if not job["env"]:
+                    del job["env"]
                 jobs[identifier] = job
                 required[source].append(identifier)
     for source, dependencies in required.items():
