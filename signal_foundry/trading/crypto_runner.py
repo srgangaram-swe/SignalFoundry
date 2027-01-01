@@ -9,7 +9,9 @@ This can only reach Alpaca's paper account. It has no live mode.
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import stat
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field, replace
@@ -20,7 +22,7 @@ from typing import Annotated, Final, Literal, Protocol, Self
 
 from pydantic import Field, model_validator
 
-from signal_foundry.boundary import FoundryError, decode, encode
+from signal_foundry.boundary import FoundryError, decode, encode, private_directory
 from signal_foundry.trading.control import alerts, host
 from signal_foundry.trading.control.state import (
     FROZEN,
@@ -208,6 +210,16 @@ def _ticket(
     return Ticket(order, datetime.fromisoformat(at), broker_id, seen)
 
 
+@dataclass(frozen=True, slots=True)
+class StatusSnapshot:
+    """Facts from one local commit. The account can already have changed."""
+
+    state: State
+    week: Week | None
+    waiting: bool
+    absent: int
+
+
 class Changed(Exception):
     """Someone else wrote first. Start the step again."""
 
@@ -242,24 +254,62 @@ CREATE TABLE event(
 class Ledger:
     """One private SQLite file for one campaign."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, read_only: bool = False) -> None:
+        self._read_only = read_only
         if not path.is_file() or path.stat().st_mode & 0o077:
             raise FoundryError("crypto_ledger", "No private campaign ledger here.", 409)
         self._path = path
         with self._open() as db:
-            (value,) = db.execute("SELECT value FROM campaign").fetchone()
-        self.campaign = Campaign.model_validate(decode(value))
+            self.campaign = self._campaign(db)
+
+    @staticmethod
+    def _campaign(db: sqlite3.Connection) -> Campaign:
+        row = db.execute("SELECT value FROM campaign").fetchone()
+        if row is None:
+            raise FoundryError("crypto_ledger", "The campaign is missing.", 409)
+        return Campaign.model_validate(decode(row[0]))
+
+    def _private_file(self) -> os.stat_result:
+        """A retained reader cannot rely on permissions checked at construction."""
+        folder = private_directory(self._path.parent)
+        try:
+            parent = folder.lstat()
+            info = self._path.lstat()
+        except OSError as exc:
+            raise FoundryError(
+                "crypto_ledger", "Cannot verify the ledger.", 409
+            ) from exc
+        if (
+            not stat.S_ISDIR(parent.st_mode)
+            or parent.st_mode & 0o077
+            or parent.st_uid != os.getuid()
+            or not stat.S_ISREG(info.st_mode)
+            or info.st_mode & 0o077
+            or info.st_uid != os.getuid()
+            or info.st_nlink != 1
+        ):
+            raise FoundryError("crypto_ledger", "No private campaign ledger here.", 409)
+        return info
 
     @contextmanager
-    def _open(self) -> Iterator[sqlite3.Connection]:
+    def _open(self, *, read_only: bool = False) -> Iterator[sqlite3.Connection]:
         # Never create a file here. A missing ledger must stop everything.
-        name = f"{self._path.absolute().as_uri()}?mode=rw"
+        initial = self._private_file() if read_only or self._read_only else None
+        mode = "ro" if initial else "rw"
+        name = f"{self._path.absolute().as_uri()}?mode={mode}"
         with closing(
             sqlite3.connect(name, uri=True, timeout=10, autocommit=True)
         ) as db:
-            db.execute(f"PRAGMA synchronous={_SYNC}")
-            db.execute(f"PRAGMA fullfsync={_SYNC}")
+            if initial is None:
+                db.execute(f"PRAGMA synchronous={_SYNC}")
+                db.execute(f"PRAGMA fullfsync={_SYNC}")
+            else:
+                db.execute("PRAGMA query_only=ON")
             yield db
+            if initial is not None and not os.path.samestat(
+                initial, self._private_file()
+            ):
+                raise FoundryError("crypto_ledger", "The ledger was replaced.", 409)
 
     @contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
@@ -332,8 +382,33 @@ class Ledger:
 
     @staticmethod
     def _state(db: sqlite3.Connection) -> State:
-        (value,) = db.execute("SELECT value FROM state").fetchone()
-        return State.model_validate(decode(value))
+        row = db.execute("SELECT value FROM state").fetchone()
+        if row is None:
+            raise FoundryError("crypto_ledger", "The campaign state is missing.", 409)
+        return State.model_validate(decode(row[0]))
+
+    def status_snapshot(self) -> StatusSnapshot:
+        """Read one committed view or refuse a campaign handover.
+
+        The first SELECT pins the snapshot. Closing the private connection also
+        releases it on error. Count missing orders in SQLite so a long history
+        costs one scan and constant extra space. No broker or message calls.
+        """
+        with self._open(read_only=True) as db:
+            db.execute("BEGIN")
+            if self._campaign(db) != self.campaign:
+                raise FoundryError("crypto_ledger", "The ledger was replaced.", 409)
+            state = self._state(db)
+            week = self._week(db)
+            waiting = self._waiting(db) is not None
+            absent, unknown = db.execute(
+                "SELECT count(*) FILTER (WHERE result='absent'),"
+                " count(*) FILTER (WHERE result NOT IN ('absent','done')) FROM orders"
+            ).fetchone()
+            if unknown:
+                raise FoundryError("crypto_ledger", "Unknown order result.", 409)
+            db.execute("COMMIT")
+        return StatusSnapshot(state, week, waiting, absent)
 
     def _save(self, db: sqlite3.Connection, state: State, now: datetime) -> State:
         """Write over exactly the version that was read, and log what changed."""
@@ -381,9 +456,13 @@ class Ledger:
     def waiting(self) -> Ticket | None:
         """Return the one order whose result is not known."""
         with self._open() as db:
-            row = db.execute(
-                f"SELECT {_TICKET} FROM orders WHERE result IS NULL"  # noqa: S608
-            ).fetchone()
+            return self._waiting(db)
+
+    @staticmethod
+    def _waiting(db: sqlite3.Connection) -> Ticket | None:
+        row = db.execute(
+            f"SELECT {_TICKET} FROM orders WHERE result IS NULL"  # noqa: S608
+        ).fetchone()
         if row is None:
             return None
         return _ticket(row)
@@ -532,9 +611,13 @@ class Ledger:
     def week(self) -> Week | None:
         """Return the latest decision."""
         with self._open() as db:
-            row = db.execute(
-                "SELECT monday, goals, most FROM week ORDER BY monday DESC LIMIT 1"
-            ).fetchone()
+            return self._week(db)
+
+    @staticmethod
+    def _week(db: sqlite3.Connection) -> Week | None:
+        row = db.execute(
+            "SELECT monday, goals, most FROM week ORDER BY monday DESC LIMIT 1"
+        ).fetchone()
         if row is None:
             return None
         amounts, most = (
@@ -986,7 +1069,8 @@ class Runner:
             exit_late=exit_late(state, now),
         )
         log, outcome = alerts.report(state.alerts, active, now, self.sender)
-        missed, told = missed_week(self.ledger, state, now), state.told_missed
+        missed = missed_week(self.ledger.campaign, state, self.ledger.week(), now)
+        told = state.told_missed
         if missed is not None and missed != told:
             try:
                 daily = self.ledger.campaign.daily
@@ -1017,9 +1101,10 @@ def exit_late(state: State, now: datetime) -> bool:
     return since is not None and now - since >= LEAVE_LATE and held
 
 
-def missed_week(ledger: Ledger, state: State, now: datetime) -> date | None:
+def missed_week(
+    campaign: Campaign, state: State, week: Week | None, now: datetime
+) -> date | None:
     """Return this week's Monday, or yesterday, if it passed without a decision."""
-    week, campaign = ledger.week(), ledger.campaign
     monday = now.date() - timedelta(days=1 if campaign.daily else now.weekday())
     if (
         now.date() == monday

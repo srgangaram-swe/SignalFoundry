@@ -1,0 +1,174 @@
+{
+  "attempts": [
+    {
+      "attempt_ms": 1704117600000,
+      "file_sha256": "f7b00a072684a53b1b38fda6ccc2ccc2d075e4f43175b46d89b5d4a1fa687b9c",
+      "first_receipt_ms": 1704117600000,
+      "replay": false,
+      "rows": 3
+    },
+    {
+      "attempt_ms": 1704118200000,
+      "file_sha256": "8f51f995131c1c8bb5b0457e3822fbec8c92f46f5b19ed252efd94609190fbe7",
+      "first_receipt_ms": 1704118200000,
+      "replay": false,
+      "rows": 3
+    },
+    {
+      "attempt_ms": 1704118800000,
+      "file_sha256": "186cd0941a6fd9caf1fa01772bfd8b506979cd01110b54d2d68653e375795175",
+      "first_receipt_ms": 1704118800000,
+      "replay": false,
+      "rows": 1
+    },
+    {
+      "attempt_ms": 1704119400000,
+      "file_sha256": "f7b00a072684a53b1b38fda6ccc2ccc2d075e4f43175b46d89b5d4a1fa687b9c",
+      "first_receipt_ms": 1704117600000,
+      "replay": true,
+      "rows": 3
+    }
+  ],
+  "before_correction": {
+    "as_of_ms": 1704118199999,
+    "close": [
+      null,
+      101,
+      null,
+      103,
+      106,
+      null
+    ],
+    "missing_ms": [
+      1704096000000,
+      1704103200000,
+      1704114000000
+    ],
+    "receipt_ms": [
+      null,
+      1704117600000,
+      null,
+      1704117600000,
+      1704117600000,
+      null
+    ],
+    "versions_at_1100": [
+      103
+    ]
+  },
+  "cutoffs": [
+    {
+      "as_of_ms": 1704117600000,
+      "close": [
+        null,
+        101,
+        null,
+        103,
+        106,
+        null
+      ],
+      "missing_ms": [
+        1704096000000,
+        1704103200000,
+        1704114000000
+      ],
+      "receipt_ms": [
+        null,
+        1704117600000,
+        null,
+        1704117600000,
+        1704117600000,
+        null
+      ],
+      "versions_at_1100": [
+        103
+      ]
+    },
+    {
+      "as_of_ms": 1704118200000,
+      "close": [
+        102,
+        101,
+        104,
+        97,
+        106,
+        null
+      ],
+      "missing_ms": [
+        1704114000000
+      ],
+      "receipt_ms": [
+        1704118200000,
+        1704117600000,
+        1704118200000,
+        1704118200000,
+        1704117600000,
+        null
+      ],
+      "versions_at_1100": [
+        103,
+        97
+      ]
+    },
+    {
+      "as_of_ms": 1704118800000,
+      "close": [
+        102,
+        101,
+        104,
+        97,
+        106,
+        105
+      ],
+      "missing_ms": [],
+      "receipt_ms": [
+        1704118200000,
+        1704117600000,
+        1704118200000,
+        1704118200000,
+        1704117600000,
+        1704118800000
+      ],
+      "versions_at_1100": [
+        103,
+        97
+      ]
+    },
+    {
+      "as_of_ms": 1704119400000,
+      "close": [
+        102,
+        101,
+        104,
+        97,
+        106,
+        105
+      ],
+      "missing_ms": [],
+      "receipt_ms": [
+        1704118200000,
+        1704117600000,
+        1704118200000,
+        1704118200000,
+        1704117600000,
+        1704118800000
+      ],
+      "versions_at_1100": [
+        103,
+        97
+      ]
+    }
+  ],
+  "event_ms": [
+    1704096000000,
+    1704099600000,
+    1704103200000,
+    1704106800000,
+    1704110400000,
+    1704114000000
+  ],
+  "harness_sha256": "1c55b1c89a9123bdf38de70628be7fa24bd0ce9f542662486282136f7dc1dbf4",
+  "kind": "invented candles, real local SQLite transaction results",
+  "matched_original_queries": true,
+  "module_sha256": "573182d97698d6dceed403cd38bac7d9c62b0b7bd571cb85ee5edd2c7d43e37e"
+}

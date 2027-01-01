@@ -1,0 +1,48 @@
+{
+  "sha256": {
+    "crypto_runner.py": "49c2a04db6b499b2cfb033d83ba24f300647b7127c51687a93dc8a2ef525620f",
+    "crypto_desk.py": "c0e465d0eff8462f2f1f9f2bdbec6b0126da6d58e4013fc478a544ba74161105",
+    "crypto_status_scenarios.py": "f138b44fb2c170bfd34b75b2e91891caf08baa84246f73570dba11aad075d902"
+  },
+  "environment": [
+    "darwin",
+    "arm64",
+    "3.13.11",
+    "3.51.0"
+  ],
+  "before_select": {
+    "fill": [
+      "after",
+      "after",
+      "mixed",
+      "mixed",
+      "before",
+      "before"
+    ],
+    "absent": [
+      "after",
+      "after",
+      "mixed",
+      "mixed",
+      "mixed",
+      "mixed"
+    ],
+    "late": [
+      "after",
+      "after",
+      "mixed",
+      "mixed",
+      "mixed",
+      "mixed"
+    ],
+    "decision": [
+      "after",
+      "after",
+      "mixed",
+      "mixed",
+      "mixed",
+      "before"
+    ]
+  },
+  "stale_reader": "accepted"
+}

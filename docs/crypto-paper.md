@@ -134,6 +134,32 @@ a sale. While the runner stays on, it can still process a sale already
 decided, a loss trigger or an explicit exit. Expiry leaves any remaining
 positions open. Desktop notifications can be missed.
 
+## What status can tell you
+
+During a purchase, a report may still show the order waiting or it may
+show the resulting holding. The command reads the holdings, orders, holds,
+valuation and last decision together. It uses that same decision to check
+whether a day or week was missed. A late fill can therefore move from
+missing to held without disappearing between two parts of the report.
+
+The report describes a local commit. The runner can commit again before
+you see the output, and the broker can be ahead of the ledger. Check the
+age of the last step and valuation. Quote archive age comes from a
+separate file and can change independently. A blank holdings list alone
+cannot establish that the account is flat.
+
+Keep the campaign folder owner-only (0700) and the ledger an owner-only
+regular file (0600). The reader rejects links, unsafe permissions, missing
+position entries and invalid reported amounts. It opens the ledger read-only.
+
+If the campaign changed while the reader was opening it, the command
+can refuse the report. Confirm the intended campaign before reading again.
+If the ledger is missing, locked or unreadable, keep it intact and check
+the paper account directly. Never send a replacement order based on a
+missing report. See the [concurrent writer tests](evidence/status/README.md)
+for examples and limits. Keep an active campaign on the installation
+approved for it. Changing the runner changes its code identity.
+
 ## What the loss setting means
 
 Suppose the campaign starts with $1,000 and reaches a confirmed high of

@@ -181,6 +181,17 @@ class Feed:
             return False
         return True
 
+    def closes(self, pair: str, last: date, count: int) -> list[float]:
+        """Return a pair's daily closes, oldest first. Every day must have one."""
+        stop = time.monotonic() + self._budget
+        found = []
+        for n in range(count):  # The last day first, as it is the one that is late.
+            close, _ = self._close(pair, last - timedelta(days=n), stop)
+            if close is None:
+                raise NotReady("A day's price is not published")
+            found.append(close)
+        return found[::-1]
+
     def decide(
         self, pairs: tuple[str, ...], monday: date, *, patient: bool = False
     ) -> tuple[dict[str, float], str]:

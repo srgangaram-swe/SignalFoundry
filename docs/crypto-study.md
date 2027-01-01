@@ -75,8 +75,14 @@ make the next comparison harder to interpret.
 
 ## What a simulated fill assumes
 
-The historical prices came from Binance spot markets in USDT. The
-universe used Bitcoin and ten other coins ranked by the previous
+We converted [Binance Vision](https://data.binance.vision/) spot prices
+in USDT into simulated portfolio returns. The derived results, including
+the calendar chart and its data, carry the
+[CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+and [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md).
+These terms apply to the derived results. No raw prices accompany them.
+
+The universe used Bitcoin and ten other coins ranked by the previous
 December's trading volume. A signal saw closed data. The simulation
 used the next available hourly opening price and charged 0.40% per
 purchase or sale. It marked positions at the close without forcing a
