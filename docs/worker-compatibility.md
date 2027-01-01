@@ -68,6 +68,10 @@ matrix expansion. The AlphaForge container test prepares its own worker.
 The integration job runs the installed command before it installs the
 development packages, which can hide missing runtime imports. The service
 job checks the full runtime license inventory as well as the application.
+It builds a [detached copy](../foundry_build/service_recipe.py) with a
+single Dockerfile change. The normal worker keeps its original identity.
+The [two-date comparison](qualification.md#checking-two-utc-dates)
+explains how we checked the image against the earlier build.
 The [test inventory](worker-tests.csv) records each removed,
 moved or replaced test and parameter and explains why. Read the referenced
 assertions alongside the diff. Keep the coverage floors at 90% for
@@ -83,7 +87,8 @@ from the repository root after following the checkout instructions.
 ```sh
 uv run --locked --extra dev python -m foundry_build.workflows --check
 uv run --locked --extra dev python -m foundry_build.contracts --check
-uv run --locked --extra dev python -m pytest tests/test_worker_build.py tests/test_service_image.py
+uv run --locked --extra dev python -m pytest tests/test_worker_build.py \
+  tests/test_service_image.py tests/test_service_recipe.py
 ```
 
 ## Reading earlier results

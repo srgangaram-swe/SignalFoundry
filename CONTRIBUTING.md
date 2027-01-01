@@ -59,9 +59,11 @@ The root workflow generator starts with the original jobs. Review its
 changes against the [control inventory](docs/worker-compatibility.md#control-inventory). Keep both
 dependency reviews, the browser tests, the dry run, the independent audits
 and the image checks. The workflow never publishes the worker images.
-[Service verification](docs/qualification.md) uses the same reconstructed
-Signalattice revision as the other jobs. Keep the original patch and the
-subsequent worker changes separately reviewable.
+[Service verification](docs/qualification.md#checking-two-utc-dates) takes
+one extra step in a disposable copy of Signalattice. Only the Dockerfile
+changes there. Keep the original patch, worker changes and image recipe
+separately reviewable. Check the pinned manifest against two build dates
+before proposing a new image identity.
 
 Research integration tests instrument the real isolated package workers when
 `FOUNDRY_TEST_COVERAGE=1`; this is a test-only boundary, not a runtime feature or
