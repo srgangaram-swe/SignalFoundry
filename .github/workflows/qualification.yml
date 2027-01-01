@@ -1424,6 +1424,10 @@ jobs:
         version: 0.11.32
     - name: Start the installed CLI without development dependencies
       run: uv run --locked --isolated --no-dev --no-editable signal-foundry --help
+    - name: Verify the installed paper CLI and campaign code offline
+      run: 'uv run --locked --isolated --no-dev --no-editable signal-foundry crypto-paper --help
+
+        uv run --locked --isolated --no-dev --no-editable python -I foundry_build/check_installed.py'
     - run: uv sync --locked --extra dev
     - run: uv run --locked python -m foundry_build.workers alphaforge
     - run: uv run --locked python -m foundry_build.workers signalattice
@@ -1435,8 +1439,8 @@ jobs:
     - run: uv run python -m foundry_build.workflows --check
     - env:
         FOUNDRY_TEST_COVERAGE: '1'
-      run: uv run pytest --cov=foundry_build --cov=signal_foundry --cov-branch --cov-report=term-missing
-        --cov-fail-under=90
+      run: uv run pytest -n 4 --dist=loadfile --max-worker-restart=0 --durations=12 --cov=foundry_build
+        --cov=signal_foundry --cov-branch --cov-report=term-missing --cov-fail-under=90
     - run: uv run python -m foundry_build.contracts --check
     - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
       with:

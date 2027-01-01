@@ -354,6 +354,15 @@ def test_integration_checks_the_installed_cli_without_development_packages() -> 
     assert commands.index(smoke) < commands.index("uv sync --locked --extra dev")
     step = steps[commands.index(smoke)]
     assert set(step) == {"name", "run"}
+    paper = (
+        smoke.replace(" --help", " crypto-paper --help")
+        + "\nuv run --locked --isolated --no-dev --no-editable"
+        " python -I foundry_build/check_installed.py"
+    )
+    assert commands.count(paper) == 1
+    assert commands.index(smoke) < commands.index(paper)
+    assert commands.index(paper) < commands.index("uv sync --locked --extra dev")
+    assert set(steps[commands.index(paper)]) == {"name", "run"}
 
 
 def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
@@ -361,9 +370,17 @@ def test_assembly_requires_both_independent_jobs_to_succeed() -> None:
     assert "needs" not in jobs["integration"] and "needs" not in jobs["nexus"]
     assert jobs["integration"]["runs-on"] == "ubuntu-latest"
     assert jobs["nexus"]["runs-on"] == "macos-15-intel"
-    assert any(
-        "--cov-fail-under=90" in step.get("run", "")
+    coverage = [
+        step
         for step in jobs["integration"]["steps"]
+        if "--cov-fail-under=90" in step.get("run", "")
+    ]
+    assert len(coverage) == 1
+    assert coverage[0]["env"]["FOUNDRY_TEST_COVERAGE"] == "1"
+    assert coverage[0]["run"] == (
+        "uv run pytest -n 4 --dist=loadfile --max-worker-restart=0"
+        " --durations=12 --cov=foundry_build --cov=signal_foundry"
+        " --cov-branch --cov-report=term-missing --cov-fail-under=90"
     )
     assert any(
         step.get("run") == "npx playwright install chromium webkit"

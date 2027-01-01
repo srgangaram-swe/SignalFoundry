@@ -15,6 +15,12 @@ Portfolio can read a single explicitly selected Alpaca account. Paper orders
 still require a separate qualified campaign. Live routing is disabled and the
 authorized capital is zero.
 
+**What happened in 2025 and 2026?** In a [crypto simulation](docs/crypto-study.md),
+the weekly rule gained 10.9% in 2025 and lost 8.7% through December 28, 2026.
+Daily Bitcoin lost money in both periods. Each trade cost an assumed 0.40%
+per side. You can [check the installed paper CLI](docs/crypto-paper.md#before-creating-a-campaign)
+without connecting an account.
+
 **Did more complex models pay for themselves?** XGBoost led the long/short
 test, but its estimated advantage over Ridge was uncertain. In a separate
 four-day test on ten stocks, adding peers to a learned policy earned an
@@ -52,6 +58,7 @@ each fill in Nexus.
 | Compare XGBoost, neural networks and trading rules | [Recorded results](docs/paired-research.md) | Inspect costs, forecast errors and held-out results from historical runs |
 | Compare stock rankings, news and execution | [Policy Lab](docs/policy-lab.md#run-the-example) | Offline bagging, boosting, Q-learning, PPO and a check on the daily goal |
 | Compare opening volume, technical indicators and trading frequency | [Morning and timing studies](docs/frequency-study.md#open-the-studies) | Inspect saved blocks, refit a panel and check two cash rules |
+| Rehearse a crypto rule | [Crypto paper runner](docs/crypto-paper.md) | Separate Mac CLI. A campaign can submit simulated orders after approval. A drawdown can trigger an exit attempt |
 | Practice recovery after a missing receipt | [Paper drill](docs/paper-drill.md) | Two isolated processes replay fills and reconcile cash with a local venue |
 | Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
 | Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |
@@ -245,6 +252,28 @@ classDiagram
     CapitalWorker --> Alpaca : paper GET
     LiveReads --> LiveKeychain
     Alpaca --> PaperKeychain
+```
+
+### Crypto paper campaigns
+
+The Mac CLI has its own ledger and approval. Neither Nexus nor a stock
+profile can start it. The [operator guide](docs/crypto-paper.md) covers a
+missed decision, late fill and frozen exit.
+
+```mermaid
+classDiagram
+    direction LR
+    CryptoCLI --> Campaign : bind approval to installed code
+    CryptoCLI --> Ledger : record holds and inspect status
+    CryptoCLI --> CryptoRunner : explicit run
+    CryptoRunner --> Host : power and clock
+    CryptoRunner --> Feed : closed UTC days
+    Feed --> Trend : compute fixed targets
+    CryptoRunner --> Ledger : claim before submit
+    CryptoRunner --> PaperCrypto : reconcile and dispatch
+    PaperCrypto --> Ledger : check holds before sending
+    PaperCrypto --> AlpacaPaper : simulated spot orders
+    PaperCrypto --> AlpacaData : quotes
 ```
 
 ### Capital review and terminal practice

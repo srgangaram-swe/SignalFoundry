@@ -192,7 +192,7 @@ def test_worker_recipe_rejects_symlinks_and_unsafe_build_roots(
     assert list(target.iterdir()) == []
 
 
-@pytest.mark.parametrize("name", [*locks.RETIRED, "untrusted"])
+@pytest.mark.parametrize("name", [*sorted(locks.RETIRED), "untrusted"])
 def test_reject_unavailable_or_retired_distributions(name: str) -> None:
     item = {
         "name": name,

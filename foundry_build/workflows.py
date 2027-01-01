@@ -212,6 +212,15 @@ def generate(root: Path) -> dict[str, Any]:
                     " signal-foundry --help"
                 ),
             },
+            {
+                "name": "Verify the installed paper CLI and campaign code offline",
+                "run": (
+                    "uv run --locked --isolated --no-dev --no-editable"
+                    " signal-foundry crypto-paper --help\n"
+                    "uv run --locked --isolated --no-dev --no-editable"
+                    " python -I foundry_build/check_installed.py"
+                ),
+            },
             {"run": "uv sync --locked --extra dev"},
             {"run": "uv run --locked python -m foundry_build.workers alphaforge"},
             {"run": "uv run --locked python -m foundry_build.workers signalattice"},
@@ -229,7 +238,8 @@ def generate(root: Path) -> dict[str, Any]:
             {
                 "env": {"FOUNDRY_TEST_COVERAGE": "1"},
                 "run": (
-                    "uv run pytest --cov=foundry_build --cov=signal_foundry"
+                    "uv run pytest -n 4 --dist=loadfile --max-worker-restart=0"
+                    " --durations=12 --cov=foundry_build --cov=signal_foundry"
                     " --cov-branch --cov-report=term-missing --cov-fail-under=90"
                 ),
             },
