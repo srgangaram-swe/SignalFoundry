@@ -15,10 +15,38 @@ Portfolio can read a single explicitly selected Alpaca account. Paper orders
 still require a separate qualified campaign. Live routing is disabled and the
 authorized capital is zero.
 
-**What happened in 2025 and 2026?** In a [crypto simulation](docs/crypto-study.md),
-the weekly rule gained 10.9% in 2025 and lost 8.7% through December 28, 2026.
-Daily Bitcoin lost money in both periods. Each trade cost an assumed 0.40%
-per side. You can [check the installed paper CLI](docs/crypto-paper.md#before-creating-a-campaign)
+## Backtest and paper results
+
+The weekly rule gained about 1.3% in the last 727 days of the backtest.
+A 10.9% gain in 2025 nearly disappeared in 2026. Daily Bitcoin and passive
+Bitcoin both lost money over those two periods.
+
+| Historical simulation | 2025 | 2026 to Dec 28 | Worst drawdown, 2023 to Dec 28, 2026 |
+| --- | ---: | ---: | ---: |
+| Weekly trend | +10.9% | −8.7% | −24.5% |
+| Daily Bitcoin trend | −4.7% | −15.4% | −33.9% |
+| Hold Bitcoin | −6.3% | −44.1% | −65.4% |
+| Cash at zero interest | 0% | 0% | 0% |
+
+These [historical simulations](docs/crypto-study.md) charge 0.40% on each
+purchase and sale. The drawdown column uses all 1,458 evaluation days.
+The [full comparison](docs/evidence/crypto/results.json) covers six rules,
+including the ones that fared worse. We calculated these figures from
+[Binance Vision](https://data.binance.vision/) prices. The derived results
+are available under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+and the [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md).
+
+**Paper trading, January 1, 2027.** There is no completed 42-day forward
+comparison to report here. We keep missing observations separate from flat
+returns. The [paper evaluation plan](docs/crypto-study.md#how-to-judge-the-next-42-days)
+counts days spent in cash and checks costs, missed decisions and open orders.
+The [put study](docs/put-selling.md) stays private where the data terms
+restrict publication.
+
+A local [status report](docs/crypto-paper.md#what-status-can-tell-you) can
+show what the runner recorded, even during settlement. Check the account
+separately before relying on a position or order. You can
+[check the installed command](docs/crypto-paper.md#before-creating-a-campaign)
 without connecting an account.
 
 **Did more complex models pay for themselves?** XGBoost led the long/short
