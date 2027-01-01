@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager, suppress
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -423,9 +423,29 @@ def watch_archive(folder: Path, start: date, sender: Banner, now: datetime) -> N
             told.touch(mode=0o600)
 
 
+def _reported_amount(text: str) -> Decimal:
+    # The broker allows 18 integer and 22 fractional digits per input.
+    # Allow sums of ten products in the runner's fixed-point representation.
+    if not re.fullmatch(r"-?[0-9]{1,40}(?:\.[0-9]{1,44})?", text):
+        raise FoundryError("crypto_ledger", "Invalid amount in the ledger.", 409)
+    return Decimal(text)
+
+
 def status(ledger: Ledger, now: datetime) -> dict[str, object]:
-    """Say how it is doing, without an account number."""
-    state, week, ticket = ledger.state(), ledger.week(), ledger.waiting()
+    """Report one local snapshot without an account number."""
+    try:
+        snapshot = ledger.status_snapshot()
+    except (ValueError, InvalidOperation, AttributeError) as exc:
+        raise FoundryError("crypto_ledger", "Cannot decode the report.", 409) from exc
+    state, week = snapshot.state, snapshot.week
+    total = _reported_amount(state.total)
+    quantities = {p: _reported_amount(a.quantity) for p, a in state.coins.items()}
+    if (
+        _reported_amount(state.high) < ledger.campaign.capital
+        or quantities.keys() != set(ledger.campaign.pairs)
+        or any(q < 0 for q in quantities.values())
+    ):
+        raise FoundryError("crypto_ledger", "Inconsistent campaign state.", 409)
     age = None if state.stepped is None else int((now - state.stepped).total_seconds())
     capital = ledger.campaign.capital
     return {
@@ -437,13 +457,13 @@ def status(ledger: Ledger, now: datetime) -> dict[str, object]:
         "started_with": capital,
         "value": state.total,
         "highest": state.high,
-        "change_pct": f"{(Decimal(state.total) / capital - 1) * 100:.2f}",
-        "held": sorted(p for p, a in state.coins.items() if Decimal(a.quantity)),
+        "change_pct": f"{(total / capital - 1) * 100:.2f}",
+        "held": sorted(p for p, q in quantities.items() if q),
         "ended": now.date() > ledger.campaign.last,
-        "missed_this_week": missed_week(ledger, state, now) is not None,
+        "missed_this_week": missed_week(ledger.campaign, state, week, now) is not None,
         "last_decision": week.monday.isoformat() if week else None,
-        "order_waiting": ticket is not None,
-        "orders_never_found": len(ledger.lost()),
+        "order_waiting": snapshot.waiting,
+        "orders_never_found": snapshot.absent,
     }
 
 
@@ -518,7 +538,7 @@ def main(
         if not silent:  # The trader's own trouble comes first.
             watch_archive(folder, ledger.campaign.start, Banner(), now)
         return {"silent": silent}
-    ledger = Ledger(folder / "ledger.sqlite")
+    ledger = Ledger(folder / "ledger.sqlite", read_only=args.action == "status")
     if args.action == "status":
         return status(ledger, now) | {
             "seconds_since_last_archived_price": _archived(folder, now)

@@ -239,3 +239,15 @@ def test_the_download_accepts_only_plain_answers(monkeypatch):
         crypto_feed.http.client, "HTTPSConnection", Web([(200, b"one")])
     )
     assert crypto_feed._get("/one") == b"one"
+
+
+def test_closes_need_every_day(tmp_path):
+    host = Host()
+    feed = Feed(tmp_path.resolve() / "prices", host)
+    last = MONDAY - timedelta(days=1)
+    found = feed.closes("BTCUSDT", last, 3)
+    days = [(last - timedelta(days=n) - date(2026, 10, 1)).days for n in (2, 1, 0)]
+    assert found == [100.0 + n + 3 * (n % 2) for n in days]
+    host.quiet.add(("AAAUSDT", last))
+    with pytest.raises(NotReady, match="not published"):
+        feed.closes("AAAUSDT", last, 3)
