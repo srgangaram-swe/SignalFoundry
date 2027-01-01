@@ -405,6 +405,11 @@ and [security boundaries](SECURITY.md).
 
 ## Research and engineering evidence
 
+The [private archive](docs/market-archive.md) keeps each market correction
+with its receipt time. A [six-candle example](docs/evidence/archive/timeline.png)
+shows why an earlier decision can see a different closing price from a
+later report. It uses invented data and runs without a provider.
+
 [Rolling research](docs/paired-research.md) compares forecasts on 19 symbols,
 shows when an SVM band missed the next move and checks what each strategy
 kept after costs. The same study compares six daily learners and two controls
