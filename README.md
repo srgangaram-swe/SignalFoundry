@@ -59,6 +59,7 @@ each fill in Nexus.
 | Compare stock rankings, news and execution | [Policy Lab](docs/policy-lab.md#run-the-example) | Offline bagging, boosting, Q-learning, PPO and a check on the daily goal |
 | Compare opening volume, technical indicators and trading frequency | [Morning and timing studies](docs/frequency-study.md#open-the-studies) | Inspect saved blocks, refit a panel and check two cash rules |
 | Rehearse a crypto rule | [Crypto paper runner](docs/crypto-paper.md) | Separate Mac CLI. A campaign can submit simulated orders after approval. A drawdown can trigger an exit attempt |
+| Follow a simulated put sale to its settlement | [Weekly puts](docs/put-selling.md) | Invented offline example. An optional local book reads public quotes. No account and no orders |
 | Practice recovery after a missing receipt | [Paper drill](docs/paper-drill.md) | Two isolated processes replay fills and reconcile cash with a local venue |
 | Test a stock with and without peers | [Rolling models](docs/operator-workstation.md#run-rolling-models) | Refit every two trading hours, then inspect support bands, correlations and simulated trades |
 | Compare model returns to cash and holding | [Daily and intraday backtests](docs/operator-workstation.md) | Historical simulation and a five-second replay |

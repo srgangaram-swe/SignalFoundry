@@ -20,7 +20,7 @@ from signal_foundry.manager import Manager
 from signal_foundry.nexus import load_bundle
 from signal_foundry.runner import Runner
 from signal_foundry.store import Store
-from signal_foundry.trading import crypto_desk
+from signal_foundry.trading import crypto_desk, put_book
 from signal_foundry.trading.backtest import BacktestRequest
 from signal_foundry.trading.binding import bind_disabled
 from signal_foundry.trading.pace.service import PaceLab
@@ -137,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     paper.add_argument("--after", type=int, default=0)
     paper.add_argument("--limit", type=int, default=100)
     crypto_desk.add(commands)
+    put_book.add_command(commands)
     for name in ("validate", "run"):
         command = commands.add_parser(name)
         command.add_argument("request", type=Path)
@@ -164,6 +165,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.paper_config or args.minute_study or args.policy_plan:
                 raise FoundryError("crypto_mode", "Run this command by itself.")
             print(encode(crypto_desk.main(args)).decode())
+            return 0
+        if args.command == "put-book":
+            if args.paper_config or args.minute_study or args.policy_plan:
+                raise FoundryError("put_book_mode", "Run this command by itself.")
+            print(encode(put_book.main(args)).decode())
             return 0
         if args.command == "study":
             result = study_factory().action(Action(operation="train"))
