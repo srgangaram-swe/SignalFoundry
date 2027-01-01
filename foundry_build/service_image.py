@@ -30,7 +30,8 @@ if sys.version_info[:3] != (3, 13, 18):
     raise SystemExit("service interpreter needs a new license review")'
 """
 )
-_BIND = r"""source_dir="$RUNNER_TEMP/service-source"
+_BIND = r"""service_parent="$RUNNER_TEMP/service-build"
+source_dir="$service_parent/service-source"
 patch="$GITHUB_WORKSPACE/foundry_build/signalattice-service.patch"
 before=c5b3d2ec3a1f3b585ee42a0a60638cdf7cc41768
 after=c6985e55aae222d206f5cd321bfe07cff9718b09
@@ -41,15 +42,18 @@ tree=@TREE@
 image=@IMAGE@
 image_tree=@IMAGE_TREE@
 export GIT_NO_REPLACE_OBJECTS=1 GIT_TERMINAL_PROMPT=0
-[[ ! -e "$source_dir" && ! -L "$source_dir" ]] || exit 1
+mkdir -m 0700 "$service_parent" || exit 1
 [[ "$(git rev-parse HEAD)" == "$release" ]] || exit 1
 [[ "$(git rev-parse 'HEAD^{tree}')" == "$tree" ]] || exit 1
 [[ "$(git rev-parse HEAD^)" == "$after" ]] || exit 1
 [[ "$(git rev-parse HEAD^^)" == "$before" ]] || exit 1
 changes="$(git status --porcelain --untracked-files=all)"
 [[ -z "$changes" ]] || exit 1
-(cd "$GITHUB_WORKSPACE" && \
-  python -B -m foundry_build.service_recipe --build-in "$RUNNER_TEMP")
+(
+  umask 022
+  cd "$GITHUB_WORKSPACE"
+  python -B -m foundry_build.service_recipe --build-in "$service_parent"
+)
 cd "$source_dir"
 [[ "$(git rev-parse HEAD)" == "$image" ]] || exit 1
 [[ "$(git rev-parse HEAD^)" == "$release" ]] || exit 1
@@ -58,6 +62,8 @@ cd "$source_dir"
 [[ "$(git diff --name-only HEAD^ HEAD)" == Dockerfile ]] || exit 1
 changes="$(git status --porcelain --untracked-files=all --ignored)"
 [[ -z "$changes" ]] || exit 1
+# Only the verified child is mounted read-only for the test and scanner UIDs.
+chmod 0755 "$source_dir"
 echo "Service source $before -> $after -> $release -> $image"
 printf '%s\n' "SERVICE_SOURCE=$source_dir" "SERVICE_REVISION=$image" \
   "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"

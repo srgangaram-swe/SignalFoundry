@@ -30,8 +30,9 @@ def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return work / "service-source"
 
 
+@pytest.mark.parametrize("mask", [0o022, 0o077])
 def test_generated_job_reconstructs_the_detached_child(
-    source: Path, tmp_path: Path
+    source: Path, tmp_path: Path, mask: int
 ) -> None:
     work = tmp_path.resolve()
     job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
@@ -41,7 +42,7 @@ def test_generated_job_reconstructs_the_detached_child(
         if step.get("name", "").startswith("Establish deterministic")
     )
     # Execute the actual checkout part of the job without creating its canary.
-    start = script.index('source_dir="$RUNNER_TEMP/service-source"')
+    start = script.index('service_parent="$RUNNER_TEMP/service-build"')
     output = work / "env"
     parent = resolve(WORKER, "HEAD")
     assert git(WORKER, "show", "-s", "--format=%ct").strip() == EPOCH.encode()
@@ -49,6 +50,7 @@ def test_generated_job_reconstructs_the_detached_child(
         ["bash", "-euo", "pipefail", "-c", script[start:]],
         cwd=WORKER,
         check=True,
+        umask=mask,
         timeout=60,
         env={
             "PATH": (
@@ -62,7 +64,17 @@ def test_generated_job_reconstructs_the_detached_child(
             "source_date_epoch": EPOCH,
         },
     )
-    other = work / "service-source"
+    other = work / "service-build/service-source"
+    assert source.stat().st_mode & 0o777 == 0o700
+    assert other.parent.stat().st_mode & 0o777 == 0o700
+    assert other.stat().st_mode & 0o777 == 0o755
+    # UID 65532 sees the read-only bind starting at the child, not its parent.
+    for path in [other, *other.rglob("*")]:
+        if ".git" in path.relative_to(other).parts:
+            continue
+        assert not path.is_symlink()
+        need = 0o005 if path.is_dir() else 0o004
+        assert path.stat().st_mode & (need | 0o022) == need, path
     assert output.read_text().splitlines() == [
         f"SERVICE_SOURCE={other}",
         f"SERVICE_REVISION={service_recipe.REVISION}",
@@ -351,7 +363,7 @@ def test_check_runs_after_both_clean_builds_and_the_full_scans() -> None:
     assert "service-a.tar" in prior and "service-b.tar" in prior
     assert "verify_service_container.py scans" in prior
     assert "--image-full-license-scan" in prior
-    assert 'service_recipe --build-in "$RUNNER_TEMP"' in prior
+    assert 'service_recipe --build-in "$service_parent"' in prior
 
 
 def test_export_requires_the_whole_digest(tmp_path: Path) -> None:

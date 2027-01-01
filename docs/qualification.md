@@ -44,6 +44,12 @@ uv run --locked --extra dev python -B -m foundry_build.service_recipe --build-in
 git -C "$work/service-source" diff HEAD^ HEAD
 ```
 
+The local command leaves the checkout private. CI keeps a private parent
+directory (0700) and mounts only the verified child (0755) read-only.
+The test container and repository scanner run as UID 65532. They need to
+read files and traverse directories inside that mount. Neither receives
+the parent directory or a writable checkout.
+
 The CLI and scientific tests use the pinned [Python](https://hub.docker.com/_/python)
 3.13 slim Bookworm image. The service uses the pinned 3.13 Alpine 3.25
 image on Linux amd64 for both its builder and its runtime. The build verifies
