@@ -18,7 +18,9 @@ export function ConfigurationFields({
 }) {
   return (
     <div className="configuration-fields">
-      {GROUPS.map(([group, schema, title]) => (
+      {GROUPS.filter(
+        ([group]) => group !== "data" || request.data.kind === "synthetic",
+      ).map(([group, schema, title]) => (
         <details key={group}>
           <summary>{title}</summary>
           {Object.entries(fields[schema]).map(([name, definition]) => {

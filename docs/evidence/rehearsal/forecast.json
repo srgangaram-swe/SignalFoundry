@@ -1,0 +1,104 @@
+{
+  "schema": "minute-reference-1",
+  "plan": "2b9db412acab582532507fb6aac744424ea303644cd970bd31698977706c50da",
+  "artifact": "0356144112f51e69620be1f3904be45eda9d45279d720e2d1f2e0d1a4e3cc134",
+  "decision": "NO_GO",
+  "experiment": "Historical simulation",
+  "cost_bps_per_side": 10,
+  "hurdle_bps": 30.02002002002002,
+  "test_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24"
+  ],
+  "instruments": [
+    {
+      "symbol": "BAC",
+      "bars": 3720,
+      "training": {
+        "count": 360,
+        "mae_bps": 9.630376259417563,
+        "zero_mae_bps": 9.637065349811765
+      },
+      "validation": {
+        "count": 180,
+        "mae_bps": 8.785720983415123,
+        "zero_mae_bps": 8.69744715105093
+      },
+      "holdout": {
+        "count": 210,
+        "mae_bps": 5.547497407691209,
+        "zero_mae_bps": 5.533248979324836
+      },
+      "daily_excess_mae_bps": [
+        -0.01873369694374194,
+        0.13603913235993215,
+        0.008454616056118525,
+        -0.15178110438000836
+      ],
+      "trades": 0,
+      "gross_usd": 0.0,
+      "net_usd": 0.0,
+      "always_enter_net_usd": -19.3782944
+    },
+    {
+      "symbol": "F",
+      "bars": 3720,
+      "training": {
+        "count": 360,
+        "mae_bps": 13.228204401643493,
+        "zero_mae_bps": 13.305956411130019
+      },
+      "validation": {
+        "count": 180,
+        "mae_bps": 13.78548974338406,
+        "zero_mae_bps": 13.792423925578522
+      },
+      "holdout": {
+        "count": 210,
+        "mae_bps": 10.894166974789908,
+        "zero_mae_bps": 10.815884101112806
+      },
+      "daily_excess_mae_bps": [
+        0.15889495291140143,
+        -0.06278250031765964,
+        0.15171081295645195,
+        0.05233358463915927
+      ],
+      "trades": 0,
+      "gross_usd": 0.0,
+      "net_usd": 0.0,
+      "always_enter_net_usd": -4.6090638
+    },
+    {
+      "symbol": "T",
+      "bars": 3720,
+      "training": {
+        "count": 360,
+        "mae_bps": 10.42285198800945,
+        "zero_mae_bps": 10.419974840707606
+      },
+      "validation": {
+        "count": 180,
+        "mae_bps": 9.533510778097739,
+        "zero_mae_bps": 9.374608006944845
+      },
+      "holdout": {
+        "count": 210,
+        "mae_bps": 7.014490777652592,
+        "zero_mae_bps": 7.01182517563485
+      },
+      "daily_excess_mae_bps": [
+        0.0074746404973780045,
+        -0.006185182193101824,
+        0.010721325230343304,
+        -0.005362352945046389
+      ],
+      "trades": 0,
+      "gross_usd": 0.0,
+      "net_usd": 0.0,
+      "always_enter_net_usd": -9.5955326
+    }
+  ]
+}

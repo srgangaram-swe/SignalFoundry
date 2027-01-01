@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from signal_foundry.boundary import MAX_REQUEST_BYTES, FoundryError, decode, encode
 from signal_foundry.contracts import ResearchRequest
+from signal_foundry.worker_build import verify_environment
 
 
 def limits() -> None:
@@ -40,6 +41,30 @@ def dispatch(source: str, operation: str, payload: dict[str, Any], root: Path) -
         if operation == "validate" and bundles is not None:
             return inspect_bundle(bundles, payload["bundle_id"]).model_dump(mode="json")
     elif source == "alphaforge":
+        if operation == "pace-study":
+            from signal_foundry.trading.pace.engine import compare as pace
+            from signal_foundry.trading.policy_lab.plan import Work
+
+            return pace(root, Work.model_validate(payload["request"])).wire()
+        if operation == "policy-lab":
+            from signal_foundry.trading.policy_lab.engine import (
+                compare as compare_policies,
+            )
+            from signal_foundry.trading.policy_lab.plan import Work
+
+            return compare_policies(
+                root, Work.model_validate(payload["request"])
+            ).wire()
+        if operation == "rolling-study":
+            from signal_foundry.trading.rolling.contracts import RollingWork
+            from signal_foundry.trading.rolling.engine import compare
+
+            work = RollingWork.model_validate(payload["request"])
+            return compare(root, work).wire()
+        if operation == "capital-review":
+            from signal_foundry.worker_qualification import readiness
+
+            return readiness(payload["request"])
         if operation == "paper-qualification":
             from signal_foundry.worker_qualification import verify
 
@@ -78,9 +103,9 @@ def main() -> int:
         # Reserve stdout exclusively for the typed envelope; stderr remains
         # inside the same combined byte/time bounds, never an API response.
         with redirect_stdout(sys.stderr):
-            result = dispatch(
-                sys.argv[1], sys.argv[2], payload, Path(__file__).resolve().parents[1]
-            )
+            root = Path(__file__).resolve().parents[1]
+            verify_environment(root, sys.argv[1])
+            result = dispatch(sys.argv[1], sys.argv[2], payload, root)
         response = {"result": result}
     except FoundryError as exc:
         response = {

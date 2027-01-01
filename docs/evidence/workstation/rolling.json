@@ -1,0 +1,2102 @@
+{
+  "backends": [
+    "numpy 2.5.1",
+    "sklearn 1.9.0",
+    "xgboost 3.3.0",
+    "catboost 1.2.10"
+  ],
+  "cohorts": {
+    "development": {
+      "cash_net_usd": 0,
+      "centered": {
+        "above": 271,
+        "below": 214,
+        "either": 478,
+        "mean_width_bps": 35.04823803302438
+      },
+      "decisions": [
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 6,
+          "break_even_bps": 0.31559396483103075,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -1.7317523,
+            -2.1821495,
+            -1.9609324,
+            -1.0510601
+          ],
+          "costs": 7.1515943,
+          "exposure_minutes": 1285,
+          "features": "own",
+          "gross": 0.2257,
+          "max_drawdown_usd": -6.9258943,
+          "minutes": 5,
+          "model": "momentum",
+          "net": -6.9258943,
+          "net_double_cost": -14.0774886,
+          "return_pct": -0.15390876222222222,
+          "size_blocks": 67,
+          "target_days": 0,
+          "trades": 121,
+          "wins": 16
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 6,
+          "break_even_bps": 7.246439464212035,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.3377181,
+            -0.4108858,
+            -0.38992,
+            0.039515
+          ],
+          "costs": 1.5382727,
+          "exposure_minutes": 5410,
+          "features": "own",
+          "gross": 1.1147,
+          "max_drawdown_usd": -1.9199739,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": -0.4235727,
+          "net_double_cost": -1.9618454,
+          "return_pct": -0.009412726666666666,
+          "size_blocks": 48,
+          "target_days": 0,
+          "trades": 25,
+          "wins": 11
+        },
+        {
+          "active": 6,
+          "break_even_bps": 5.9825428634480255,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.16481180000000004,
+            -1.4719929999999999,
+            -0.1969126,
+            0.11725
+          ],
+          "costs": 3.4520437999999998,
+          "exposure_minutes": 5105,
+          "features": "peers",
+          "gross": 2.0652,
+          "max_drawdown_usd": -2.2966788000000005,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": -1.3868437999999998,
+          "net_double_cost": -4.8388876,
+          "return_pct": -0.030818751111111105,
+          "size_blocks": 57,
+          "target_days": 0,
+          "trades": 56,
+          "wins": 22
+        },
+        {
+          "active": 3,
+          "break_even_bps": -9.548858325096747,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.28181500000000004,
+            -0.30165000000000003,
+            0.0,
+            0.0
+          ],
+          "costs": 0.298465,
+          "exposure_minutes": 25,
+          "features": "own",
+          "gross": -0.28500000000000003,
+          "max_drawdown_usd": -0.6110150000000001,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": -0.583465,
+          "net_double_cost": -0.88193,
+          "return_pct": -0.012965888888888888,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 5,
+          "wins": 2
+        },
+        {
+          "active": 2,
+          "break_even_bps": -7.214139713839124,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.11272,
+            -0.31679,
+            0.0,
+            0.0
+          ],
+          "costs": 0.24951,
+          "exposure_minutes": 15,
+          "features": "peers",
+          "gross": -0.18,
+          "max_drawdown_usd": -0.42951,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": -0.42951,
+          "net_double_cost": -0.67902,
+          "return_pct": -0.009544666666666667,
+          "size_blocks": 1,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 0
+        },
+        {
+          "active": 2,
+          "break_even_bps": -14.006019608427449,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.35259,
+            0.022455,
+            -0.07265,
+            0.0
+          ],
+          "costs": 0.16778500000000002,
+          "exposure_minutes": 90,
+          "features": "own",
+          "gross": -0.235,
+          "max_drawdown_usd": -0.428825,
+          "minutes": 30,
+          "model": "band",
+          "net": -0.402785,
+          "net_double_cost": -0.57057,
+          "return_pct": -0.008950777777777778,
+          "size_blocks": 1,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 1
+        },
+        {
+          "active": 3,
+          "break_even_bps": -12.372782445776819,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.35259,
+            0.022455,
+            -0.15790510000000002,
+            0.0
+          ],
+          "costs": 0.2181401,
+          "exposure_minutes": 150,
+          "features": "peers",
+          "gross": -0.2699,
+          "max_drawdown_usd": -0.5104551,
+          "minutes": 30,
+          "model": "band",
+          "net": -0.4880401,
+          "net_double_cost": -0.7061801999999999,
+          "return_pct": -0.010845335555555556,
+          "size_blocks": 1,
+          "target_days": 0,
+          "trades": 5,
+          "wins": 1
+        },
+        {
+          "active": 2,
+          "break_even_bps": -12.348172166466611,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.387555,
+            -0.04248,
+            -0.0624215,
+            0.0
+          ],
+          "costs": 0.2203565,
+          "exposure_minutes": 35,
+          "features": "own",
+          "gross": -0.2721,
+          "max_drawdown_usd": -0.49682149999999997,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.4924565,
+          "net_double_cost": -0.712813,
+          "return_pct": -0.010943477777777778,
+          "size_blocks": 1,
+          "target_days": 0,
+          "trades": 4,
+          "wins": 0
+        },
+        {
+          "active": 3,
+          "break_even_bps": -9.702553045523597,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.387555,
+            -0.04248,
+            -0.1529665,
+            0.0
+          ],
+          "costs": 0.2959015,
+          "exposure_minutes": 85,
+          "features": "peers",
+          "gross": -0.2871,
+          "max_drawdown_usd": -0.5830015,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.5830015,
+          "net_double_cost": -0.878903,
+          "return_pct": -0.012955588888888888,
+          "size_blocks": 1,
+          "target_days": 0,
+          "trades": 7,
+          "wins": 0
+        }
+      ],
+      "decisions_30m": 2052,
+      "decisions_5m": 2232,
+      "errors_30m": {
+        "ensemble_own": {
+          "mae": 18.189343007392395,
+          "p90": 39.69774074422187
+        },
+        "ensemble_peers": {
+          "mae": 18.943241469669722,
+          "p90": 41.61952662555224
+        },
+        "forest_own": {
+          "mae": 18.472031041392572,
+          "p90": 40.506294926700846
+        },
+        "forest_peers": {
+          "mae": 19.50532510955432,
+          "p90": 44.800291094175506
+        },
+        "histogram_own": {
+          "mae": 18.966123644295948,
+          "p90": 40.47511010296159
+        },
+        "histogram_peers": {
+          "mae": 19.48184399147778,
+          "p90": 42.509580449311585
+        },
+        "ridge_own": {
+          "mae": 18.145128489319546,
+          "p90": 39.76445746557611
+        },
+        "ridge_peers": {
+          "mae": 19.879199581215996,
+          "p90": 42.54529698514354
+        },
+        "zero": {
+          "mae": 17.590997008728138,
+          "p90": 39.73803857470859
+        }
+      },
+      "errors_5m": {
+        "catboost_own": {
+          "mae": 7.1983780159705715,
+          "p90": 16.043552872325385
+        },
+        "catboost_peers": {
+          "mae": 7.21134758079707,
+          "p90": 15.838903993546928
+        },
+        "histogram_own": {
+          "mae": 7.578416756827945,
+          "p90": 16.922436315655595
+        },
+        "histogram_peers": {
+          "mae": 7.595085761802638,
+          "p90": 17.121647739385814
+        },
+        "neural_own": {
+          "mae": 7.632754495130022,
+          "p90": 16.568578758027847
+        },
+        "neural_peers": {
+          "mae": 11.616239331598027,
+          "p90": 23.83342216510436
+        },
+        "xgboost_own": {
+          "mae": 7.536632034772906,
+          "p90": 16.418488618950295
+        },
+        "xgboost_peers": {
+          "mae": 7.657990059277742,
+          "p90": 17.059015311829764
+        },
+        "zero": {
+          "mae": 7.040953652002376,
+          "p90": 15.680741310869719
+        }
+      },
+      "fits_per_feature_set": 99,
+      "hindsight": {
+        "best_after_fees_usd": 0.9880559,
+        "best_free_usd": 1.4827,
+        "days_at_target": 0,
+        "days_at_target_free": 0,
+        "no_profitable_round_trip": 12,
+        "starting_target_usd": 25.0,
+        "stock_days": 36
+      },
+      "mean_train_mae_bps": {
+        "catboost_own": 7.500438859789514,
+        "catboost_peers": 7.436212925191657,
+        "ensemble_own": 20.131790089827092,
+        "ensemble_peers": 18.100812116185857,
+        "histogram_own": 6.9134774208886345,
+        "histogram_peers": 6.539104358172321,
+        "neural_own": 7.837299001778465,
+        "neural_peers": 11.994109849099003,
+        "xgboost_own": 5.793000452803842,
+        "xgboost_peers": 5.570189173067093
+      },
+      "neural_loss_by_epoch": [
+        0.6369126184029632,
+        0.4151164623398465,
+        1.2196055167806708,
+        0.8215805618271204
+      ],
+      "q_final_max_change": [
+        0.5415960126745496,
+        0.5742745382028716
+      ],
+      "starting_usd": 4500.0,
+      "svr": {
+        "above": 266,
+        "below": 292,
+        "either": 553,
+        "mean_width_bps": 35.048238033024376
+      },
+      "symbols": [
+        "BAC",
+        "F",
+        "T",
+        "CCL",
+        "PFE",
+        "VZ",
+        "AAPL",
+        "MSFT",
+        "SPY"
+      ],
+      "trailing": {
+        "above": 689,
+        "below": 524,
+        "either": 1209,
+        "mean_width_bps": 30.700731507692243
+      }
+    },
+    "industries": {
+      "cash_net_usd": 0,
+      "centered": {
+        "above": 201,
+        "below": 150,
+        "either": 340,
+        "mean_width_bps": 50.24279059959909
+      },
+      "decisions": [
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 2,
+          "break_even_bps": -0.9994362735428868,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -2.0267308,
+            -1.8131444,
+            -2.2697702,
+            -1.0253112999999998
+          ],
+          "costs": 6.4866567,
+          "exposure_minutes": 660,
+          "features": "own",
+          "gross": -0.6483,
+          "max_drawdown_usd": -7.1349567,
+          "minutes": 5,
+          "model": "momentum",
+          "net": -7.1349567,
+          "net_double_cost": -13.621613400000001,
+          "return_pct": -0.23783189000000002,
+          "size_blocks": 199,
+          "target_days": 0,
+          "trades": 59,
+          "wins": 6
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 5.086582864960145,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.1129203,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.2298203,
+          "exposure_minutes": 10,
+          "features": "peers",
+          "gross": 0.1169,
+          "max_drawdown_usd": -0.1562703,
+          "minutes": 5,
+          "model": "neural",
+          "net": -0.1129203,
+          "net_double_cost": -0.3427406,
+          "return_pct": -0.0037640100000000004,
+          "size_blocks": 24,
+          "target_days": 0,
+          "trades": 2,
+          "wins": 0
+        },
+        {
+          "active": 2,
+          "break_even_bps": 34.63501186977811,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            1.2135603000000001,
+            0.50303,
+            1.02628,
+            -0.82506
+          ],
+          "costs": 0.7784897,
+          "exposure_minutes": 1680,
+          "features": "own",
+          "gross": 2.6963,
+          "max_drawdown_usd": -1.215135,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": 1.9178103,
+          "net_double_cost": 1.1393206,
+          "return_pct": 0.06392700999999999,
+          "size_blocks": 221,
+          "target_days": 0,
+          "trades": 7,
+          "wins": 5
+        },
+        {
+          "active": 2,
+          "break_even_bps": 19.40082941290742,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            1.7991053,
+            0.21395,
+            0.5956817,
+            -1.0504950000000002
+          ],
+          "costs": 1.657558,
+          "exposure_minutes": 1720,
+          "features": "peers",
+          "gross": 3.2157999999999998,
+          "max_drawdown_usd": -1.2807649999999997,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": 1.5582419999999997,
+          "net_double_cost": -0.0993160000000004,
+          "return_pct": 0.051941399999999985,
+          "size_blocks": 162,
+          "target_days": 0,
+          "trades": 15,
+          "wins": 7
+        },
+        {
+          "active": 1,
+          "break_even_bps": 11.710785840642984,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.179698,
+            0.2384101,
+            0.0,
+            0.0
+          ],
+          "costs": 0.3431879,
+          "exposure_minutes": 20,
+          "features": "own",
+          "gross": 0.4019,
+          "max_drawdown_usd": -0.235268,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.05871209999999999,
+          "net_double_cost": -0.2844758,
+          "return_pct": 0.0019570699999999996,
+          "size_blocks": 2,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 1
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 1.6678396259349353,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.11968,
+            -0.1017499,
+            -0.06283,
+            0.0
+          ],
+          "costs": 0.3411599,
+          "exposure_minutes": 70,
+          "features": "own",
+          "gross": 0.0569,
+          "max_drawdown_usd": -0.3244183,
+          "minutes": 30,
+          "model": "band",
+          "net": -0.2842599,
+          "net_double_cost": -0.6254198,
+          "return_pct": -0.00947533,
+          "size_blocks": 45,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 23.970170454545457,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.15736,
+            0.0
+          ],
+          "costs": 0.11264,
+          "exposure_minutes": 30,
+          "features": "peers",
+          "gross": 0.27,
+          "max_drawdown_usd": -0.13999999999999999,
+          "minutes": 30,
+          "model": "band",
+          "net": 0.15736,
+          "net_double_cost": 0.044719999999999996,
+          "return_pct": 0.005245333333333334,
+          "size_blocks": 28,
+          "target_days": 0,
+          "trades": 1,
+          "wins": 1
+        },
+        {
+          "active": 1,
+          "break_even_bps": 5.719338689744043,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.0500497,
+            -0.1067449,
+            0.0106964,
+            0.0
+          ],
+          "costs": 0.3412982,
+          "exposure_minutes": 15,
+          "features": "own",
+          "gross": 0.1952,
+          "max_drawdown_usd": -0.2131846,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.14609819999999998,
+          "net_double_cost": -0.48739639999999995,
+          "return_pct": -0.00486994,
+          "size_blocks": 45,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 1
+        },
+        {
+          "active": 1,
+          "break_even_bps": 8.855726347386316,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            -0.0128696,
+            0.0
+          ],
+          "costs": 0.1124696,
+          "exposure_minutes": 5,
+          "features": "peers",
+          "gross": 0.0996,
+          "max_drawdown_usd": -0.07668459999999999,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.012869600000000009,
+          "net_double_cost": -0.1253392,
+          "return_pct": -0.000428986666666667,
+          "size_blocks": 28,
+          "target_days": 0,
+          "trades": 1,
+          "wins": 0
+        }
+      ],
+      "decisions_30m": 1368,
+      "decisions_5m": 1488,
+      "errors_30m": {
+        "ensemble_own": {
+          "mae": 25.763826127030296,
+          "p90": 60.61439286420607
+        },
+        "ensemble_peers": {
+          "mae": 25.552979104970454,
+          "p90": 59.68238843717407
+        },
+        "forest_own": {
+          "mae": 26.21288984917552,
+          "p90": 62.820756502834044
+        },
+        "forest_peers": {
+          "mae": 25.898468803875026,
+          "p90": 60.1410050798073
+        },
+        "histogram_own": {
+          "mae": 26.517822375020874,
+          "p90": 62.112894758998415
+        },
+        "histogram_peers": {
+          "mae": 26.29910788168275,
+          "p90": 61.05232927290425
+        },
+        "ridge_own": {
+          "mae": 25.504747862775258,
+          "p90": 59.43846560519047
+        },
+        "ridge_peers": {
+          "mae": 27.324058423095888,
+          "p90": 63.03311322169147
+        },
+        "zero": {
+          "mae": 24.079575258145507,
+          "p90": 57.65378805152987
+        }
+      },
+      "errors_5m": {
+        "catboost_own": {
+          "mae": 10.348162819804083,
+          "p90": 24.211488005262794
+        },
+        "catboost_peers": {
+          "mae": 10.349660371327381,
+          "p90": 25.127115544603843
+        },
+        "histogram_own": {
+          "mae": 10.779161117945328,
+          "p90": 26.157073976813727
+        },
+        "histogram_peers": {
+          "mae": 10.748231472410808,
+          "p90": 25.585409530073797
+        },
+        "neural_own": {
+          "mae": 10.823160555241193,
+          "p90": 24.60213882341831
+        },
+        "neural_peers": {
+          "mae": 16.144253889229514,
+          "p90": 35.884984829102834
+        },
+        "xgboost_own": {
+          "mae": 11.024640704754043,
+          "p90": 25.55809105264076
+        },
+        "xgboost_peers": {
+          "mae": 10.975382679701854,
+          "p90": 25.60312057730036
+        },
+        "zero": {
+          "mae": 10.253270198580534,
+          "p90": 24.45037748364731
+        }
+      },
+      "fits_per_feature_set": 66,
+      "hindsight": {
+        "best_after_fees_usd": 2.2038303,
+        "best_free_usd": 3.4884,
+        "days_at_target": 0,
+        "days_at_target_free": 0,
+        "no_profitable_round_trip": 16,
+        "starting_target_usd": 25.0,
+        "stock_days": 24
+      },
+      "mean_train_mae_bps": {
+        "catboost_own": 10.231627619837683,
+        "catboost_peers": 10.21252722966034,
+        "ensemble_own": 29.87661603707706,
+        "ensemble_peers": 25.485759624744794,
+        "histogram_own": 9.409182647967056,
+        "histogram_peers": 8.89297762134484,
+        "neural_own": 10.634870017493077,
+        "neural_peers": 16.26162746353025,
+        "xgboost_own": 7.959255401082243,
+        "xgboost_peers": 7.632835872510209
+      },
+      "neural_loss_by_epoch": [
+        0.6665713818631951,
+        0.4148053042089215,
+        1.2289042738768956,
+        0.8243389423721227
+      ],
+      "q_final_max_change": [
+        0.7218877728331847,
+        0.725869685573431
+      ],
+      "starting_usd": 3000.0,
+      "svr": {
+        "above": 173,
+        "below": 199,
+        "either": 361,
+        "mean_width_bps": 50.242790599599076
+      },
+      "symbols": [
+        "AMD",
+        "NVDA",
+        "INTC",
+        "XOM",
+        "CVX",
+        "OXY"
+      ],
+      "trailing": {
+        "above": 434,
+        "below": 347,
+        "either": 775,
+        "mean_width_bps": 46.216577349385645
+      }
+    },
+    "market_pairs": {
+      "cash_net_usd": 0,
+      "centered": {
+        "above": 110,
+        "below": 101,
+        "either": 208,
+        "mean_width_bps": 42.96332157918511
+      },
+      "decisions": [
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 4,
+          "break_even_bps": -0.0799766480169311,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -1.174398,
+            -2.3875493,
+            -2.4043884,
+            -0.7640133
+          ],
+          "costs": 6.6769490000000005,
+          "exposure_minutes": 955,
+          "features": "own",
+          "gross": -0.05340000000000001,
+          "max_drawdown_usd": -7.0876004,
+          "minutes": 5,
+          "model": "momentum",
+          "net": -6.730349,
+          "net_double_cost": -13.407298,
+          "return_pct": -0.33651745,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 96,
+          "wins": 9
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 4,
+          "break_even_bps": -2.1029554555631105,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.4356901,
+            -0.36504000000000003,
+            0.1452114,
+            0.0
+          ],
+          "costs": 0.5416187,
+          "exposure_minutes": 1940,
+          "features": "own",
+          "gross": -0.11389999999999999,
+          "max_drawdown_usd": -1.0259049999999998,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": -0.6555187,
+          "net_double_cost": -1.1971374,
+          "return_pct": -0.032775935000000006,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 10,
+          "wins": 4
+        },
+        {
+          "active": 4,
+          "break_even_bps": 4.038719569278693,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.8314800999999999,
+            0.40335,
+            0.00014990000000000142,
+            -0.16198990000000002
+          ],
+          "costs": 0.9896701,
+          "exposure_minutes": 1785,
+          "features": "peers",
+          "gross": 0.39970000000000006,
+          "max_drawdown_usd": -1.6367851,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": -0.5899700999999999,
+          "net_double_cost": -1.5796402,
+          "return_pct": -0.029498504999999998,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 16,
+          "wins": 4
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 30,
+          "model": "band",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 30,
+          "model": "band",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 30,
+          "model": "recheck",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 30,
+          "model": "recheck",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        }
+      ],
+      "decisions_30m": 912,
+      "decisions_5m": 992,
+      "errors_30m": {
+        "ensemble_own": {
+          "mae": 19.74875367956676,
+          "p90": 44.27767239565264
+        },
+        "ensemble_peers": {
+          "mae": 20.36194683954079,
+          "p90": 45.09131229701174
+        },
+        "forest_own": {
+          "mae": 20.053947901147627,
+          "p90": 43.98762648206362
+        },
+        "forest_peers": {
+          "mae": 21.80119965721455,
+          "p90": 47.759405915188445
+        },
+        "histogram_own": {
+          "mae": 20.674716085271168,
+          "p90": 44.59144690413227
+        },
+        "histogram_peers": {
+          "mae": 20.76019926199538,
+          "p90": 45.02023143126982
+        },
+        "ridge_own": {
+          "mae": 19.444281930791313,
+          "p90": 42.83078979016222
+        },
+        "ridge_peers": {
+          "mae": 21.274717404576176,
+          "p90": 44.971272243469336
+        },
+        "zero": {
+          "mae": 19.650874092263308,
+          "p90": 42.01524958346514
+        }
+      },
+      "errors_5m": {
+        "catboost_own": {
+          "mae": 9.101385448064047,
+          "p90": 19.484978897850013
+        },
+        "catboost_peers": {
+          "mae": 9.069471384887185,
+          "p90": 19.62009634639781
+        },
+        "histogram_own": {
+          "mae": 9.40435775785401,
+          "p90": 19.902859116671966
+        },
+        "histogram_peers": {
+          "mae": 9.375672395707404,
+          "p90": 20.128894329476836
+        },
+        "neural_own": {
+          "mae": 9.36967857083227,
+          "p90": 20.121604646992935
+        },
+        "neural_peers": {
+          "mae": 13.370943524242524,
+          "p90": 25.509268388063457
+        },
+        "xgboost_own": {
+          "mae": 9.64374885489639,
+          "p90": 20.370154206166664
+        },
+        "xgboost_peers": {
+          "mae": 9.577825136365353,
+          "p90": 21.003814808930525
+        },
+        "zero": {
+          "mae": 8.928696243623493,
+          "p90": 19.5932878381736
+        }
+      },
+      "fits_per_feature_set": 44,
+      "hindsight": {
+        "best_after_fees_usd": 2.0134751,
+        "best_free_usd": 3.4805,
+        "days_at_target": 0,
+        "days_at_target_free": 0,
+        "no_profitable_round_trip": 0,
+        "starting_target_usd": 25.0,
+        "stock_days": 16
+      },
+      "mean_train_mae_bps": {
+        "catboost_own": 8.851066140876135,
+        "catboost_peers": 8.78308132778286,
+        "ensemble_own": 22.87063891520148,
+        "ensemble_peers": 20.24073431582474,
+        "histogram_own": 8.08111810296894,
+        "histogram_peers": 7.670317669596997,
+        "neural_own": 9.075553722090412,
+        "neural_peers": 13.687477537983556,
+        "xgboost_own": 6.956233129213967,
+        "xgboost_peers": 6.481477345855214
+      },
+      "neural_loss_by_epoch": [
+        0.627616098125593,
+        0.4041979848511452,
+        1.2217219199292229,
+        0.8262622577620999
+      ],
+      "q_final_max_change": [
+        0.21627355430518502,
+        0.22078503097795554
+      ],
+      "starting_usd": 2000.0,
+      "svr": {
+        "above": 124,
+        "below": 115,
+        "either": 235,
+        "mean_width_bps": 42.96332157918515
+      },
+      "symbols": [
+        "HBAN",
+        "KEY",
+        "AAL",
+        "DAL"
+      ],
+      "trailing": {
+        "above": 254,
+        "below": 193,
+        "either": 446,
+        "mean_width_bps": 36.985689148319004
+      }
+    },
+    "new_names": {
+      "cash_net_usd": 0,
+      "centered": {
+        "above": 311,
+        "below": 251,
+        "either": 548,
+        "mean_width_bps": 47.3310029914335
+      },
+      "decisions": [
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "catboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "histogram",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 6,
+          "break_even_bps": -0.5330606339872365,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -3.2011288,
+            -4.2006937,
+            -4.6741586,
+            -1.7893246
+          ],
+          "costs": 13.1636057,
+          "exposure_minutes": 1615,
+          "features": "own",
+          "gross": -0.7017,
+          "max_drawdown_usd": -13.8653057,
+          "minutes": 5,
+          "model": "momentum",
+          "net": -13.8653057,
+          "net_double_cost": -27.0289114,
+          "return_pct": -0.27730611400000005,
+          "size_blocks": 199,
+          "target_days": 0,
+          "trades": 155,
+          "wins": 15
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "own",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "neural",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 5.086582864960145,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.1129203,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.2298203,
+          "exposure_minutes": 10,
+          "features": "peers",
+          "gross": 0.1169,
+          "max_drawdown_usd": -0.1562703,
+          "minutes": 5,
+          "model": "neural",
+          "net": -0.1129203,
+          "net_double_cost": -0.3427406,
+          "return_pct": -0.002258406,
+          "size_blocks": 24,
+          "target_days": 0,
+          "trades": 2,
+          "wins": 0
+        },
+        {
+          "active": 6,
+          "break_even_bps": 19.562029906028926,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.7778702000000001,
+            0.13799000000000003,
+            1.1714914,
+            -0.82506
+          ],
+          "costs": 1.3201084,
+          "exposure_minutes": 3620,
+          "features": "own",
+          "gross": 2.5824,
+          "max_drawdown_usd": -1.566815,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": 1.2622915999999997,
+          "net_double_cost": -0.057816800000000335,
+          "return_pct": 0.025245831999999996,
+          "size_blocks": 221,
+          "target_days": 0,
+          "trades": 17,
+          "wins": 9
+        },
+        {
+          "active": 6,
+          "break_even_bps": 13.657682161956501,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.9676252,
+            0.6173,
+            0.5958315999999999,
+            -1.2124849
+          ],
+          "costs": 2.6472281,
+          "exposure_minutes": 3505,
+          "features": "peers",
+          "gross": 3.6155,
+          "max_drawdown_usd": -1.7815497000000002,
+          "minutes": 5,
+          "model": "q_learning",
+          "net": 0.9682719,
+          "net_double_cost": -1.6789562,
+          "return_pct": 0.019365438,
+          "size_blocks": 162,
+          "target_days": 0,
+          "trades": 31,
+          "wins": 11
+        },
+        {
+          "active": 1,
+          "break_even_bps": 11.710785840642984,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.179698,
+            0.2384101,
+            0.0,
+            0.0
+          ],
+          "costs": 0.3431879,
+          "exposure_minutes": 20,
+          "features": "own",
+          "gross": 0.4019,
+          "max_drawdown_usd": -0.235268,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.05871209999999999,
+          "net_double_cost": -0.2844758,
+          "return_pct": 0.0011742419999999998,
+          "size_blocks": 2,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 1
+        },
+        {
+          "active": 0,
+          "break_even_bps": null,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "costs": 0.0,
+          "exposure_minutes": 0,
+          "features": "peers",
+          "gross": 0.0,
+          "max_drawdown_usd": 0.0,
+          "minutes": 5,
+          "model": "xgboost",
+          "net": 0.0,
+          "net_double_cost": 0.0,
+          "return_pct": 0.0,
+          "size_blocks": 0,
+          "target_days": 0,
+          "trades": 0,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 1.6678396259349353,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.11968,
+            -0.1017499,
+            -0.06283,
+            0.0
+          ],
+          "costs": 0.3411599,
+          "exposure_minutes": 70,
+          "features": "own",
+          "gross": 0.0569,
+          "max_drawdown_usd": -0.3244183,
+          "minutes": 30,
+          "model": "band",
+          "net": -0.2842599,
+          "net_double_cost": -0.6254198,
+          "return_pct": -0.005685198000000001,
+          "size_blocks": 45,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 0
+        },
+        {
+          "active": 1,
+          "break_even_bps": 23.970170454545457,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            0.15736,
+            0.0
+          ],
+          "costs": 0.11264,
+          "exposure_minutes": 30,
+          "features": "peers",
+          "gross": 0.27,
+          "max_drawdown_usd": -0.13999999999999999,
+          "minutes": 30,
+          "model": "band",
+          "net": 0.15736,
+          "net_double_cost": 0.044719999999999996,
+          "return_pct": 0.0031472,
+          "size_blocks": 28,
+          "target_days": 0,
+          "trades": 1,
+          "wins": 1
+        },
+        {
+          "active": 1,
+          "break_even_bps": 5.719338689744043,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            -0.0500497,
+            -0.1067449,
+            0.0106964,
+            0.0
+          ],
+          "costs": 0.3412982,
+          "exposure_minutes": 15,
+          "features": "own",
+          "gross": 0.1952,
+          "max_drawdown_usd": -0.2131846,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.14609819999999998,
+          "net_double_cost": -0.48739639999999995,
+          "return_pct": -0.002921964,
+          "size_blocks": 45,
+          "target_days": 0,
+          "trades": 3,
+          "wins": 1
+        },
+        {
+          "active": 1,
+          "break_even_bps": 8.855726347386316,
+          "budget_blocks": 0,
+          "by_date_usd": [
+            0.0,
+            0.0,
+            -0.0128696,
+            0.0
+          ],
+          "costs": 0.1124696,
+          "exposure_minutes": 5,
+          "features": "peers",
+          "gross": 0.0996,
+          "max_drawdown_usd": -0.07668459999999999,
+          "minutes": 30,
+          "model": "recheck",
+          "net": -0.012869600000000009,
+          "net_double_cost": -0.1253392,
+          "return_pct": -0.0002573920000000002,
+          "size_blocks": 28,
+          "target_days": 0,
+          "trades": 1,
+          "wins": 0
+        }
+      ],
+      "decisions_30m": 2280,
+      "decisions_5m": 2480,
+      "errors_30m": {
+        "ensemble_own": {
+          "mae": 23.35779714804488,
+          "p90": 54.001607072595824
+        },
+        "ensemble_peers": {
+          "mae": 23.476566198798587,
+          "p90": 52.47606948959843
+        },
+        "forest_own": {
+          "mae": 23.749313069964362,
+          "p90": 54.81454823770933
+        },
+        "forest_peers": {
+          "mae": 24.259561145210835,
+          "p90": 55.13774910795432
+        },
+        "histogram_own": {
+          "mae": 24.180579859120993,
+          "p90": 54.66427497883652
+        },
+        "histogram_peers": {
+          "mae": 24.0835444338078,
+          "p90": 54.69314800359407
+        },
+        "ridge_own": {
+          "mae": 23.080561489981676,
+          "p90": 52.20663358921352
+        },
+        "ridge_peers": {
+          "mae": 24.904322015688003,
+          "p90": 55.76175261975234
+        },
+        "zero": {
+          "mae": 22.30809479179263,
+          "p90": 51.72882301815562
+        }
+      },
+      "errors_5m": {
+        "catboost_own": {
+          "mae": 9.84945187110807,
+          "p90": 22.163380744034676
+        },
+        "catboost_peers": {
+          "mae": 9.837584776751303,
+          "p90": 22.39010350739592
+        },
+        "histogram_own": {
+          "mae": 10.2292397739088,
+          "p90": 23.44387002868728
+        },
+        "histogram_peers": {
+          "mae": 10.199207841729448,
+          "p90": 23.330016415256505
+        },
+        "neural_own": {
+          "mae": 10.241767761477625,
+          "p90": 22.539671172371907
+        },
+        "neural_peers": {
+          "mae": 15.034929743234718,
+          "p90": 30.956240436746494
+        },
+        "xgboost_own": {
+          "mae": 10.472283964810984,
+          "p90": 23.198113452589222
+        },
+        "xgboost_peers": {
+          "mae": 10.416359662367254,
+          "p90": 23.482097878753738
+        },
+        "zero": {
+          "mae": 9.723440616597717,
+          "p90": 22.40543592173516
+        }
+      },
+      "fits_per_feature_set": 110,
+      "hindsight": {
+        "best_after_fees_usd": 2.2038303,
+        "best_free_usd": 3.4884,
+        "days_at_target": 0,
+        "days_at_target_free": 0,
+        "no_profitable_round_trip": 16,
+        "starting_target_usd": 25.0,
+        "stock_days": 40
+      },
+      "mean_train_mae_bps": {
+        "catboost_own": 9.679403028253065,
+        "catboost_peers": 9.640748868909348,
+        "ensemble_own": 27.074225188326828,
+        "ensemble_peers": 23.38774950117677,
+        "histogram_own": 8.87795682996781,
+        "histogram_peers": 8.403913640645703,
+        "neural_own": 10.011143499332013,
+        "neural_peers": 15.23196749331157,
+        "xgboost_own": 7.558046492334932,
+        "xgboost_peers": 7.172292461848212
+      },
+      "neural_loss_by_epoch": [
+        0.6509892683681541,
+        0.4105623764658108,
+        1.2260313322978267,
+        0.8251082685281137
+      ],
+      "q_final_max_change": [
+        0.7218877728331847,
+        0.725869685573431
+      ],
+      "starting_usd": 5000.0,
+      "svr": {
+        "above": 297,
+        "below": 314,
+        "either": 596,
+        "mean_width_bps": 47.33100299143351
+      },
+      "symbols": [
+        "HBAN",
+        "KEY",
+        "AAL",
+        "DAL",
+        "AMD",
+        "NVDA",
+        "INTC",
+        "XOM",
+        "CVX",
+        "OXY"
+      ],
+      "trailing": {
+        "above": 688,
+        "below": 540,
+        "either": 1221,
+        "mean_width_bps": 42.52422206895899
+      }
+    }
+  },
+  "dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24"
+  ],
+  "fee_bps_per_side": 10,
+  "historical_only": true,
+  "schema": "paired-forecasts-1",
+  "seed": 42,
+  "study_hashes": {
+    "active": "2b9db412acab582532507fb6aac744424ea303644cd970bd31698977706c50da",
+    "airpair": "fd9c855c9ee4f82caa1532fc807a33207aa2a58bca00263fbb4c7f4e1e0910f7",
+    "bankpair": "abe96710d9ada6bde7fb9825613693369e0d79ff41b273290fd3a1de62026e7a",
+    "chips": "f2601fb5c780c76951b35e05e7e781af385850d3e76577b0ea800a1e97c4a122",
+    "original": "0c3d86592e162b65a096de99946082af2cd3d4099a76d6922df8c9b7a5343823",
+    "producers": "832094957abe646c3f328d7b3cf38fa133e795d3b6ec10853e6a56fe5faf5141",
+    "transfer": "dd33e6fb9ce4c948e250f27fcd1c67d93c6bc964171d023b9e070f5d4eaa6f82"
+  }
+}

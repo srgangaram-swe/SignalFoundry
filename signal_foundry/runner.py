@@ -15,6 +15,7 @@ from signal_foundry.boundary import (
     code_identity,
     decode,
     encode,
+    package_identity,
     private_directory,
 )
 from signal_foundry.contracts import (
@@ -56,6 +57,10 @@ class Runner:
             "validate",
             "run",
             "paper-qualification",
+            "capital-review",
+            "rolling-study",
+            "policy-lab",
+            "pace-study",
         }:
             raise FoundryError("unknown_operation", "Unregistered worker request.")
         if not self._capacity.acquire(blocking=False):
@@ -63,7 +68,9 @@ class Runner:
                 "workers_busy", "Worker capacity is occupied; retry later.", 429
             )
         try:
-            package = self.root / "packages" / source
+            release = package_identity(self.root, source)
+            package = self.root / "workers" / source
+            private_directory(package / ".venv/bin")
             python = package / ".venv/bin/python"
             environment = {
                 "PATH": str(python.parent) + os.pathsep + "/usr/bin:/bin",
@@ -74,7 +81,6 @@ class Runner:
                 "MKL_NUM_THREADS": "1",
                 "VECLIB_MAXIMUM_THREADS": "1",
                 "ARROW_IO_THREADS": "1",
-                "MPLCONFIGDIR": str(self.cache),
             }
             identity = code_identity(self.root)
             response = execute(
@@ -122,7 +128,9 @@ class Runner:
                         "worker_contract", "Worker returned an invalid status.", 502
                     )
                 raise FoundryError(problem.code, problem.detail, error["status"])
-            if identity != code_identity(self.root):
+            if identity != code_identity(self.root) or release != package_identity(
+                self.root, source
+            ):
                 raise FoundryError(
                     "code_changed",
                     "Code changed during execution; restart the service.",

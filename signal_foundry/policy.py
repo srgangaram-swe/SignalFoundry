@@ -81,9 +81,7 @@ INTEGER_PARAMETERS = frozenset(
 )
 OPTIONAL_MODULES = MappingProxyType(
     {
-        "lightgbm": "lightgbm",
         "xgboost": "xgboost",
-        "catboost": "catboost",
         "torch_mlp": "torch",
         "torch_gru": "torch",
         "torch_tcn": "torch",

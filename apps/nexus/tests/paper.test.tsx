@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError, ResearchClient, type PaperStatus } from "../src/api";
 import { PaperConsole } from "../src/PaperConsole";
+import { readyDesk } from "./deskFixture";
 
 const status: PaperStatus = {
   environment: "alpaca-paper",
@@ -22,6 +23,8 @@ const status: PaperStatus = {
   last_action: "none",
   paper_sessions: 0,
   live_authorized: false,
+  desk: readyDesk,
+  workbench: null,
   cash: null,
   equity: null,
   account_observed_at: null,
@@ -66,6 +69,11 @@ describe("paper operation boundary", () => {
       "Stop and cancel owned orders",
     ]) {
       await user.click(screen.getByRole("button", { name: label }));
+      if (label === "Run one decision") {
+        await user.click(
+          screen.getByRole("button", { name: "Confirm paper decision" }),
+        );
+      }
       await waitFor(() =>
         expect(screen.getByRole("button", { name: label })).toBeEnabled(),
       );
@@ -104,6 +112,9 @@ describe("paper operation boundary", () => {
     await screen.findByText(/0 orders/);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Run one decision" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirm paper decision" }),
+    );
     expect(
       screen.getByRole("button", { name: "Reconcile account" }),
     ).toBeDisabled();
@@ -158,6 +169,9 @@ describe("paper operation boundary", () => {
     await screen.findByText(/0 orders/);
     await userEvent.click(
       screen.getByRole("button", { name: "Run one decision" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Confirm paper decision" }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       cause instanceof ApiError

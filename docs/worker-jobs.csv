@@ -1,0 +1,30 @@
+job,matrix_runs,old_working_directory,new_working_directory,old_steps,new_steps,review
+alphaforge-quality,1,packages/alphaforge,workers/alphaforge,9,9,Verify the supported checkout before running the existing commands there.
+alphaforge-test,3,packages/alphaforge,workers/alphaforge,7,7,Verify the supported checkout before running the existing commands there.
+alphaforge-optional-extras,3,packages/alphaforge,workers/alphaforge,8,8,"Keep data, ML and app cases. Import XGBoost, FastAPI and Uvicorn. Drop only the two retired booster imports and Streamlit and Plotly."
+alphaforge-smoke-demo,1,packages/alphaforge,workers/alphaforge,6,6,Verify the supported checkout before running the existing commands there.
+alphaforge-container,1,packages/alphaforge,workers/alphaforge,4,5,Retain version and native core checks. Also require non-root write access and a network-disabled synthetic comparison.
+alphaforge-dependency-review,1,packages/alphaforge,workers/alphaforge,3,3,Prepare the supported worker. Keep the PR-wide comparison at moderate severity.
+alphaforge-dependency-audit,1,packages/alphaforge,workers/alphaforge,10,10,Audit the active worker locks and all existing profiles with the original failure rules.
+alphaforge-secret-scan,1,packages/alphaforge,workers/alphaforge,3,3,Prepare the supported worker. Keep the full-history secret scan.
+signalattice-quality,1,packages/signalattice,workers/signalattice,10,10,Verify the supported checkout before running the existing commands there.
+signalattice-test,3,packages/signalattice,workers/signalattice,7,7,Verify the supported checkout before running the existing commands there.
+signalattice-coverage,1,packages/signalattice,workers/signalattice,8,8,Collect the coverage file from the supported checkout.
+signalattice-temporal,1,packages/signalattice,workers/signalattice,7,7,Verify the supported checkout before running the existing commands there.
+signalattice-mlflow-client,1,packages/signalattice,workers/signalattice,7,7,Verify the supported checkout before running the existing commands there.
+signalattice-package,1,packages/signalattice,workers/signalattice,11,11,Use the supported build path for all installed distribution and artifact checks.
+signalattice-container,1,packages/signalattice,workers/signalattice,4,4,Verify the supported checkout before running the existing commands there.
+signalattice-smoke,1,packages/signalattice,workers/signalattice,8,8,Run the same synthetic pipeline in a fresh location and require the report. Collect that directory.
+signalattice-console,1,packages/signalattice,workers/signalattice,12,12,"Use the console under the supported worker for npm resolution, build, tests and budgets."
+signalattice-console-browser,1,packages/signalattice,workers/signalattice,8,8,Use the console under the supported worker for all browser projects.
+signalattice-dependency-review,1,packages/signalattice,workers/signalattice,3,3,Prepare the supported worker. Keep the PR-wide comparison at moderate severity.
+signalattice-dependency-audit,1,packages/signalattice,workers/signalattice,9,9,Audit the active worker locks and all existing profiles with the original failure rules.
+signalattice-secret-scan,1,packages/signalattice,workers/signalattice,3,3,Prepare the supported worker. Keep the full-history secret scan.
+signalattice-dry-run,1,packages/signalattice,workers/signalattice,15,15,Use the new console lock and archive locations. Keep both rebuilds and the no-publication check.
+signalattice-service-supply-chain,1,packages/signalattice,workers/signalattice,26,27,Use the same reviewed build for both images. Include APK in the SPDX inventory and /etc in the library scan. Verify both the application and full image reports against the internal build and test decision.
+alphaforge,1,root,root,1,1,Unchanged.
+signalattice,1,root,root,1,1,Unchanged.
+assembly,1,root,root,1,1,Unchanged.
+integration,1,root,root,22,24,"Check both installed CLI help commands and match campaign code to the checkout without development packages. Verify both workers and keep coverage, wheel, source, schema and contract checks."
+nexus,1,root,root,14,14,Build both workers before syncing and compiling bytecode. Keep the original browser and screenshot checks.
+security,1,root,root,7,7,Unchanged.

@@ -29,10 +29,10 @@ def target(prices: tuple[Decimal, ...], *, candidate: str, threshold_bps: int) -
     if candidate not in CANDIDATES or len(prices) < 2 or any(p <= 0 for p in prices):
         raise FoundryError("strategy_contract", "Invalid causal strategy window.")
     mean = sum(prices, Decimal(0)) / len(prices)
-    return _decision(prices[-1], mean, candidate, threshold_bps)
+    return signal_target(prices[-1], mean, candidate, threshold_bps)
 
 
-def _decision(last: Decimal, mean: Decimal, candidate: str, threshold: int) -> int:
+def signal_target(last: Decimal, mean: Decimal, candidate: str, threshold: int) -> int:
     distance = (last / mean - 1) * 10000
     return int(
         distance > threshold if candidate == "momentum" else distance < -threshold
@@ -77,7 +77,7 @@ def daily_pnl(
             assert previous is not None
             row["gross"] += position * float(bar.open - previous.close)
         proposed = (
-            _decision(
+            signal_target(
                 window[-1], rolling_sum / plan.window, candidate, plan.threshold_bps
             )
             if len(window) == plan.window

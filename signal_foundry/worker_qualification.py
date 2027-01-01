@@ -51,3 +51,39 @@ def verify(payload: dict[str, Any]) -> dict[str, Any]:
             "The unchanged source paper-qualification gate refused this dossier.",
             409,
         ) from exc
+
+
+def readiness(payload: dict[str, Any]) -> dict[str, Any]:
+    """Use the preserved checklist. No supplied verdicts, overrides or attestations."""
+    from datetime import UTC, datetime
+
+    from alphaforge.readiness.checklist import (
+        evaluate_readiness,
+        minimal_capital_checklist,
+    )
+
+    from signal_foundry.capital.ticket import CHECKLIST
+
+    allowed = {"qualified_candidate", "broker_state_known"}
+    try:
+        keys = payload["verified"]
+        if (
+            set(payload) != {"verified"}
+            or not isinstance(keys, list)
+            or len(keys) > len(allowed)
+            or not set(keys) <= allowed
+            or len(set(keys)) != len(keys)
+        ):
+            raise ValueError("Unexpected evidence inventory")
+        checklist = minimal_capital_checklist()
+        outcome = evaluate_readiness(
+            checklist,
+            evidence=dict.fromkeys(keys, True),
+            expected_identity=CHECKLIST,
+            now=datetime.now(UTC),
+        )
+        return {"checklist": checklist.to_dict(), "verdict": outcome.to_dict()}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise FoundryError(
+            "capital_review", "Source checklist verification failed.", 409
+        ) from exc

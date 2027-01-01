@@ -1,0 +1,210 @@
+{
+  "kind": "historical simulation",
+  "asset_quote": "USDT",
+  "signal_time": "UTC close",
+  "base_cost_bps_per_side": 40,
+  "cash_annual_pct": 0,
+  "development": [
+    "2019-01-01",
+    "2022-12-31"
+  ],
+  "evaluation": [
+    "2023-01-01",
+    "2026-12-28"
+  ],
+  "calendar_days": 1458,
+  "retrospective": true,
+  "source_sha256": {
+    "build": "e45f697688cfa6f5f2072372b0e83501c976fc945eb6c177074377cefa1735a3",
+    "protocol": "55da69059b28ccfe4e2e046dc1ebe27f4c652c0bbba249e91ced60bae25ec925",
+    "methods": "8e22b63a676cfc28df1a598eba262d2affa8fb239c111a0fd606ce42a5df5eda",
+    "evaluation": "a9f4e4df42feeb627e3478d01bdc0f0c9f4b942a15b66b853cdf61e265924cd6"
+  },
+  "selection": {
+    "finalists": [
+      "GATE+MA50",
+      "BTC_TREND+MA50",
+      "MIX_CALM x1"
+    ],
+    "mix_components": [
+      "BTC_TREND+MA50",
+      "TOP3+MA50",
+      "BREAKOUT",
+      "TEN+MA50"
+    ],
+    "selection_check_p": {
+      "beats_cash": 0.0995,
+      "beats_bitcoin": 0.7005
+    }
+  },
+  "rules": [
+    {
+      "rule": "GATE",
+      "label": "Weekly trend",
+      "role": "reference",
+      "development_cagr_pct": 27.004,
+      "calendar_returns_pct": [
+        39.6,
+        29.5,
+        10.9,
+        -8.7
+      ],
+      "cagr_pct": 16.357,
+      "max_drawdown_pct": -24.513,
+      "sharpe": 0.859,
+      "average_exposure_pct": 24.614,
+      "turnover_per_year": 8.366,
+      "simulated_fills": 877,
+      "mean_daily_pct_by_half": [
+        0.08789,
+        0.00606
+      ],
+      "days_at_least_half_percent_pct": 17.284,
+      "worst_42_days_pct": -11.046,
+      "windows_at_loss_trigger_pct": 0.0,
+      "end_per_500": 915.76,
+      "cagr_at_60_bps_pct": 14.42,
+      "cagr_one_day_later_pct": 16.132
+    },
+    {
+      "rule": "BTC_TREND+MA50",
+      "label": "Daily Bitcoin",
+      "role": "failed screen",
+      "development_cagr_pct": 81.534,
+      "calendar_returns_pct": [
+        119.1,
+        60.5,
+        -4.7,
+        -15.4
+      ],
+      "cagr_pct": 29.816,
+      "max_drawdown_pct": -33.923,
+      "sharpe": 0.994,
+      "average_exposure_pct": 47.874,
+      "turnover_per_year": 16.989,
+      "simulated_fills": 68,
+      "mean_daily_pct_by_half": [
+        0.19275,
+        -0.02358
+      ],
+      "days_at_least_half_percent_pct": 17.97,
+      "worst_42_days_pct": -15.485,
+      "windows_at_loss_trigger_pct": 4.94,
+      "end_per_500": 1417.96,
+      "cagr_at_60_bps_pct": 25.471,
+      "cagr_one_day_later_pct": 27.484
+    },
+    {
+      "rule": "GATE+MA50",
+      "label": "Weekly + 50-day filter",
+      "role": "failed screen",
+      "development_cagr_pct": 29.223,
+      "calendar_returns_pct": [
+        37.5,
+        26.6,
+        2.5,
+        -9.6
+      ],
+      "cagr_pct": 12.735,
+      "max_drawdown_pct": -24.229,
+      "sharpe": 0.713,
+      "average_exposure_pct": 22.585,
+      "turnover_per_year": 9.731,
+      "simulated_fills": 938,
+      "mean_daily_pct_by_half": [
+        0.08249,
+        -0.00639
+      ],
+      "days_at_least_half_percent_pct": 16.187,
+      "worst_42_days_pct": -11.399,
+      "windows_at_loss_trigger_pct": 0.0,
+      "end_per_500": 807.08,
+      "cagr_at_60_bps_pct": 10.553,
+      "cagr_one_day_later_pct": 14.022
+    },
+    {
+      "rule": "MIX_CALM x1",
+      "label": "Volatility mix",
+      "role": "failed screen",
+      "development_cagr_pct": 83.329,
+      "calendar_returns_pct": [
+        109.5,
+        33.6,
+        -12.6,
+        2.0
+      ],
+      "cagr_pct": 25.729,
+      "max_drawdown_pct": -39.096,
+      "sharpe": 0.84,
+      "average_exposure_pct": 45.865,
+      "turnover_per_year": 20.802,
+      "simulated_fills": 2186,
+      "mean_daily_pct_by_half": [
+        0.16441,
+        -0.00691
+      ],
+      "days_at_least_half_percent_pct": 23.388,
+      "worst_42_days_pct": -21.176,
+      "windows_at_loss_trigger_pct": 13.691,
+      "end_per_500": 1247.87,
+      "cagr_at_60_bps_pct": 20.6,
+      "cagr_one_day_later_pct": 20.059
+    },
+    {
+      "rule": "BTC",
+      "label": "Hold Bitcoin",
+      "role": "reference",
+      "development_cagr_pct": 45.217,
+      "calendar_returns_pct": [
+        154.6,
+        121.3,
+        -6.3,
+        -44.1
+      ],
+      "cagr_pct": 31.125,
+      "max_drawdown_pct": -65.443,
+      "sharpe": 0.808,
+      "average_exposure_pct": 100.0,
+      "turnover_per_year": 0.249,
+      "simulated_fills": 1,
+      "mean_daily_pct_by_half": [
+        0.26989,
+        -0.06007
+      ],
+      "days_at_least_half_percent_pct": 37.38,
+      "worst_42_days_pct": -46.743,
+      "windows_at_loss_trigger_pct": 35.992,
+      "end_per_500": 1475.93,
+      "cagr_at_60_bps_pct": 31.06,
+      "cagr_one_day_later_pct": 30.976
+    },
+    {
+      "rule": "TEN",
+      "label": "Hold ten coins",
+      "role": "reference",
+      "development_cagr_pct": 16.939,
+      "calendar_returns_pct": [
+        96.7,
+        44.6,
+        -40.9,
+        -38.5
+      ],
+      "cagr_pct": 0.837,
+      "max_drawdown_pct": -75.899,
+      "sharpe": 0.335,
+      "average_exposure_pct": 98.61,
+      "turnover_per_year": 3.068,
+      "simulated_fills": 1407,
+      "mean_daily_pct_by_half": [
+        0.19889,
+        -0.08077
+      ],
+      "days_at_least_half_percent_pct": 44.102,
+      "worst_42_days_pct": -40.394,
+      "windows_at_loss_trigger_pct": 72.83,
+      "end_per_500": 516.94,
+      "cagr_at_60_bps_pct": 0.228,
+      "cagr_one_day_later_pct": 0.951
+    }
+  ]
+}

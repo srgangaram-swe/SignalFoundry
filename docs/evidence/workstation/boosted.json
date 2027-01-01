@@ -1,0 +1,524 @@
+{
+  "benchmark_excluded": "AAPL",
+  "cash": 0,
+  "family_comparisons": 30,
+  "groups": [
+    {
+      "end": "2018-03-22",
+      "hold": {
+        "best_day": 0.04023082419598265,
+        "days_at_target": 0,
+        "max_drawdown": -0.1710992144469704,
+        "return_net": 0.5268112144914867,
+        "worst_day": -0.04189495951773302
+      },
+      "scores": [
+        {
+          "average_gross_exposure": 0.8844278047678921,
+          "average_turnover": 0.10239278972192734,
+          "baseline": false,
+          "best_day": 0.03714104111163859,
+          "days_above_zero": 557,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.15942530482827644,
+          "mean_daily": 0.00035802657665188483,
+          "median_daily": 0.0003377861367715651,
+          "model": "ridge",
+          "p05_daily": -0.011458716094156022,
+          "return_net": 0.4206672574103676,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.05956778599218586,
+          "volatility_daily": 0.007179460667891995,
+          "vs_hold_bps": [
+            -3.235946,
+            -0.727059,
+            1.620345
+          ],
+          "vs_ridge_bps": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "worst_day": -0.03576718453273397
+        },
+        {
+          "average_gross_exposure": 0.884882988250783,
+          "average_turnover": 0.11883834217389519,
+          "baseline": false,
+          "best_day": 0.031078736895667314,
+          "days_above_zero": 562,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.15390676631407152,
+          "mean_daily": 0.0003396544246853519,
+          "median_daily": 0.00037762209149483426,
+          "model": "extra_trees",
+          "p05_daily": -0.01151404470848712,
+          "return_net": 0.3918885435390189,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.06911940347425607,
+          "volatility_daily": 0.007315271354987957,
+          "vs_hold_bps": [
+            -3.95329,
+            -0.910781,
+            1.920369
+          ],
+          "vs_ridge_bps": [
+            -3.503318,
+            -0.183722,
+            3.042432
+          ],
+          "worst_day": -0.04014655506786156
+        },
+        {
+          "average_gross_exposure": 0.8773295961895001,
+          "average_turnover": 0.013901813843737577,
+          "baseline": true,
+          "best_day": 0.03357441359704896,
+          "days_above_zero": 577,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1569497622580926,
+          "mean_daily": 0.0003134801825651739,
+          "median_daily": 0.0006029807914583896,
+          "model": "historical_mean",
+          "p05_daily": -0.011861316557448019,
+          "return_net": 0.3551179113109466,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.00808573017906038,
+          "volatility_daily": 0.007197633710786223,
+          "vs_hold_bps": [
+            -3.472801,
+            -1.172523,
+            1.028284
+          ],
+          "vs_ridge_bps": [
+            -3.886388,
+            -0.445464,
+            2.797175
+          ],
+          "worst_day": -0.0391624165267597
+        },
+        {
+          "average_gross_exposure": 0.8841116455634607,
+          "average_turnover": 0.12334429727939937,
+          "baseline": false,
+          "best_day": 0.02890939265447742,
+          "days_above_zero": 548,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.13169842106244709,
+          "mean_daily": 0.0003061805244987349,
+          "median_daily": 0.00023948575757372297,
+          "model": "xgboost",
+          "p05_daily": -0.011233011530593792,
+          "return_net": 0.3445088899910229,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.07173662819149138,
+          "volatility_daily": 0.007219074800352206,
+          "vs_hold_bps": [
+            -4.028722,
+            -1.24552,
+            1.537772
+          ],
+          "vs_ridge_bps": [
+            -3.22913,
+            -0.518461,
+            2.240874
+          ],
+          "worst_day": -0.03755930919861414
+        },
+        {
+          "average_gross_exposure": 0.8377102297016327,
+          "average_turnover": 0.08404156613924296,
+          "baseline": true,
+          "best_day": 0.03215938105304472,
+          "days_above_zero": 559,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.19051683839578992,
+          "mean_daily": 0.000188139842792496,
+          "median_daily": 0.00032836955190918655,
+          "model": "momentum_baseline",
+          "p05_daily": -0.009845907846940097,
+          "return_net": 0.193403581108619,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.048896564311840765,
+          "volatility_daily": 0.006452248772317035,
+          "vs_hold_bps": [
+            -5.676126,
+            -2.425927,
+            0.747531
+          ],
+          "vs_ridge_bps": [
+            -5.329293,
+            -1.698867,
+            1.919069
+          ],
+          "worst_day": -0.036995361791242964
+        },
+        {
+          "average_gross_exposure": 0.8723840307267997,
+          "average_turnover": 0.12241933832850004,
+          "baseline": false,
+          "best_day": 0.031078736850094824,
+          "days_above_zero": 559,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1776431186370357,
+          "mean_daily": 0.00018202331153812967,
+          "median_daily": 0.00022799227373770128,
+          "model": "catboost",
+          "p05_daily": -0.0110069105318453,
+          "return_net": 0.1795107085052181,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.07120776703030551,
+          "volatility_daily": 0.007178616894363733,
+          "vs_hold_bps": [
+            -5.295176,
+            -2.487092,
+            0.362871
+          ],
+          "vs_ridge_bps": [
+            -4.815955,
+            -1.760033,
+            1.370627
+          ],
+          "worst_day": -0.04301589303800295
+        },
+        {
+          "average_gross_exposure": 0.8253833476828601,
+          "average_turnover": 0.11561024735336169,
+          "baseline": false,
+          "best_day": 0.028902357122216164,
+          "days_above_zero": 556,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1691092499439166,
+          "mean_daily": 0.00010592201649401229,
+          "median_daily": 0.0002908737544016243,
+          "model": "gradient_boosting",
+          "p05_daily": -0.011007736800660207,
+          "return_net": 0.09034951553310377,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.0672389599966045,
+          "volatility_daily": 0.0069344481945482535,
+          "vs_hold_bps": [
+            -6.1732,
+            -3.248105,
+            -0.235121
+          ],
+          "vs_ridge_bps": [
+            -5.577354,
+            -2.521046,
+            0.207682
+          ],
+          "worst_day": -0.04025007524309488
+        },
+        {
+          "average_gross_exposure": 0.8709595037481118,
+          "average_turnover": 0.11067450895336478,
+          "baseline": false,
+          "best_day": 0.03107873683983573,
+          "days_above_zero": 559,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1764142136481927,
+          "mean_daily": 7.309407107326808e-05,
+          "median_daily": 0.00029917740523891575,
+          "model": "random_forest",
+          "p05_daily": -0.011723362021494724,
+          "return_net": 0.05131230904109607,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.06436682354972972,
+          "volatility_daily": 0.007171051536188324,
+          "vs_hold_bps": [
+            -6.424905,
+            -3.576384,
+            -0.84219
+          ],
+          "vs_ridge_bps": [
+            -5.76765,
+            -2.849325,
+            -0.166459
+          ],
+          "worst_day": -0.03840944049101709
+        }
+      ],
+      "sessions": 1057,
+      "start": "2014-01-09",
+      "strategy": "long_only_topk"
+    },
+    {
+      "end": "2018-03-22",
+      "hold": {
+        "best_day": 0.04023082419598265,
+        "days_at_target": 0,
+        "max_drawdown": -0.1710992144469704,
+        "return_net": 0.5268112144914867,
+        "worst_day": -0.04189495951773302
+      },
+      "scores": [
+        {
+          "average_gross_exposure": 0.3858334954166076,
+          "average_turnover": 0.10906826323799594,
+          "baseline": false,
+          "best_day": 0.01634275645900593,
+          "days_above_zero": 521,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.05479888073119106,
+          "mean_daily": 3.999901728375475e-05,
+          "median_daily": -1.381468333638362e-05,
+          "model": "xgboost",
+          "p05_daily": -0.003818883512489299,
+          "return_net": 0.03947333729182656,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.1442408365561276,
+          "volatility_daily": 0.0025980828538750378,
+          "vs_hold_bps": [
+            -10.731195,
+            -3.907335,
+            3.06265
+          ],
+          "vs_ridge_bps": [
+            -2.076109,
+            0.786479,
+            3.763854
+          ],
+          "worst_day": -0.02192154054976555
+        },
+        {
+          "average_gross_exposure": 0.39955936214308646,
+          "average_turnover": 0.10001283044786735,
+          "baseline": false,
+          "best_day": 0.013129077580962477,
+          "days_above_zero": 518,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.0787107007488263,
+          "mean_daily": -3.8648834078378305e-05,
+          "median_daily": -3.6611730133617044e-05,
+          "model": "ridge",
+          "p05_daily": -0.003819407743339449,
+          "return_net": -0.04286782870349404,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.14188512042999302,
+          "volatility_daily": 0.002368868929479484,
+          "vs_hold_bps": [
+            -11.214788,
+            -4.693813,
+            2.042725
+          ],
+          "vs_ridge_bps": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "worst_day": -0.009444242715596083
+        },
+        {
+          "average_gross_exposure": 0.3919065158952951,
+          "average_turnover": 0.11034816351391863,
+          "baseline": false,
+          "best_day": 0.011031200570180434,
+          "days_above_zero": 497,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1449229093086881,
+          "mean_daily": -0.0001187068804081363,
+          "median_daily": -0.0001021717026487923,
+          "model": "gradient_boosting",
+          "p05_daily": -0.003679824070503654,
+          "return_net": -0.12058995927091998,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.14632150309272063,
+          "volatility_daily": 0.0023929814173178116,
+          "vs_hold_bps": [
+            -12.328676,
+            -5.494394,
+            1.728161
+          ],
+          "vs_ridge_bps": [
+            -3.767494,
+            -0.80058,
+            2.106269
+          ],
+          "worst_day": -0.01337768776219076
+        },
+        {
+          "average_gross_exposure": 0.3851545005762969,
+          "average_turnover": 0.10377115920709375,
+          "baseline": false,
+          "best_day": 0.009938309002110337,
+          "days_above_zero": 483,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.15384817914486815,
+          "mean_daily": -0.0001343103165175581,
+          "median_daily": -0.00021924476032376635,
+          "model": "catboost",
+          "p05_daily": -0.0037695367666885464,
+          "return_net": -0.1348812384842938,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.14108561042200196,
+          "volatility_daily": 0.002349025226208985,
+          "vs_hold_bps": [
+            -12.45598,
+            -5.650428,
+            1.22847
+          ],
+          "vs_ridge_bps": [
+            -3.2694,
+            -0.956615,
+            1.280218
+          ],
+          "worst_day": -0.011514363395695656
+        },
+        {
+          "average_gross_exposure": 0.35021308671676654,
+          "average_turnover": 0.09211086116269522,
+          "baseline": false,
+          "best_day": 0.012054076665852008,
+          "days_above_zero": 493,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.18891385955154258,
+          "mean_daily": -0.0001544316468461078,
+          "median_daily": -0.00011372445415703525,
+          "model": "extra_trees",
+          "p05_daily": -0.0038241496391246688,
+          "return_net": -0.15318929893032873,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.1269925971395303,
+          "volatility_daily": 0.002394286910405681,
+          "vs_hold_bps": [
+            -12.288942,
+            -5.851642,
+            1.095317
+          ],
+          "vs_ridge_bps": [
+            -4.065203,
+            -1.157828,
+            1.410179
+          ],
+          "worst_day": -0.021921642381281133
+        },
+        {
+          "average_gross_exposure": 0.33717129441884663,
+          "average_turnover": 0.06996516769866488,
+          "baseline": true,
+          "best_day": 0.012725792551979543,
+          "days_above_zero": 496,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.16882423780514333,
+          "mean_daily": -0.00016151216312314907,
+          "median_daily": -8.12969069999525e-05,
+          "model": "momentum_baseline",
+          "p05_daily": -0.0036202720143273183,
+          "return_net": -0.15939126884262866,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.11140694957416131,
+          "volatility_daily": 0.0023405851061612,
+          "vs_hold_bps": [
+            -12.953312,
+            -5.922447,
+            1.123535
+          ],
+          "vs_ridge_bps": [
+            -4.658625,
+            -1.228633,
+            2.132544
+          ],
+          "worst_day": -0.017150612515724716
+        },
+        {
+          "average_gross_exposure": 0.3753586838591734,
+          "average_turnover": 0.09760855246235622,
+          "baseline": false,
+          "best_day": 0.018716790831370383,
+          "days_above_zero": 501,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.1803410183061624,
+          "mean_daily": -0.00017423319390547925,
+          "median_daily": -8.437537159564488e-05,
+          "model": "random_forest",
+          "p05_daily": -0.00382356666180964,
+          "return_net": -0.17114157755597925,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.13543137316467016,
+          "volatility_daily": 0.002581907648794448,
+          "vs_hold_bps": [
+            -12.814438,
+            -6.049657,
+            0.942992
+          ],
+          "vs_ridge_bps": [
+            -4.162411,
+            -1.355844,
+            1.516045
+          ],
+          "worst_day": -0.021921581222415668
+        },
+        {
+          "average_gross_exposure": 0.36557276818103435,
+          "average_turnover": 0.002459227684922171,
+          "baseline": true,
+          "best_day": 0.013029823953854006,
+          "days_above_zero": 475,
+          "days_at_target": 0,
+          "folds": 17,
+          "invested_days": 1055,
+          "max_drawdown": -0.19488796919758378,
+          "mean_daily": -0.00019913553905721873,
+          "median_daily": -0.0002210159674546883,
+          "model": "historical_mean",
+          "p05_daily": -0.0038281090509027058,
+          "return_net": -0.19252397433646729,
+          "training_warnings": 0,
+          "transaction_cost_impact": 0.07812856752676245,
+          "volatility_daily": 0.002512074899113901,
+          "vs_hold_bps": [
+            -13.729919,
+            -6.298681,
+            1.15926
+          ],
+          "vs_ridge_bps": [
+            -4.041877,
+            -1.604867,
+            1.093467
+          ],
+          "worst_day": -0.014588209535597321
+        }
+      ],
+      "sessions": 1057,
+      "start": "2014-01-09",
+      "strategy": "long_short"
+    }
+  ],
+  "historical_only": true,
+  "paired_block_sessions": 20,
+  "paired_draws": 10000,
+  "schema": "boosted-comparison-1",
+  "seed": 42,
+  "source": "63bc9af39ed5199cf4027355163c95767c8530b31af9d986a9e7a18006c0e26f",
+  "target_fraction": 0.05
+}

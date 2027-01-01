@@ -74,18 +74,23 @@ body {
   margin: 0;
 }
 .app {
-  --bg: #0b111b;
-  --panel: #131e2c;
-  --text: #e7edf5;
-  --muted: #adbdce;
-  --line: #53677d;
-  --accent: #8ce7d1;
+  --bg: #080f19;
+  --panel: #111d2b;
+  --text: #f0f6fb;
+  --muted: #adbed0;
+  --line: #5b7086;
+  --accent: #74ebbf;
+  --edge: color-mix(in srgb, var(--line) 54%, var(--panel));
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--panel));
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
+  font-variant-numeric: tabular-nums;
+  isolation: isolate;
+  accent-color: var(--accent);
 }
 .light {
-  --bg: #edf2f7;
+  --bg: #f3f7fa;
   --panel: #fff;
   --text: #142438;
   --muted: #43586f;
@@ -93,43 +98,61 @@ body {
   --accent: #115d50;
   color-scheme: light;
 }
-header {
+.masthead {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 24px 5%;
-  border-bottom: 1px solid var(--line);
-}
-header button {
-  margin-left: auto;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding: 14px max(5%, (100% - 1440px) / 2);
+  border-bottom: 1px solid var(--edge);
+  background: var(--panel);
 }
 .brand {
-  font-size: 12px;
-  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
   text-decoration: none;
   color: var(--muted);
 }
+.brand svg {
+  color: var(--accent);
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
 .brand strong {
   display: block;
-  font-size: 25px;
+  font-size: 1.45rem;
   color: var(--text);
-  letter-spacing: 5px;
-  margin-top: 6px;
+  letter-spacing: 0.21em;
+  margin-top: 2px;
+}
+.masthead .badge {
+  border-radius: 5px;
+  color: var(--accent);
+  border-color: var(--edge);
+  background: var(--tint);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 main {
   max-width: 1600px;
   margin: auto;
-  padding: 36px 5%;
+  padding: 28px 5%;
+  overflow-wrap: anywhere;
 }
 h1 {
-  font-size: clamp(32px, 4vw, 56px);
+  font-size: clamp(2rem, 3.3vw, 2.75rem);
   line-height: 1.1;
   font-weight: 600;
-  letter-spacing: -2px;
-  margin: 18px 0;
+  letter-spacing: -0.04em;
+  margin: 8px 0;
 }
 h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 h3 {
   text-transform: capitalize;
@@ -146,22 +169,33 @@ p,
   display: flex;
   gap: 40px;
   justify-content: space-between;
-  margin-bottom: 36px;
+  align-items: center;
+  margin-bottom: 24px;
 }
 .eyebrow {
-  font-size: 11px;
-  letter-spacing: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   color: var(--accent);
+}
+.hero p {
+  margin: 0;
 }
 aside {
   align-self: center;
-  max-width: 340px;
+  max-width: 370px;
   border-left: 3px solid var(--accent);
-  padding-left: 24px;
+  padding: 14px 18px;
+  font-size: 0.875rem;
+  background: var(--panel);
+  border-radius: 0 8px 8px 0;
 }
 aside strong {
   color: var(--accent);
-  letter-spacing: 2px;
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
 }
 .badge {
   font-size: 12px;
@@ -175,10 +209,30 @@ aside strong {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 24px;
+  align-items: start;
+}
+.workspace-grid h2 {
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--edge);
+  letter-spacing: -0.02em;
+}
+.workspace-grid p {
+  font-size: 0.9375rem;
+  max-width: 70ch;
+}
+.workspace-grid .actions button:enabled {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+.workspace-grid .actions button:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   padding: 24px;
   margin-bottom: 24px;
@@ -188,13 +242,14 @@ fieldset {
   border: 0;
   padding: 0;
   margin: 16px 0;
+  min-width: 0;
 }
 legend {
   font-weight: 600;
 }
 label {
   display: block;
-  font-size: 13px;
+  font-size: 0.875rem;
   margin: 14px 0;
 }
 input,
@@ -204,7 +259,8 @@ button {
   font: inherit;
 }
 select,
-textarea {
+textarea,
+.configuration-fields input[type="number"] {
   display: block;
   width: 100%;
   margin-top: 8px;
@@ -213,12 +269,32 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 10px;
+  min-height: 44px;
+}
+.configuration-fields details {
+  border-top: 1px solid var(--edge);
+  margin: 0;
+}
+.configuration-fields summary {
+  color: var(--accent);
+  font-size: 0.9375rem;
+}
+.configuration-fields label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.configuration-fields input[type="number"] {
+  width: min(100%, 10rem);
+  margin: 0;
 }
 textarea {
   min-height: 320px;
   resize: vertical;
   font:
-    12px/1.6 ui-monospace,
+    0.8125rem/1.6 ui-monospace,
     monospace;
   tab-size: 2;
 }
@@ -231,6 +307,11 @@ button {
   min-height: 44px;
   cursor: pointer;
 }
+main button:hover,
+.workspace-links a:hover {
+  /* Foreground and fill need to switch together on pressed controls. */
+  transition: border-color 0.15s;
+}
 button:hover:enabled {
   border-color: var(--accent);
   color: var(--accent);
@@ -240,14 +321,74 @@ button:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+  scroll-margin-block: 12px;
 }
 .actions {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+.workspace-links,
+.app .intraday .desk-nav {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 5px;
+  margin: 16px 0 24px;
+  gap: 6px;
+}
+.workspace-links a,
+.app .intraday .desk-nav button {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  min-height: 44px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  border: 1px solid transparent;
+}
+.workspace-links a[aria-expanded="true"],
+.app .intraday .desk-nav button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.workspace-links a:hover,
+.app .intraday .desk-nav button:enabled:hover {
+  background: var(--tint);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+@media (max-width: 64rem) {
+  .workspace-links a,
+  .app .intraday .desk-nav button {
+    flex-basis: min(max(8.5rem, 22%), 100%);
+    padding: 10px 5px;
+  }
+}
+@media (max-width: 48rem) {
+  select,
+  input[type="number"] {
+    font-size: 1rem;
+  }
 }
 .jobs {
   list-style: none;
@@ -353,17 +494,18 @@ footer {
   .hero aside {
     margin-top: 24px;
   }
-  header {
-    gap: 12px;
-  }
-  header .badge {
-    display: none;
+  .masthead {
+    padding-inline: 4%;
+    gap: 10px;
   }
   main {
     padding: 24px 4%;
   }
   .panel {
     padding: 18px;
+  }
+  .hero aside {
+    max-width: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -374,4 +516,58 @@ footer {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.daily-leaders {
+  margin: 0 0 24px;
+}
+.daily-leaders .actions {
+  justify-content: space-between;
+  align-items: center;
+}
+.daily-leaders h2 {
+  margin: 0;
+}
+.daily-leaders .leader-group {
+  border-top: 1px solid var(--line);
+  margin: 16px 0;
+}
+.daily-leaders th,
+.daily-leaders td {
+  white-space: nowrap;
+}
+.daily-leaders .comparison-select {
+  display: block;
+  max-width: min(30rem, 100%);
+}
+.daily-leaders .comparison-select select {
+  width: 100%;
+  min-width: 0;
+}
+.daily-leaders .leader-group h3 {
+  text-transform: none;
+}
+.daily-leaders small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.daily-leaders .table-scroll {
+  max-height: 35rem;
+}
+.daily-leaders .passive-reference {
+  font-size: 0.94rem;
+  padding-left: 12px;
+  border-left: 3px solid currentColor;
+}
+.daily-leaders .reuse-job {
+  display: block;
+  margin-top: 5px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.forest-option {
+  margin-bottom: 16px;
 }

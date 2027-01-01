@@ -1,23 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { catalog, evidence, job } from "../tests/fixtures";
+import { loadCatalog } from "./catalog";
 
-/** Catalog starts two real isolated workers; await its existing transport boundary. */
 async function openWorkstation(page: Page) {
-  const started = performance.now();
-  const response = page.waitForResponse(
-    (value) => new URL(value.url()).pathname === "/api/v1/catalog",
-    { timeout: 30000 },
-  );
-  await page.goto("/nexus");
-  const catalog = await response;
-  await test.info().attach("catalog-readiness", {
-    body: JSON.stringify({
-      status: catalog.status(),
-      elapsed_ms: performance.now() - started,
-    }),
-    contentType: "application/json",
-  });
+  const catalog = await loadCatalog(page);
   expect(catalog.ok()).toBe(true);
   await expect(page.getByRole("textbox")).toBeVisible();
 }
@@ -53,6 +40,11 @@ test("real isolated workers: configure, validate, run, inspect and audit", async
   await expect(
     page.getByRole("heading", { name: "Audit trail" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Daily leaderboard" }).click();
+  await expect(page.getByText(/Equal-weight hold/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Rebalance every 5 sessions/).first(),
+  ).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page })
@@ -61,6 +53,16 @@ test("real isolated workers: configure, validate, run, inspect and audit", async
     ).violations,
   ).toEqual([]);
   expect(violations).toEqual([]);
+  await page
+    .getByRole("button", { name: /^Use settings for ridge run/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Daily leaderboard" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Run simulation" }),
+  ).toBeDisabled();
 });
 
 test("keyboard, responsive themes, reduced motion and deterministic appearance", async ({

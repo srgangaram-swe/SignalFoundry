@@ -37,9 +37,11 @@ class Journal:
     of rewriting both data and hashes. No SQL transaction spans network I/O.
     """
 
+    database_name = "paper.sqlite"
+
     def __init__(self, root: Path) -> None:
         self.root = private_directory(root, create=True)
-        path = self.root / "paper.sqlite"
+        path = self.root / self.database_name
         new = not path.exists()
         if new:
             try:
@@ -191,6 +193,26 @@ class Journal:
                 )
             self._set("requests", [*recent, now])
 
+    def claim_submission(self, key: str, pending: dict[str, object]) -> None:
+        """Consume a pending intent once, even if the following HTTPS call fails."""
+        with self.transaction():
+            if self.get("stopped"):
+                raise FoundryError(
+                    "paper_disabled", "Stopped before transmission.", 409
+                )
+            if (
+                not key.startswith("order/")
+                or pending.get("dispatch_started") is not None
+                or pending.get("order") is not None
+                or self.get("state") != "reconciliation_required"
+                or self.get(key) != pending
+            ):
+                raise FoundryError(
+                    "dispatch_conflict", "Order changed or already dispatched.", 409
+                )
+            self._append("dispatch_started", {"key": key})
+            self._set(key, {**pending, "dispatch_started": True})
+
     def stop(self) -> None:
         """Idempotent, persistent, irreversible for this state root."""
         with self.transaction():
@@ -240,6 +262,14 @@ class Journal:
         if hashlib.sha256(payload).hexdigest() != identity:
             raise FoundryError("paper_integrity", "Artifact digest differs.")
         return decode(payload, 4 << 20)
+
+    def recent_orders(self) -> list[str]:
+        """Newest local intents first. Updates preserve the original rowid."""
+        rows = self.connection.execute(
+            "SELECT key FROM state WHERE key LIKE 'order/%' "
+            "ORDER BY rowid DESC LIMIT 10"
+        )
+        return [row[0] for row in rows]
 
     def order_keys(self) -> list[str]:
         rows = self.connection.execute(
