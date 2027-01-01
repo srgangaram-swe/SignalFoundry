@@ -36,6 +36,12 @@ including the ones that fared worse. We calculated these figures from
 are available under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 and the [dataset terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md).
 
+A [second comparison](docs/strategy-tools.md) tried eleven more rules.
+Switching into Ether raised annual growth from 29.8% to 36.6% in the
+same 2023 to 2026 window. At twice the trading cost the order flipped.
+Daily Bitcoin earned 21.3% a year and the switching rule earned 18.0%.
+None of the three rules chosen in advance passed all the checks.
+
 **Paper trading, January 1, 2027.** There is no completed 42-day forward
 comparison to report here. We keep missing observations separate from flat
 returns. The [paper evaluation plan](docs/crypto-study.md#how-to-judge-the-next-42-days)
