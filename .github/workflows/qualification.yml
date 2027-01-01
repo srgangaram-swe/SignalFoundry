@@ -950,9 +950,10 @@ jobs:
         \ \"$service_parent\"\n)\ncd \"$source_dir\"\n[[ \"$(git rev-parse HEAD)\" == \"$image\" ]] ||\
         \ exit 1\n[[ \"$(git rev-parse HEAD^)\" == \"$release\" ]] || exit 1\n[[ \"$(git rev-parse 'HEAD^{tree}')\"\
         \ == \"$image_tree\" ]] || exit 1\n[[ \"$(git show -s --format=%ct HEAD)\" == \"$source_date_epoch\"\
-        \ ]] || exit 1\n[[ \"$(git diff --name-only HEAD^ HEAD)\" == Dockerfile ]] || exit 1\nchanges=\"\
-        $(git status --porcelain --untracked-files=all --ignored)\"\n[[ -z \"$changes\" ]] || exit 1\n\
-        # Only the verified child is mounted read-only for the test and scanner UIDs.\nchmod 0755 \"$source_dir\"\
+        \ ]] || exit 1\n[[ \"$(git diff --name-only HEAD^ HEAD)\" == Dockerfile ]] || exit 1\n# A status\
+        \ refresh can replace the index with a private file under umask 077.\nchanges=\"$(git --no-optional-locks\
+        \ status --porcelain --untracked-files=all --ignored)\"\n[[ -z \"$changes\" ]] || exit 1\n# Only\
+        \ the verified child is mounted read-only for the test and scanner UIDs.\nchmod 0755 \"$source_dir\"\
         \necho \"Service source $before -> $after -> $release -> $image\"\nprintf '%s\\n' \"SERVICE_SOURCE=$source_dir\"\
         \ \"SERVICE_REVISION=$image\" \\\n  \"SERVICE_RECIPE=$source_dir/Dockerfile\" >> \"$GITHUB_ENV\"\
         \n"
@@ -1238,8 +1239,9 @@ jobs:
     - name: Scan repository including fixed, unfixed, and suppressed findings
       shell: bash
       run: "set -euo pipefail\ncd \"$SERVICE_SOURCE\"\n[[ \"$(git rev-parse HEAD)\" == \"$SERVICE_REVISION\"\
-        \ ]] || exit 1\nchanges=\"$(git status --porcelain --untracked-files=all)\"\n[[ -z \"$changes\"\
-        \ ]] || exit 1\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
+        \ ]] || exit 1\n[[ \"$(git symbolic-ref HEAD)\" == \"refs/heads/build/service-image\" ]] || exit\
+        \ 1\nchanges=\"$(git --no-optional-locks status --porcelain --untracked-files=all)\"\n[[ -z \"\
+        $changes\" ]] || exit 1\ndocker run --rm \\\n  --network none \\\n  --read-only \\\n  --user 65532:65532\
         \ \\\n  --cap-drop ALL \\\n  --security-opt no-new-privileges \\\n  --pids-limit 96 \\\n  --memory\
         \ 1g \\\n  --cpus 1.0 \\\n  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=67108864,mode=1777 \\\n \
         \ --volume \"$SERVICE_SOURCE:/workspace:ro\" \\\n  --volume \"$RUNNER_TEMP/trivy-cache:/cache\"\

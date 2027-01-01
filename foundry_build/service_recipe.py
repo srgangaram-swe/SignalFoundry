@@ -16,11 +16,12 @@ BEFORE = "bf6360b9821c877304a3adeda744e194bdcfa154b57fd7f83c051f3d16994a56"
 AFTER = "96140b38934df57c97fe44b79ae8df86ce64fcc6d9c5a46c668dbb42dfa3652d"
 TREE = "1feb20dc37536bd5a83340cf5411a709dece1d0d"
 REVISION = "8d793c4d6e36ea081fede07c2f06e66dd8e34a8a"
+BRANCH = "build/service-image"
 MANIFEST = "sha256:9d999cb66fa610c51a11edb1ade4093717323f9dcc73244670fc13467784b72b"
 
 
 def _clone(worker: Path, source: Path, parent: str) -> None:
-    """Only the new local copy may acquire an extra, detached build object."""
+    """Keep the scan branch local to the new copy, with all transfers disabled."""
     git(
         worker,
         "-c",
@@ -39,7 +40,8 @@ def _clone(worker: Path, source: Path, parent: str) -> None:
     git(source, "config", "protocol.allow", "never")
     if resolve(source, "HEAD") != parent:
         raise AssemblyError("unexpected-service-parent")
-    git(source, "switch", "--detach", parent)
+    # Trivy omits Branch for a detached checkout. Keep the worker ref fixed.
+    git(source, "switch", "--no-track", "--create", BRANCH, parent)
 
 
 def _snapshot(source: Path, parent: str) -> None:
@@ -58,9 +60,12 @@ def _snapshot(source: Path, parent: str) -> None:
     )
     if revision.strip() != REVISION.encode():
         raise AssemblyError("unexpected-service-revision")
-    git(source, "update-ref", "--no-deref", "HEAD", REVISION, parent)
+    ref = f"refs/heads/{BRANCH}"
+    git(source, "update-ref", "--no-deref", ref, REVISION, parent)
     if (
-        resolve(source, "HEAD^") != parent
+        git(source, "symbolic-ref", "HEAD").strip() != ref.encode()
+        or resolve(source, "HEAD") != REVISION
+        or resolve(source, "HEAD^") != parent
         or resolve(source, "HEAD^{tree}") != TREE
         or git(source, "status", "--porcelain", "--untracked-files=all", "--ignored")
     ):

@@ -31,7 +31,7 @@ def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.mark.parametrize("mask", [0o022, 0o077])
-def test_generated_job_reconstructs_the_detached_child(
+def test_generated_job_reconstructs_the_local_scan_branch(
     source: Path, tmp_path: Path, mask: int
 ) -> None:
     work = tmp_path.resolve()
@@ -68,6 +68,15 @@ def test_generated_job_reconstructs_the_detached_child(
     assert source.stat().st_mode & 0o777 == 0o700
     assert other.parent.stat().st_mode & 0o777 == 0o700
     assert other.stat().st_mode & 0o777 == 0o755
+    # Force an index refresh opportunity without changing a tracked byte.
+    os.utime(other / "Dockerfile", (1_700_000_000, 1_700_000_000))
+    assert _can_scan(other)
+    for name in ("HEAD", "config", "index", "refs/heads/build/service-image"):
+        path = other / ".git" / name
+        assert path.is_file() and path.stat().st_mode & 0o004
+        while path.parent != other:
+            path = path.parent
+            assert path.stat().st_mode & 0o001
     # UID 65532 sees the read-only bind starting at the child, not its parent.
     for path in [other, *other.rglob("*")]:
         if ".git" in path.relative_to(other).parts:
@@ -84,7 +93,9 @@ def test_generated_job_reconstructs_the_detached_child(
         assert resolve(folder, "HEAD^") == parent
         assert resolve(folder, "HEAD^{tree}") == service_recipe.TREE
         assert resolve(folder, "HEAD") == service_recipe.REVISION
-        assert git(folder, "branch", "--show-current") == b""
+        assert git(folder, "branch", "--show-current") == b"build/service-image\n"
+        assert resolve(folder, "refs/heads/dev") == parent
+        assert resolve(folder, "refs/remotes/origin/dev") == parent
         assert git(folder, "diff", "--name-only", "HEAD^", "HEAD") == b"Dockerfile\n"
         assert git(folder, "config", "protocol.allow") == b"never\n"
         assert git(folder, "remote", "get-url", "--push", "origin") == (
@@ -93,6 +104,49 @@ def test_generated_job_reconstructs_the_detached_child(
         assert git(folder, "status", "--porcelain", "--ignored") == b""
     assert resolve(WORKER, "HEAD") == parent
     assert not git(WORKER, "diff", "HEAD", "--", "Dockerfile")
+    # Skipping the optional index write must still reject a real change.
+    (other / "Dockerfile").write_bytes(b"changed after the build\n")
+    assert not _can_scan(other)
+
+
+def _can_scan(folder: Path) -> bool:
+    """Exercise the real scan checks up to the container boundary."""
+    job = generate(ROOT)["jobs"]["signalattice-service-supply-chain"]
+    scan = next(
+        s["run"]
+        for s in job["steps"]
+        if s.get("name", "").startswith("Scan repository")
+    )
+    preflight, command = scan.split("docker run --rm", 1)
+    assert '--volume "$SERVICE_SOURCE:/workspace:ro"' in command
+
+    result = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", preflight],
+        env={
+            "HOME": str(folder.parent),
+            "PATH": f"{os.defpath}:/usr/local/bin:/opt/homebrew/bin",
+            "SERVICE_SOURCE": str(folder),
+            "SERVICE_REVISION": service_recipe.REVISION,
+        },
+        umask=0o077,
+        capture_output=True,
+        timeout=10,
+    )
+    return result.returncode == 0
+
+
+def test_scan_requires_the_build_branch_even_with_the_right_commit(
+    tmp_path: Path,
+) -> None:
+    work = tmp_path.resolve()
+    service_recipe.build(ROOT, work)
+    folder = work / "service-source"
+    assert _can_scan(folder)
+    git(folder, "branch", "-m", "other")
+    assert resolve(folder, "HEAD") == service_recipe.REVISION
+    assert not _can_scan(folder)
+    git(folder, "switch", "--detach", "HEAD")
+    assert not _can_scan(folder)
 
 
 def test_refuse_existing_or_redirected_destination(tmp_path: Path) -> None:

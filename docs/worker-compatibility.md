@@ -68,7 +68,7 @@ matrix expansion. The AlphaForge container test prepares its own worker.
 The integration job runs the installed command before it installs the
 development packages, which can hide missing runtime imports. The service
 job checks the full runtime license inventory as well as the application.
-It builds a [detached copy](../foundry_build/service_recipe.py) with a
+It builds a [disposable copy](../foundry_build/service_recipe.py) with a
 single Dockerfile change. The normal worker keeps its original identity.
 The [two-date comparison](qualification.md#checking-two-utc-dates)
 explains how we checked the image against the earlier build.

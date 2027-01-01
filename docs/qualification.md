@@ -29,7 +29,7 @@ original `c5b3d2ec` to `c6985e55`. The
 pins the supported worker at `6df051bc`. Only the image job takes a
 [third step](../foundry_build/service_recipe.py). In a fresh local clone,
 it applies a [Dockerfile patch](../foundry_build/service-calendar.patch)
-and checks the exact one-file diff, tree and detached revision `8d793c4d`.
+and checks the exact one-file diff, tree and local revision `8d793c4d`.
 The imported tree, worker and upstream branches stay intact. From a
 [full checkout](../README.md#verify-a-checkout), inspect all three changes.
 
@@ -49,6 +49,16 @@ directory (0700) and mounts only the verified child (0755) read-only.
 The test container and repository scanner run as UID 65532. They need to
 read files and traverse directories inside that mount. Neither receives
 the parent directory or a writable checkout.
+
+The clone uses a local branch named `build/service-image`. A detached
+checkout lost the branch field in the repository scan. The pinned
+[Trivy report format](https://github.com/aquasecurity/trivy/blob/v0.73.0/pkg/types/report.go#L51-L56)
+omits empty fields. The job verifies the branch and commit before the
+scan and checks the native report afterward. Both
+[status checks](https://git-scm.com/docs/git-status#_background_refresh)
+on the clone skip the optional index write. Otherwise a restrictive
+creation mask can leave the scanner unable to read that file. The clone
+cannot fetch or push. Its worker branch stays at `6df051bc`.
 
 The CLI and scientific tests use the pinned [Python](https://hub.docker.com/_/python)
 3.13 slim Bookworm image. The service uses the pinned 3.13 Alpine 3.25
@@ -82,7 +92,7 @@ The verifier rejects duplicate JSON keys and nonfinite numbers before it
 reads a finding, even in fields the final summary omits.
 Both images must import the entry point as the service user with networking
 disabled. The CLI, test runner, service, canary checks, SPDX and scans all use
-the same detached revision within this job. Scanning includes fixed,
+the same local revision within this job. Scanning includes fixed,
 unfixed and suppressed findings.
 
 ### Checking two UTC dates

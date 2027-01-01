@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from foundry_build.git import oid
-from foundry_build.service_recipe import REVISION, TREE
+from foundry_build.service_recipe import BRANCH, REVISION, TREE
 
 _CLEAN = "Build clean service image {} without cache"
 _LOAD = "  --load \\\n  .\n"
@@ -60,7 +60,8 @@ cd "$source_dir"
 [[ "$(git rev-parse 'HEAD^{tree}')" == "$image_tree" ]] || exit 1
 [[ "$(git show -s --format=%ct HEAD)" == "$source_date_epoch" ]] || exit 1
 [[ "$(git diff --name-only HEAD^ HEAD)" == Dockerfile ]] || exit 1
-changes="$(git status --porcelain --untracked-files=all --ignored)"
+# A status refresh can replace the index with a private file under umask 077.
+changes="$(git --no-optional-locks status --porcelain --untracked-files=all --ignored)"
 [[ -z "$changes" ]] || exit 1
 # Only the verified child is mounted read-only for the test and scanner UIDs.
 chmod 0755 "$source_dir"
@@ -69,7 +70,8 @@ printf '%s\n' "SERVICE_SOURCE=$source_dir" "SERVICE_REVISION=$image" \
   "SERVICE_RECIPE=$source_dir/Dockerfile" >> "$GITHUB_ENV"
 """
 _SCAN = r"""[[ "$(git rev-parse HEAD)" == "$SERVICE_REVISION" ]] || exit 1
-changes="$(git status --porcelain --untracked-files=all)"
+[[ "$(git symbolic-ref HEAD)" == "refs/heads/@BRANCH@" ]] || exit 1
+changes="$(git --no-optional-locks status --porcelain --untracked-files=all)"
 [[ -z "$changes" ]] || exit 1
 """
 _BURST = """    tasks = [
@@ -407,7 +409,7 @@ def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) ->
     """Bind sources, build labels and scans to one reproducible service commit.
 
     Check the original import, service patch and supported worker in order.
-    Build and scan one detached child with only the Dockerfile changed.
+    Build and scan one local child with only the Dockerfile changed.
     """
     for step in job["steps"]:
         if step.get("uses", "").startswith("docker/setup-buildx-action@"):
@@ -493,7 +495,9 @@ def adapt_service(job: dict[str, Any], prefix: str, revision: str, tree: str) ->
     )
     if any(step["run"].count(mount) != 1 for step in (scan, verify)):
         raise ValueError("unexpected service scan root")
-    scan["run"] = _SCAN + scan["run"].removeprefix("set -euo pipefail\n")
+    scan["run"] = _SCAN.replace("@BRANCH@", BRANCH) + scan["run"].removeprefix(
+        "set -euo pipefail\n"
+    )
     # Run the verifier, test runner, canary checks and scanner over the same
     # derived files, leaving the original package checkout untouched.
     prepared = False
