@@ -1,0 +1,10 @@
+{
+  "kind": "synthetic-session-example-v1",
+  "opening_usd": 500,
+  "days": [
+    { "gross": 11, "costs": 1 },
+    { "gross": 26, "costs": 0.5 },
+    { "gross": -10.75, "costs": 0.25 },
+    { "gross": 0, "costs": 0 }
+  ]
+}

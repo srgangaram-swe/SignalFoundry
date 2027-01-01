@@ -1,6 +1,6 @@
 """Give an unchanged prefixed package its original offline Git provenance context.
 
-No submodule and no external checkout: tests/installations run in packages/<name>.
+The preserved import remains an archive. Supported builds use foundry_build.workers.
 The generated .git pointer addresses independently copied object storage under the
 unified .git directory. This lets unchanged source tools resolve original tags,
 root-relative historical paths and hashes. Context creation never fetches a network.

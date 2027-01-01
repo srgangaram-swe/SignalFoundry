@@ -17,6 +17,8 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    FiniteFloat,
+    PlainSerializer,
     WithJsonSchema,
     model_validator,
 )
@@ -45,8 +47,22 @@ def timestamp(value: object) -> datetime:
         raise ValueError("Timestamp is outside the UTC range") from exc
 
 
-Amount = Annotated[Decimal, BeforeValidator(money)]
-Positive = Annotated[Amount, Field(gt=0)]
+Amount = Annotated[
+    Decimal,
+    BeforeValidator(money),
+    PlainSerializer(lambda v: format(v, "f"), return_type=str, when_used="json"),
+]
+Positive = Annotated[
+    Amount,
+    Field(gt=0),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "pattern": r"^(?!0+(?:\.0+)?$)[0-9]{1,18}(?:\.[0-9]{1,8})?$",
+        },
+        mode="serialization",
+    ),
+]
 Nonnegative = Annotated[
     Amount,
     Field(ge=0),
@@ -91,12 +107,10 @@ class Record(BaseModel):
         return hashlib.sha256(encode(self.wire())).hexdigest()
 
 
-class Plan(Record):
-    """Freeze the small candidate family and split before acquiring observations."""
+class StudyPlan(Record):
+    """Split complete Eastern market dates before constructing any features."""
 
-    schema_version: Literal["intraday-plan-1"] = "intraday-plan-1"
     symbols: tuple[Symbol, ...] = Field(min_length=3, max_length=5)
-    feed: Literal["iex", "sip"]
     start: Instant
     selection_end: Instant
     end: Instant
@@ -116,15 +130,19 @@ class Plan(Record):
         return self
 
 
-class PaperConfig(Record):
-    """Trusted local configuration; no URL, credentials or qualification flag."""
+class Plan(StudyPlan):
+    """Only the approved remote feeds can enter the paper account workflow."""
 
-    schema_version: Literal["paper-config-1"] = "paper-config-1"
-    environment: Literal["alpaca-paper"] = "alpaca-paper"
-    enabled: bool = Field(default=False, strict=True)
-    plan: Plan
-    candidate: Literal["momentum", "mean_reversion"] = "momentum"
-    account_digest: Digest
+    schema_version: Literal["intraday-plan-1"] = "intraday-plan-1"
+    feed: Literal["iex", "sip"]
+
+
+Rule = Literal["momentum", "mean_reversion"]
+
+
+class Limits(Record):
+    """Independent of account authority. The default matches the paper example."""
+
     maximum_order_notional: Positive = Decimal("100")
     maximum_position_notional: Positive = Decimal("500")
     maximum_session_loss: Positive = Decimal("25")
@@ -145,6 +163,17 @@ class PaperConfig(Record):
         ):
             raise ValueError("Paper exposure ceilings are inconsistent")
         return self
+
+
+class PaperConfig(Limits):
+    """Trusted local configuration; no URL, credentials or qualification flag."""
+
+    schema_version: Literal["paper-config-1"] = "paper-config-1"
+    environment: Literal["alpaca-paper"] = "alpaca-paper"
+    enabled: bool = Field(default=False, strict=True)
+    plan: Plan
+    candidate: Rule = "momentum"
+    account_digest: Digest
 
 
 class Bar(Record):
@@ -187,6 +216,73 @@ class Clock(Record):
     is_open: bool = Field(strict=True)
     next_open: Instant
     next_close: Instant
+
+
+class ReportedTrade(Record):
+    """Last eligible print on the selected feed, never an executable price."""
+
+    at: Instant
+    price: Positive
+
+
+class MarketRow(Record):
+    """A quote can be unavailable even for a valid watchlist member."""
+
+    symbol: Symbol
+    state: Literal["missing", "one_sided", "empty", "two_sided"]
+    at: Instant | None
+    quote: Quote | None
+    trade: ReportedTrade | None = None
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        if (
+            (self.at is None) != (self.state == "missing")
+            or (self.quote is not None) != (self.state == "two_sided")
+            or (self.quote is not None and self.at != self.quote.at)
+        ):
+            raise ValueError("Inconsistent book observation")
+        return self
+
+
+class MarketSnapshot(Record):
+    """Private display data only. This is never a trading or admission input."""
+
+    requested_at: Instant
+    received_at: Instant
+    clock: Clock
+    feed: Literal["iex", "sip"]
+    rows: tuple[MarketRow, ...] = Field(min_length=3, max_length=5)
+
+    @model_validator(mode="after")
+    def coherent(self) -> Self:
+        clock = self.clock
+        if (
+            self.received_at < self.requested_at
+            or (self.received_at - self.requested_at).total_seconds() > 30
+            or abs((self.received_at - clock.at).total_seconds()) > 5
+            or min(clock.next_open, clock.next_close) <= max(clock.at, self.received_at)
+            or (clock.next_close < clock.next_open) != clock.is_open
+            or clock.next_open == clock.next_close
+            or len({item.symbol for item in self.rows}) != len(self.rows)
+            or any(
+                item.trade and item.trade.at > self.received_at for item in self.rows
+            )
+            or any(
+                item.at is not None and item.at > self.received_at for item in self.rows
+            )
+        ):
+            raise ValueError("Inconsistent market observation")
+        return self
+
+
+class MarketView(Record):
+    """An interrupted request never silently becomes a fresh saved quote."""
+
+    snapshot: MarketSnapshot | None
+    pending_or_failed: bool
+    reads: int = Field(ge=0, le=5000, strict=True)
+    order_authorized: Literal[False] = False
 
 
 class Position(Record):
@@ -232,6 +328,14 @@ class Order(Record):
             raise ValueError("Overfill")
         if bool(self.filled_quantity) != (self.average_price is not None):
             raise ValueError("Fill quantity and price disagree")
+        if self.average_price is not None and (
+            (self.intent.side == "buy" and self.average_price > self.intent.limit_price)
+            or (
+                self.intent.side == "sell"
+                and self.average_price < self.intent.limit_price
+            )
+        ):
+            raise ValueError("Execution violates the order limit")
         if self.state == "filled" and self.filled_quantity != self.intent.quantity:
             raise ValueError("Incomplete terminal fill")
         if self.state == "partially_filled" and not (
@@ -241,8 +345,141 @@ class Order(Record):
         return self
 
 
+class DailyResult(Record):
+    """One symbol, one session, one share per modeled round trip, USD."""
+
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    samples: int = Field(ge=1, le=80)
+    missing: int = Field(ge=0, le=80)
+    trades: int = Field(ge=0, le=80)
+    gross: FiniteFloat
+    turnover: FiniteFloat = Field(ge=0)
+    net: FiniteFloat
+    always_enter_net: FiniteFloat
+
+
+class ForecastScore(Record):
+    """Absolute forecast errors in basis points over scored windows."""
+
+    count: int = Field(ge=1, le=20000)
+    mae_bps: FiniteFloat = Field(ge=0)
+    zero_mae_bps: FiniteFloat = Field(ge=0)
+
+
+class SymbolStudy(Record):
+    symbol: Symbol
+    bars: int = Field(ge=1, le=20000)
+    model_identity: Digest
+    training: ForecastScore
+    validation: ForecastScore
+    holdout: ForecastScore
+    missing_training: int = Field(ge=0, le=30000)
+    missing_test: int = Field(ge=0, le=30000)
+    trades: int = Field(ge=0, le=20000)
+    turnover: FiniteFloat = Field(ge=0)
+    gross: FiniteFloat
+    net: FiniteFloat
+    net_double_cost: FiniteFloat
+    net_triple_cost: FiniteFloat
+    always_enter_net: FiniteFloat
+    worst_day: FiniteFloat
+    best_day: FiniteFloat
+    drawdown: FiniteFloat = Field(le=0)
+    recent: tuple[DailyResult, ...] = Field(min_length=1, max_length=10)
+
+
+class StudySummary(Record):
+    """Public aggregates only. No coefficients, raw observations or order inputs."""
+
+    decision: Literal["NO_GO"] = "NO_GO"
+    artifact: Digest
+    training_days: int = Field(ge=4, le=366)
+    test_days: int = Field(ge=1, le=366)
+    results: tuple[SymbolStudy, ...] = Field(min_length=3, max_length=5)
+
+
+class PaperConnection(Record):
+    checked_at: Instant
+    market_open: bool
+    next_open: Instant
+    next_close: Instant
+    account_matches: bool
+    restricted: bool
+
+
+class SignalPreview(Record):
+    """An observation at a specific minute, never a trade authorization."""
+
+    symbol: Symbol
+    as_of: Instant
+    model_identity: Digest
+    predicted_bps: FiniteFloat
+    hurdle_bps: FiniteFloat
+    above_hurdle: bool
+    on_schedule: bool
+    order_authorized: Literal[False] = False
+
+
+class Workbench(Record):
+    source: Literal["local_csv", "iex", "sip"]
+    adjustment: Literal["raw", "split_adjusted"]
+    window: int = Field(ge=2, le=120)
+    cost_bps_per_side: int = Field(ge=1, le=100)
+    threshold_bps: int = Field(ge=0, le=100)
+    hurdle_bps: FiniteFloat = Field(gt=0)
+    start: Instant
+    selection_end: Instant
+    end: Instant
+    available: tuple[Symbol, ...] = Field(max_length=5)
+    connection: PaperConnection | None = None
+    study: StudySummary | None = None
+    preview: SignalPreview | None = None
+
+
+class Preflight(Record):
+    """Read-only, expiring observation. Never an admission token."""
+
+    symbol: Symbol
+    checked_at: Instant
+    quote_at: Instant
+    feature_end: Instant
+    expires: Instant
+    spread_bps: FiniteFloat = Field(ge=0)
+    target_shares: Nonnegative
+    held_shares: Nonnegative
+    action: Literal["buy", "sell", "hold"]
+    estimated_value: FiniteFloat = Field(ge=0)
+    open_orders: int = Field(ge=0, le=100)
+    size_block: Literal["notional_limit", "order_limit", "price_tick"] | None
+    exit_window: bool
+    order_authorized: Literal[False] = False
+
+
+class OrderView(Record):
+    symbol: Symbol
+    side: Side
+    quantity: Positive
+    limit_price: Positive
+    state: OrderState | Literal["unknown"]
+    filled: Nonnegative | None
+    average_price: Positive | None
+
+
+class Desk(Record):
+    rule: Rule
+    quantity: Positive
+    max_orders: int = Field(ge=1, le=1000)
+    max_spread_bps: Positive
+    quote_age_seconds: int = Field(ge=1, le=30)
+    account_bound: bool
+    dossier_present: bool
+    recent: tuple[OrderView, ...] = Field(max_length=10)
+    check: Preflight | None
+    market: MarketView | None = None
+
+
 class PaperStatus(Record):
-    environment: Literal["alpaca-paper"] = "alpaca-paper"
+    environment: Literal["alpaca-paper", "offline-study"] = "alpaca-paper"
     configured: bool
     enabled: bool
     stopped: bool
@@ -263,3 +500,5 @@ class PaperStatus(Record):
     account_observed_at: Annotated[str, Field(max_length=40)] | None = None
     positions: tuple[Position, ...] = Field(default=(), max_length=100)
     live_authorized: Literal[False] = False
+    workbench: Workbench | None = None
+    desk: Desk | None = None

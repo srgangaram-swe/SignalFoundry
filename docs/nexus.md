@@ -1,8 +1,20 @@
 # Signal Foundry Nexus
 
-Nexus is an opt-in local research workstation. It configures the existing isolated
-workers and displays their evidence; it does not fit a second implementation in
-JavaScript. Every run remains `development_simulation` and `NOT_READY`.
+Nexus is a local research workstation. Python workers fit the models. The
+browser sends bounded requests and displays the results. Daily runs remain
+`development_simulation`. The intraday view labels historical simulations
+and separately authorized paper operations. Live readiness stays `NOT_READY`.
+
+See the [operator guide](operator-workstation.md) for the daily leaderboard,
+five-model intraday replay, optional read-only account view and capital review.
+The [return study](return-study.md) explains the historical evidence shown here.
+
+[Policy Lab](policy-lab.md) gives the workstation its own historical
+comparison mode. Start with the small synthetic panel to test the workflow
+without credentials or market history. You can also [open saved blocks and
+refit a timing panel](frequency-study.md#open-the-studies) on the same desk.
+[Appearance controls](operator-workstation.md#choose-a-theme) work across
+daily research, intraday views and the offline studies.
 
 ## Launch from a full clone
 
@@ -15,10 +27,41 @@ npm --prefix apps/nexus run build
 uv run signal-foundry serve --nexus
 ```
 
-Open `http://127.0.0.1:8765/nexus`. The same server owns the assets and API. No
-development proxy, remote bind, credentials, external font, analytics or broker
-control is present. API-only `serve` remains supported. Rebuild after changing
-the OpenAPI contract; startup rejects stale, corrupt, extra or symlinked assets.
+Open `http://127.0.0.1:8765/nexus`. The same server owns the assets and API.
+It binds only to loopback. API-only `serve` remains supported. Rebuild after
+changing the OpenAPI contract. Startup rejects stale, corrupt, extra or
+symlinked assets.
+
+Nexus sends API requests to its own loopback address. Reads omit the referrer.
+On a POST, WebKit can send a null Origin if the referrer is empty. The server
+rejects that request. Nexus gives the browser just the root URL and applies
+[the strict-origin policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy#strict-origin).
+This keeps the page path and query out of the request. The client omits cookies,
+blocks redirects and sends its Nexus header with the JSON body. If validation
+returns 403, reopen the URL printed by the server and reload the current build.
+Keep the [origin checks](control-plane.md#security-boundary-and-remote-exposure)
+in place.
+
+Open [Recorded results](http://127.0.0.1:8765/nexus#results) for the
+aggregate-only [comparison of learners, peers and fees](paired-research.md).
+The [rolling view](operator-workstation.md#run-rolling-models) runs against
+a trained three-symbol profile. Its slider and tables advance through one
+historical experiment. The recorded summaries stay fixed.
+
+For the [trading desk](trading-desk.md), open
+`http://127.0.0.1:8765/nexus#trading`. Select a rule and instrument. Use
+Home, End or the arrow keys on the slider to check cumulative gross and
+net dollars at a closed trade. The ledger shows eight trades per page.
+Each change of instrument or rule resets the cursor and page. With no
+fills the desk explains which limits fired. It never draws a made-up
+price path. Use `#setup` to see the next step for the current local profile.
+
+For model training or paper controls, open `http://127.0.0.1:8765/nexus#intraday` or
+choose **Open paper operations** at the bottom of the daily workspace.
+**Daily research** returns to the existing form. The server command selects
+[local minute training](intraday.md) or [Alpaca paper mode](paper-operations.md).
+Without either flag the panel reports `not_configured`. The browser cannot
+change modes, read Keychain, edit account limits or select a file path.
 
 Select a dataset, model and strategy. Expand the panel, fold, cost and risk
 controls, or edit the complete JSON configuration for model hyperparameters,
@@ -65,9 +108,14 @@ npm --prefix apps/nexus run build
 npm --prefix apps/nexus run test:coverage
 npm --prefix apps/nexus audit
 cd apps/nexus
-npx playwright install chromium
+npx playwright install chromium webkit
 npm run e2e
 ```
+
+Chromium and WebKit both load the catalog and validate a synthetic configuration
+against a separate local server. The test checks the request headers and the
+server response. WebKit runs this compatibility check only. These tests do
+not exercise every Safari version.
 
 Reviewed visual baselines target Chromium on macOS, including the dedicated
 macOS CI job. Other platforms can run the functional/resource specifications;
@@ -91,15 +139,19 @@ synthetic and redistributable. Generate a new sample attachment with
 `npm run e2e -- resources.spec.ts`; extract its `resources.json` attachment from
 the ignored Playwright JSON report and review before replacing the reference.
 
-```bash
-uv run python apps/nexus/scripts/plot-evidence.py \
-  docs/evidence/nexus/resources.json /new/path/nexus-resources.png
-```
+The figure below documents the original measurements. Check fresh
+samples against [their recorded inputs](evidence/nexus/resources.json).
 
 ![Local browser resource samples](evidence/nexus/resources.png)
 
-Local validation: 60 focused Python boundary/CLI/API/real-worker integration tests;
-39 frontend tests with 92.02% branch coverage; real-worker browser workflow,
+The recorded local run passed 161 frontend tests with 94.24% branch coverage
+and 15 Chromium tests. The new cases cover the Matrix background, keyboard
+controls, contrast, motion settings, compact screens and the study results.
+The bundle used 1,043,637 of 1,048,576 bytes. Generated contract checks run
+before the build. Keep the size limit in mind when adding schemas.
+
+The original workstation validation included 60 focused Python boundary/CLI/API/real-worker integration tests,
+39 frontend tests with 92.02% branch coverage, a real-worker browser workflow,
 axe, four theme/viewport visual goldens, bounded-table resource checks, and a
 four-series chart/legend boundary test (four browser tests total).
 Ten retained AlphaForge dashboard tests and 82 Signalattice console tests passed
@@ -115,13 +167,29 @@ contract/workflow drift checks and wheel/sdist builds passed.
 
 ### Catalog readiness in browser tests
 
-The catalog starts two isolated package workers; initial dependency imports can
-be slower than an ordinary DOM update on shared runners. Real-service tests
-observe the catalog response within the existing 30-second transport deadline,
-check its HTTP success, then assert rendered readiness. The generic DOM timeout
-remains 10 seconds and retries remain disabled. Synthetic browser-resource
-fixtures retain their separate 5-second cold-navigation budget. CI retains
-catalog status/timing, browser JSON and failure traces for seven days.
+The first catalog request starts AlphaForge and Signalattice in separate
+processes. AlphaForge reads the model and baseline names from the same
+registry the backtest service uses. It inspects the actual factories and
+their parameter lists without importing scikit-learn for every visit.
+Validation constructs the selected estimator before admitting a job.
+That first validation can take longer when it has to load the backend.
+The [setup commands](../README.md) and the Nexus job use
+[uv's bytecode compilation option](https://docs.astral.sh/uv/guides/integration/docker/#compiling-bytecode)
+for the two locked worker environments. This spends extra time and disk space
+during installation so the first request does less work. The browser still
+makes the first catalog request. Neither worker reads a saved catalog.
+
+The browser starts a 30-second clock before navigation. It checks the first
+catalog response for HTTP success and then checks the rendered controls.
+Open the catalog-readiness attachment in the Playwright results if this fails.
+The request, response and failure times are milliseconds since navigation
+started. A null value means the browser did not observe that event before the
+check ended. A request with no response leaves the HTTP status blank. These
+times include browser and server work and cannot isolate worker startup.
+
+CI retains the timings, browser JSON and failure traces for seven days.
+The DOM timeout stays at 10 seconds. The synthetic browser fixtures keep their
+separate 5-second navigation budget. Playwright runs without retries.
 
 ### Four-series chart accessibility
 

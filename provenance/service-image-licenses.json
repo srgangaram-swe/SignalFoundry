@@ -1,0 +1,434 @@
+{
+  "scope": "Signalattice Linux amd64 service image, internal build and test only",
+  "decision": "accepted by the owner 2026-12-30",
+  "confirmed": "2026-12-31",
+  "publication": false,
+  "inventory": {
+    "spdx": "76117a6cdf981be590fd56dcb541295a6ddbdb363317d51cdc60cc7f00f412be",
+    "application": {
+      "packages": "f4f418dc033b412d63c161ef363d02d0864988809851671848b96189ad9818de",
+      "licenses": "aa6a8b8c90d21d8c2798505198887c885e61480c548c3b3a64004da889491b4f"
+    },
+    "full": {
+      "packages": "2e1a612bbf87a1c94f2e1433d799412291535bcab0b357081b1c2719b0a790b2",
+      "licenses": "e7c87f2d5a61a018c5f41ff8e3efa251283c0a01ddf0621874e4fb53aea85d81"
+    },
+    "files": {
+      "lib/apk/db/installed": "b967a68149983124094af9a8f8b7540708f9c37428acb499ec6427815bb480e8",
+      "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/METADATA": "b05084ca1d50879865178d9fff9fabeab61bdfb1f361bfbde95421ffc8f9be46",
+      "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/licenses/LICENSE": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+      "usr/local/lib/python3.13/LICENSE.txt": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb"
+    }
+  },
+  "unresolved_spdx": [
+    "tzdata",
+    "xz-libs"
+  ],
+  "exceptions": [
+    {
+      "package": "typing_extensions",
+      "version": "4.16.0",
+      "declared": "PSF-2.0",
+      "spdx": "PSF-2.0",
+      "finding": {
+        "Target": "Python",
+        "PkgName": "typing_extensions",
+        "FilePath": "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/METADATA",
+        "Name": "PSF-2.0",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The wheel metadata declares PSF-2.0. Trivy reports its classification as unknown."
+    },
+    {
+      "package": "typing_extensions",
+      "version": "4.16.0",
+      "declared": "PSF-2.0",
+      "spdx": "PSF-2.0",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+        "Name": "BSD-0-Clause",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The bundled Python license includes this component notice."
+    },
+    {
+      "package": "typing_extensions",
+      "version": "4.16.0",
+      "declared": "PSF-2.0",
+      "spdx": "PSF-2.0",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+        "Name": "BeOpen",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The bundled Python license includes this component notice."
+    },
+    {
+      "package": "typing_extensions",
+      "version": "4.16.0",
+      "declared": "PSF-2.0",
+      "spdx": "PSF-2.0",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "opt/venv/lib/python3.13/site-packages/typing_extensions-4.16.0.dist-info/licenses/LICENSE",
+        "Name": "CNRI-Python-GPL-Compatible",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The bundled Python license includes this component notice."
+    },
+    {
+      "package": "CPython",
+      "version": "3.13.18",
+      "declared": "Runtime text file",
+      "spdx": "Outside the package set",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "usr/local/lib/python3.13/LICENSE.txt",
+        "Name": "BSD-0-Clause",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The base interpreter includes this notice in its bundled license file."
+    },
+    {
+      "package": "CPython",
+      "version": "3.13.18",
+      "declared": "Runtime text file",
+      "spdx": "Outside the package set",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "usr/local/lib/python3.13/LICENSE.txt",
+        "Name": "BeOpen",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The base interpreter includes this notice in its bundled license file."
+    },
+    {
+      "package": "CPython",
+      "version": "3.13.18",
+      "declared": "Runtime text file",
+      "spdx": "Outside the package set",
+      "finding": {
+        "Target": "Loose File License(s)",
+        "PkgName": "",
+        "FilePath": "usr/local/lib/python3.13/LICENSE.txt",
+        "Name": "CNRI-Python-GPL-Compatible",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The base interpreter includes this notice in its bundled license file."
+    },
+    {
+      "package": "alpine-baselayout",
+      "version": "3.8.0-r0",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "alpine-baselayout",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "alpine-baselayout-data",
+      "version": "3.8.0-r0",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "alpine-baselayout-data",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "apk-tools",
+      "version": "3.0.12-r0",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "apk-tools",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "busybox",
+      "version": "1.38.0-r13",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "busybox",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "busybox-binsh",
+      "version": "1.38.0-r13",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "busybox-binsh",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "gdbm",
+      "version": "1.26-r0",
+      "declared": "GPL-3.0-or-later",
+      "spdx": "GPL-3.0-or-later",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "gdbm",
+        "FilePath": "",
+        "Name": "GPL-3.0-or-later",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "libapk",
+      "version": "3.0.12-r0",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "libapk",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "libbz2",
+      "version": "1.0.8-r6",
+      "declared": "bzip2-1.0.6",
+      "spdx": "bzip2-1.0.6",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "libbz2",
+        "FilePath": "",
+        "Name": "bzip-2-1.0.6",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "Trivy does not classify this term from the installed Alpine package."
+    },
+    {
+      "package": "libncursesw",
+      "version": "6.6_p20261114-r0",
+      "declared": "X11",
+      "spdx": "X11",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "libncursesw",
+        "FilePath": "",
+        "Name": "X-11",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "Trivy does not classify this term from the installed Alpine package."
+    },
+    {
+      "package": "libpanelw",
+      "version": "6.6_p20261114-r0",
+      "declared": "X11",
+      "spdx": "X11",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "libpanelw",
+        "FilePath": "",
+        "Name": "X-11",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "Trivy does not classify this term from the installed Alpine package."
+    },
+    {
+      "package": "musl-utils",
+      "version": "1.2.6-r9",
+      "declared": "MIT AND BSD-2-Clause AND GPL-2.0-or-later",
+      "spdx": "(MIT AND BSD-2-Clause AND GPL-2.0-or-later)",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "musl-utils",
+        "FilePath": "",
+        "Name": "GPL-2.0-or-later",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "ncurses-terminfo-base",
+      "version": "6.6_p20261114-r0",
+      "declared": "X11",
+      "spdx": "X11",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "ncurses-terminfo-base",
+        "FilePath": "",
+        "Name": "X-11",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "Trivy does not classify this term from the installed Alpine package."
+    },
+    {
+      "package": "readline",
+      "version": "8.3.3-r1",
+      "declared": "GPL-3.0-or-later",
+      "spdx": "GPL-3.0-or-later",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "readline",
+        "FilePath": "",
+        "Name": "GPL-3.0-or-later",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "scanelf",
+      "version": "1.3.11-r0",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "scanelf",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "sqlite-libs",
+      "version": "3.54.1-r2",
+      "declared": "blessing",
+      "spdx": "blessing",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "sqlite-libs",
+        "FilePath": "",
+        "Name": "blessing",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "Trivy does not classify this term from the installed Alpine package."
+    },
+    {
+      "package": "ssl_client",
+      "version": "1.38.0-r13",
+      "declared": "GPL-2.0-only",
+      "spdx": "GPL-2.0-only",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "ssl_client",
+        "FilePath": "",
+        "Name": "GPL-2.0-only",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine runtime includes this component. Distribution requires a separate review."
+    },
+    {
+      "package": "tzdata",
+      "version": "2026f-r0",
+      "declared": "Public-Domain",
+      "spdx": "LicenseRef-Public-Domain",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "tzdata",
+        "FilePath": "",
+        "Name": "Public-Domain",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The Alpine declaration identifies public domain material. Syft reports a license reference."
+    },
+    {
+      "package": "xz-libs",
+      "version": "5.8.5-r0",
+      "declared": "GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later",
+      "spdx": "0BSD AND LicenseRef-AND AND GPL-2.0-or-later AND LGPL-2.1-or-later AND LicenseRef-Public-Domain",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "xz-libs",
+        "FilePath": "",
+        "Name": "GPL-2.0-or-later",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine package declares four terms. Syft also reports the AND separator as a license reference."
+    },
+    {
+      "package": "xz-libs",
+      "version": "5.8.5-r0",
+      "declared": "GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later",
+      "spdx": "0BSD AND LicenseRef-AND AND GPL-2.0-or-later AND LGPL-2.1-or-later AND LicenseRef-Public-Domain",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "xz-libs",
+        "FilePath": "",
+        "Name": "LGPL-2.1-or-later",
+        "Category": "restricted",
+        "Severity": "HIGH"
+      },
+      "reason": "The Alpine package declares four terms. Syft also reports the AND separator as a license reference."
+    },
+    {
+      "package": "xz-libs",
+      "version": "5.8.5-r0",
+      "declared": "GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later",
+      "spdx": "0BSD AND LicenseRef-AND AND GPL-2.0-or-later AND LGPL-2.1-or-later AND LicenseRef-Public-Domain",
+      "finding": {
+        "Target": "OS Packages",
+        "PkgName": "xz-libs",
+        "FilePath": "",
+        "Name": "Public-Domain",
+        "Category": "unknown",
+        "Severity": "UNKNOWN"
+      },
+      "reason": "The Alpine package declares four terms. Syft also reports the AND separator as a license reference."
+    }
+  ]
+}

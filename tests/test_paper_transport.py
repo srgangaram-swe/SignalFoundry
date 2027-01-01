@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import http.client
 import subprocess
+from datetime import timedelta
 
 import pytest
 
 import signal_foundry.trading.alpaca as module
 from signal_foundry.boundary import FoundryError
 from signal_foundry.trading.alpaca import HTTPS, Credentials, credentials
+from signal_foundry.trading.models import Intent
 from signal_foundry.trading.store import Journal
+from tests.paper_helpers import NOW, FixedTime
 
 
 class Response:
@@ -37,6 +40,9 @@ class Connection:
     def settimeout(self, value):
         assert 0 < value <= 5
 
+    def connect(self):
+        assert not self.closed
+
     def request(self, *args, **kwargs):
         self.calls.append((args, kwargs))
 
@@ -56,12 +62,40 @@ def wire(tmp_path, monkeypatch):
     def connect(host, **kwargs):
         hosts.append(host)
         assert kwargs["context"].check_hostname
+        # The real constructor allocates a fresh connection on each call.
+        connection.closed = False
         return connection
 
     monkeypatch.setattr(module.http.client, "HTTPSConnection", connect)
-    transport = HTTPS(journal, Credentials("testkey", "testsecret"))
+    transport = HTTPS(journal, Credentials("testkey", "testsecret"), write="POST")
     yield transport, connection, hosts
     journal.close()
+
+
+@pytest.fixture
+def pending(wire, monkeypatch):
+    transport, _, _ = wire
+    monkeypatch.setattr(module, "datetime", FixedTime)
+    intent = Intent(
+        client_order_id="sf_test",
+        symbol="AAA",
+        side="buy",
+        quantity="1",
+        limit_price="95",
+    )
+    journal = transport.journal
+    journal.set(
+        "order/sf_test",
+        {
+            "intent": intent.wire(),
+            "order": None,
+            "admitted": NOW.isoformat(),
+            "expires": (NOW + timedelta(seconds=5)).isoformat(),
+        },
+        kind="intent",
+    )
+    journal.set("state", "reconciliation_required", kind="state")
+    return module.submission(intent)
 
 
 def test_fixed_tls_host_secret_headers_and_no_redirect(wire):
@@ -86,13 +120,86 @@ def test_fixed_tls_host_secret_headers_and_no_redirect(wire):
         (404, "provider_response"),
     ],
 )
-def test_http_refusal_never_retries_or_reflects_body(wire, status, code):
+def test_http_refusal_never_retries_or_reflects_body(wire, status, code, pending):
     transport, connection, hosts = wire
     connection.response = Response(status, b"SECRET BODY")
     with pytest.raises(FoundryError, match=code) as caught:
-        transport.request("paper", "POST", "/v2/orders", body={"qty": "1"})
+        transport.request("paper", "POST", "/v2/orders", body=pending)
     assert "SECRET" not in caught.value.detail and len(hosts) == 1
     assert connection.closed
+    with pytest.raises(FoundryError, match="dispatch_conflict"):
+        transport.request("paper", "POST", "/v2/orders", body=pending)
+    assert len(connection.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"qty": "2"},
+        {"extended_hours": 0},
+        {"client_order_id": "unseen"},
+        {"stop_price": "2"},
+    ],
+)
+def test_only_exact_body_can_consume_admission(wire, pending, change):
+    transport, connection, _ = wire
+    with pytest.raises(FoundryError, match="dispatch_conflict"):
+        transport.request("paper", "POST", "/v2/orders", body={**pending, **change})
+    assert connection.calls == []
+    assert transport.request("paper", "POST", "/v2/orders", body=pending) == {
+        "ok": True
+    }
+    assert len(connection.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "fault,code",
+    [
+        ("expired", "admission_expired"),
+        ("rewind", "admission_expired"),
+        ("stop", "paper_disabled"),
+        ("conflict", "dispatch_conflict"),
+        ("budget", "admission_expired"),
+    ],
+)
+def test_tls_delay_and_stop_cannot_cross_dispatch(
+    wire, pending, monkeypatch, fault, code
+):
+    transport, connection, _ = wire
+
+    def handshake():
+        if fault == "stop":
+            transport.journal.stop()
+        elif fault == "conflict":
+            transport.journal.set("state", "ready", kind="test_conflict")
+        elif fault == "budget":
+            transport.deadline = 0
+        else:
+            seconds = 5 if fault == "expired" else -1
+            monkeypatch.setattr(
+                module,
+                "datetime",
+                type("Later", (), {"now": lambda tz: NOW + timedelta(seconds=seconds)}),
+            )
+
+    monkeypatch.setattr(connection, "connect", handshake)
+    with pytest.raises(FoundryError, match=code):
+        transport.request("paper", "POST", "/v2/orders", body=pending)
+    assert connection.calls == [] and connection.closed
+
+
+def test_transport_refuses_unbound_or_expired_requests(wire, pending):
+    transport, connection, _ = wire
+    with pytest.raises(FoundryError, match="dispatch_conflict"):
+        transport.request("paper", "POST", "/v2/orders")
+    with pytest.raises(FoundryError, match="transport_policy"):
+        transport.request("paper", "PATCH", "/v2/orders/a", body=pending)
+    row = transport.journal.get("order/sf_test")
+    row["expires"] = NOW.isoformat()
+    transport.journal.set("order/sf_test", row, kind="test_expiry")
+    with pytest.raises(FoundryError, match="admission_expired"):
+        transport.request("paper", "POST", "/v2/orders", body=pending)
+    assert connection.calls == []
 
 
 @pytest.mark.parametrize(
@@ -125,7 +232,8 @@ def test_not_found_lookup_cancel_and_bounds(wire):
         is None
     )
     connection.response = Response(204)
-    assert transport.request("paper", "DELETE", "/v2/orders/one") is None
+    cancellation = HTTPS(transport.journal, transport.keys, write="DELETE")
+    assert cancellation.request("paper", "DELETE", "/v2/orders/" + "a" * 36) is None
     connection.response = Response(200, encoding="gzip")
     with pytest.raises(FoundryError, match="provider_encoding"):
         transport.request("paper", "GET", "/v2/account")
@@ -199,3 +307,20 @@ def test_keychain_failure_modes(monkeypatch, kind):
     monkeypatch.setattr(module.subprocess, "run", read)
     with pytest.raises(FoundryError):
         credentials()
+
+
+def test_news_is_only_allowed_for_exact_read_only_data_path(wire):
+    writer, connection, hosts = wire
+    reader = HTTPS(writer.journal, writer.keys)
+    path = "/v1beta1/news"
+    for transport, host, method, url in [
+        (writer, "data", "GET", path),
+        (reader, "paper", "GET", path),
+        (reader, "data", "POST", path),
+        (reader, "data", "GET", path + "?other=1"),
+    ]:
+        with pytest.raises(FoundryError, match="transport_policy"):
+            transport.request(host, method, url)
+    assert not hosts
+    reader.request("data", "GET", path, query={"symbols": "AAA"})
+    assert hosts == ["data.alpaca.markets"] and connection.closed

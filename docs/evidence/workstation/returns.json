@@ -1,0 +1,1398 @@
+{
+  "historical_only": true,
+  "max_orders": 100,
+  "one_way_bps": 10,
+  "order_usd_limit": 100,
+  "results": [
+    {
+      "ceiling_usd": [
+        26.5094,
+        16.8409,
+        15.8532,
+        9.8446
+      ],
+      "entry_bps": 30,
+      "passive_net": -1.13155,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 109,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "mean_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 124,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 1,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "bdc41c21675d31765c401a47587f5689fb44d958c69657cfe0db549053616efd",
+      "symbol": "AAPL",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        38.0448,
+        30.2504,
+        30.4848,
+        16.8105
+      ],
+      "entry_bps": 30,
+      "passive_net": -6.2831,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 167,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "mean_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 197,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 13,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 20,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "607d207c106230e0a8762ef61221260303664f47e658f78c40157d9fabc6c9a4",
+      "symbol": "MSFT",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        28.8175,
+        25.4156,
+        29.5216,
+        12.9907
+      ],
+      "entry_bps": 30,
+      "passive_net": -1.34963,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 59,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "mean_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 53,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "e81046abe73107d681e58ac75fffc378dbaa443d8fb7ff2a04ef2437c83f89d1",
+      "symbol": "SPY",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": 0.0,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        2.7573,
+        2.3845,
+        2.3068,
+        1.5953
+      ],
+      "entry_bps": 30,
+      "passive_net": 0.18482,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 4.6933634,
+          "daily_pct": [
+            -0.39747098,
+            -0.12847826381426955,
+            -0.21507394146397835,
+            -0.21125220168336015
+          ],
+          "double_cost_net": -9.4387268,
+          "drawdown": -4.7453634,
+          "gross": -0.052,
+          "minutes_held": 153,
+          "model": "momentum",
+          "net": -4.7453634,
+          "round_trips": 50,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 2.5220136,
+          "daily_pct": [
+            -0.142939,
+            -0.24050046896533436,
+            -0.06017051063892577,
+            -0.05300183705983088
+          ],
+          "double_cost_net": -5.0010272,
+          "drawdown": -2.4790136,
+          "gross": 0.043,
+          "minutes_held": 91,
+          "model": "mean_reversion",
+          "net": -2.4790136,
+          "round_trips": 27,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_reversion",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "f6622e8df7896fbc34819883106f5254afe6ccceed6f2e4c4bac25db8fdf3e9a",
+      "symbol": "BAC",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -0.4433933,
+            "momentum": -1.38325,
+            "selective_momentum": -0.1606747,
+            "selective_reversion": 0.04439
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.74471,
+            "momentum": -1.9804846,
+            "selective_momentum": -0.026105,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": -1.3965438,
+            "momentum": -1.2300455,
+            "selective_momentum": 0.0,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        1.8922,
+        1.2052,
+        1.0206,
+        0.8259
+      ],
+      "entry_bps": 33,
+      "passive_net": 0.45977,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 3,
+          "budget_blocks": 98,
+          "cost": 1.2452977,
+          "daily_pct": [
+            -0.06119944,
+            -0.11283455411524503,
+            -0.05525071687646371,
+            0.0
+          ],
+          "double_cost_net": -2.3908954,
+          "drawdown": -1.2340527,
+          "gross": 0.0997,
+          "minutes_held": 265,
+          "model": "momentum",
+          "net": -1.1455977,
+          "round_trips": 50,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 1.2512703,
+          "daily_pct": [
+            -0.05595776,
+            -0.0410269377553645,
+            -0.10499158166443535,
+            -0.02234764906933071
+          ],
+          "double_cost_net": -2.3720406,
+          "drawdown": -1.1235553,
+          "gross": 0.1305,
+          "minutes_held": 212,
+          "model": "mean_reversion",
+          "net": -1.1207703,
+          "round_trips": 50,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 3,
+          "budget_blocks": 0,
+          "cost": 0.2738664,
+          "daily_pct": [
+            -0.00268524,
+            -0.01303637005782334,
+            0.0,
+            -0.008173304946521236
+          ],
+          "double_cost_net": -0.3933328,
+          "drawdown": -0.2313304,
+          "gross": 0.1544,
+          "minutes_held": 211,
+          "model": "selective_momentum",
+          "net": -0.1194664,
+          "round_trips": 11,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 0.1246105,
+          "daily_pct": [
+            -0.015762,
+            -1.3002049383023753e-05,
+            -0.016049531813643603,
+            -0.003201118659979979
+          ],
+          "double_cost_net": -0.299721,
+          "drawdown": -0.1823555,
+          "gross": -0.0505,
+          "minutes_held": 91,
+          "model": "selective_reversion",
+          "net": -0.1751105,
+          "round_trips": 5,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "ab99130a4e750749f874ec9fd6f907754e9154f552cb4301d77041c59a0281de",
+      "symbol": "F",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 33,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -0.4104161,
+            "momentum": -0.5138161,
+            "selective_momentum": -0.1930844,
+            "selective_reversion": -0.0220765
+          }
+        },
+        {
+          "band_bps": 34,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.5973467,
+            "momentum": -0.3303319,
+            "selective_momentum": -0.0423941,
+            "selective_reversion": -0.0178247
+          }
+        },
+        {
+          "band_bps": 33,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": 0.0,
+            "momentum": -0.2455723,
+            "selective_momentum": 0.0103809,
+            "selective_reversion": -0.02335
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        1.617,
+        1.6839,
+        1.4284,
+        0.877
+      ],
+      "entry_bps": 30,
+      "passive_net": 0.06777,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 2.253016,
+          "daily_pct": [
+            -0.15876064,
+            -0.09791859618999024,
+            -0.10264172042108119,
+            -0.09700916803829113
+          ],
+          "double_cost_net": -4.530832,
+          "drawdown": -2.277816,
+          "gross": -0.0248,
+          "minutes_held": 193,
+          "model": "momentum",
+          "net": -2.277816,
+          "round_trips": 47,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 1.6686928,
+          "daily_pct": [
+            -0.13849776,
+            -0.11198411549151156,
+            -0.0742175864944653,
+            -0.025342179533676484
+          ],
+          "double_cost_net": -3.4167856,
+          "drawdown": -1.7480928,
+          "gross": -0.0794,
+          "minutes_held": 131,
+          "model": "mean_reversion",
+          "net": -1.7480928,
+          "round_trips": 35,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 2,
+          "budget_blocks": 0,
+          "cost": 0.14467,
+          "daily_pct": [
+            0.0,
+            -0.014553,
+            -0.036386295297554654,
+            0.0
+          ],
+          "double_cost_net": -0.39934,
+          "drawdown": -0.255675,
+          "gross": -0.11,
+          "minutes_held": 45,
+          "model": "selective_momentum",
+          "net": -0.25467,
+          "round_trips": 3,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 2,
+          "budget_blocks": 0,
+          "cost": 0.095365,
+          "daily_pct": [
+            -0.000429,
+            0.0,
+            -0.0036440156328270646,
+            0.0
+          ],
+          "double_cost_net": -0.11573,
+          "drawdown": -0.10269,
+          "gross": 0.075,
+          "minutes_held": 33,
+          "model": "selective_reversion",
+          "net": -0.020365,
+          "round_trips": 2,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "2eea304d754c797c67612e55cf7c062422e36e8b64df5536c4c80ffba9b85678",
+      "symbol": "T",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -0.6536288,
+            "momentum": -0.9762713,
+            "selective_momentum": -0.103695,
+            "selective_reversion": -0.139225
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.3936833,
+            "momentum": -0.8425956,
+            "selective_momentum": -0.33489,
+            "selective_reversion": 0.030055
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": -0.5296035,
+            "momentum": -0.4257321,
+            "selective_momentum": 0.065675,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        3.9351,
+        3.1425,
+        2.2532,
+        1.5355
+      ],
+      "entry_bps": 33,
+      "passive_net": -1.3067,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 2.6544093,
+          "daily_pct": [
+            -0.13310684,
+            -0.12918595534288072,
+            -0.19099096712735836,
+            -0.04686278620964435
+          ],
+          "double_cost_net": -5.1507186,
+          "drawdown": -2.4963093,
+          "gross": 0.1581,
+          "minutes_held": 278,
+          "model": "momentum",
+          "net": -2.4963093,
+          "round_trips": 43,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 3,
+          "budget_blocks": 82,
+          "cost": 3.0876027,
+          "daily_pct": [
+            -0.3055318,
+            -0.3076152423871398,
+            -0.15890619513608795,
+            0.0
+          ],
+          "double_cost_net": -6.9383054,
+          "drawdown": -3.8507027,
+          "gross": -0.7631,
+          "minutes_held": 278,
+          "model": "mean_reversion",
+          "net": -3.8507027,
+          "round_trips": 50,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 1,
+          "budget_blocks": 0,
+          "cost": 0.251555,
+          "daily_pct": [
+            -0.051311,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": -0.50811,
+          "drawdown": -0.33524,
+          "gross": -0.005,
+          "minutes_held": 72,
+          "model": "selective_momentum",
+          "net": -0.256555,
+          "round_trips": 4,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 0.4323001,
+          "daily_pct": [
+            -0.07246502,
+            -0.047351313138536105,
+            -0.039438239920429136,
+            0.0027373571340184024
+          ],
+          "double_cost_net": -1.2145002,
+          "drawdown": -0.8904051,
+          "gross": -0.3499,
+          "minutes_held": 129,
+          "model": "selective_reversion",
+          "net": -0.7822001,
+          "round_trips": 7,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "8a5d54ce1243595a8e7a6eaea2f95cb67e85f6dbf0ebb2576d309ec14eb38531",
+      "symbol": "CCL",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -1.0762255,
+            "momentum": -0.885434,
+            "selective_momentum": -0.2776496,
+            "selective_reversion": -0.02614
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.594615,
+            "momentum": -1.2450748,
+            "selective_momentum": -0.155245,
+            "selective_reversion": -0.05596
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": -0.8597764,
+            "momentum": -0.0085843,
+            "selective_momentum": 0.208245,
+            "selective_reversion": 0.235545
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        2.3309,
+        1.7944,
+        1.5336,
+        1.0959
+      ],
+      "entry_bps": 30,
+      "passive_net": 0.8197501,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 2.1549855,
+          "daily_pct": [
+            -0.07019498,
+            -0.13396677795299075,
+            -0.12169169346428195,
+            -0.06881000418777969
+          ],
+          "double_cost_net": -4.125471,
+          "drawdown": -2.2515505,
+          "gross": 0.1845,
+          "minutes_held": 218,
+          "model": "momentum",
+          "net": -1.9704855,
+          "round_trips": 41,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 1.8849987,
+          "daily_pct": [
+            -0.1099966,
+            -0.1657803327294711,
+            -0.025725919239078077,
+            -0.028094775398508905
+          ],
+          "double_cost_net": -3.5312974,
+          "drawdown": -1.6489437,
+          "gross": 0.2387,
+          "minutes_held": 101,
+          "model": "mean_reversion",
+          "net": -1.6462987,
+          "round_trips": 36,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 2,
+          "budget_blocks": 0,
+          "cost": 0.156115,
+          "daily_pct": [
+            0.030305,
+            -0.03251814537604379,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": -0.16723,
+          "drawdown": -0.2755,
+          "gross": 0.145,
+          "minutes_held": 67,
+          "model": "selective_momentum",
+          "net": -0.011115,
+          "round_trips": 3,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 2,
+          "budget_blocks": 0,
+          "cost": 0.105095,
+          "daily_pct": [
+            0.0,
+            -0.011497,
+            -0.008522979886997607,
+            0.0
+          ],
+          "double_cost_net": -0.20519,
+          "drawdown": -0.100095,
+          "gross": 0.005,
+          "minutes_held": 25,
+          "model": "selective_reversion",
+          "net": -0.100095,
+          "round_trips": 2,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "1c69af9a9007457a014358087ad0e9b8762c55d511692275e4427740fd21da1d",
+      "symbol": "PFE",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -0.9963213,
+            "momentum": -0.6344866,
+            "selective_momentum": -0.19357,
+            "selective_reversion": -0.0941838
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.4425186,
+            "momentum": -0.8387127,
+            "selective_momentum": -0.0255675,
+            "selective_reversion": 0.0
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": -0.592112,
+            "momentum": -0.93856,
+            "selective_momentum": -0.13149,
+            "selective_reversion": -0.037735
+          }
+        }
+      ]
+    },
+    {
+      "ceiling_usd": [
+        3.38,
+        2.6105,
+        2.7024,
+        1.5007
+      ],
+      "entry_bps": 30,
+      "passive_net": 0.28461,
+      "results": [
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "ridge",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 3.5342484,
+          "daily_pct": [
+            -0.31433052,
+            -0.178315821047541,
+            -0.1220435791717333,
+            -0.059284547810336916
+          ],
+          "double_cost_net": -6.8964968,
+          "drawdown": -3.3622484,
+          "gross": 0.172,
+          "minutes_held": 160,
+          "model": "momentum",
+          "net": -3.3622484,
+          "round_trips": 35,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 4,
+          "budget_blocks": 0,
+          "cost": 2.116547,
+          "daily_pct": [
+            -0.16722218,
+            -0.1269723258913522,
+            -0.0845535724355138,
+            -0.037323409673935375
+          ],
+          "double_cost_net": -4.193894,
+          "drawdown": -2.077347,
+          "gross": 0.0392,
+          "minutes_held": 77,
+          "model": "mean_reversion",
+          "net": -2.077347,
+          "round_trips": 21,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 0,
+          "budget_blocks": 0,
+          "cost": 0.0,
+          "daily_pct": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "double_cost_net": 0.0,
+          "drawdown": 0.0,
+          "gross": 0.0,
+          "minutes_held": 0,
+          "model": "selective_momentum",
+          "net": 0.0,
+          "round_trips": 0,
+          "size_blocks": 0,
+          "target_days": 0
+        },
+        {
+          "active_days": 1,
+          "budget_blocks": 0,
+          "cost": 0.101585,
+          "daily_pct": [
+            0.0,
+            0.0,
+            -0.001317,
+            0.0
+          ],
+          "double_cost_net": -0.10817,
+          "drawdown": -0.100745,
+          "gross": 0.095,
+          "minutes_held": 11,
+          "model": "selective_reversion",
+          "net": -0.006585,
+          "round_trips": 1,
+          "size_blocks": 0,
+          "target_days": 0
+        }
+      ],
+      "source_sha256": "b582434938ca3dcf1bee8c6ff0d03b6f3650588119cc92698b4eac9426abe406",
+      "symbol": "VZ",
+      "test_dates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
+      ],
+      "test_minutes": 1380,
+      "training_days": 6,
+      "validation": [
+        {
+          "band_bps": 30,
+          "day": "2026-12-16",
+          "net": {
+            "mean_reversion": -1.04515,
+            "momentum": -1.1961332,
+            "selective_momentum": 0.0,
+            "selective_reversion": -0.1055094
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-17",
+          "net": {
+            "mean_reversion": -0.8416551,
+            "momentum": -1.39721,
+            "selective_momentum": -0.150675,
+            "selective_reversion": 0.003995
+          }
+        },
+        {
+          "band_bps": 30,
+          "day": "2026-12-18",
+          "net": {
+            "mean_reversion": -1.2265432,
+            "momentum": -2.2843648,
+            "selective_momentum": -0.2826351,
+            "selective_reversion": 0.0
+          }
+        }
+      ]
+    }
+  ],
+  "schema": "return-reference-1",
+  "shares": 1,
+  "starting_usd": 500,
+  "target_pct": 5
+}

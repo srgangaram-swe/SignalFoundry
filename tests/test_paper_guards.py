@@ -176,9 +176,11 @@ def test_boundary_changes_never_cross_submission(setup, monkeypatch, fault, code
         engine.config = config(account_digest="f" * 64)
         journal.set("config", engine.config.wire(), kind="test_fault")
     elif fault == "budget":
+        # Seed a fill before injecting an exhausted cap. A one-slot book
+        # refuses the initial buy now because it cannot reserve an exit.
+        engine.cycle("BBB")
         engine.config = config(max_orders=1)
         journal.set("config", engine.config.wire(), kind="test_fault")
-        engine.cycle("BBB")
         vendor.calls.clear()
     elif fault == "expiry":
         prior = engine.account

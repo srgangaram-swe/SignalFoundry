@@ -1,0 +1,177 @@
+.archive .eyebrow {
+  margin: 22px 0 12px;
+}
+.archive .cohort-line {
+  margin-top: 18px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.archive .subline {
+  max-width: none;
+}
+.archive .signal-panel {
+  margin-top: 16px;
+}
+.archive .signal-panels .signal-panel {
+  margin: 0;
+}
+.archive .signal-panel > .signal-title {
+  padding-top: 0;
+}
+.archive .signal-title label {
+  white-space: nowrap;
+  width: auto;
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.archive .signal-title select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  min-width: 180px;
+}
+.cost-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+}
+.cost-plot {
+  margin: 0;
+}
+.cost-plot svg {
+  width: 100%;
+  display: block;
+}
+.cost-plot text {
+  fill: var(--muted);
+  font:
+    14px Inter,
+    sans-serif;
+}
+.cost-plot figcaption,
+.net-compare span,
+.range-stat span {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 8px;
+}
+.rolling .cost-control {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 14px;
+  color: var(--text);
+  margin: 12px 0 0;
+  white-space: nowrap;
+}
+.net-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.net-compare > div {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+.net-compare strong {
+  font-size: clamp(20px, 2.2vw, 30px);
+  line-height: 1.4;
+  margin: 5px 0;
+}
+.cost-effect {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.range-stat {
+  padding: 13px 0;
+}
+.range-stat > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.range-stat progress {
+  display: block;
+  accent-color: var(--accent);
+  width: 100%;
+  height: 14px;
+  margin: 6px 0;
+}
+.archive table caption {
+  text-align: left;
+  color: var(--muted);
+  padding: 6px 0;
+}
+.archive table td,
+.archive table th {
+  padding: 8px;
+}
+.opportunity {
+  margin-block: 20px;
+}
+.opportunity > div {
+  display: grid;
+  grid-template-columns: minmax(180px, 22%) minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 18px;
+  margin-block: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.opportunity > div > div {
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.opportunity > div > div > div {
+  height: 12px;
+  background: var(--accent);
+}
+.opportunity > div:last-child > div > div {
+  background: var(--muted);
+}
+.opportunity strong {
+  text-align: right;
+}
+@media (max-width: 680px) {
+  .opportunity > div {
+    grid-template-columns: 1fr 65px;
+    gap: 8px;
+  }
+  .opportunity > div > div {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 980px) {
+  .cost-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 560px) {
+  .cost-plot text {
+    font-size: 18px;
+  }
+  .net-compare {
+    gap: 8px;
+  }
+  .net-compare > div {
+    padding: 10px;
+  }
+  .net-compare strong {
+    font-size: 18px;
+  }
+  .archive .signal-title label {
+    width: 100%;
+  }
+  .rolling .cost-control {
+    font-size: 13px;
+  }
+}

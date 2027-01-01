@@ -1,0 +1,538 @@
+{
+  "python/alphaforge": {
+    "after": {
+      "sha256": "61cd7e811d61261d74e7c370b5d612fdec508b188f297a49c39a975f5c47eafb",
+      "versions": [
+        "0.3.0"
+      ]
+    },
+    "before": {
+      "sha256": "410d021df8810561f5f9dd4ecdf7c6b843bc6504dd9ae5354fed41952bbcc654",
+      "versions": [
+        "0.3.0"
+      ]
+    }
+  },
+  "python/altair": {
+    "after": null,
+    "before": {
+      "sha256": "10419747c8bf2aea0613b33373235932620cd429b15b304cb2e915dfcf138e55",
+      "versions": [
+        "6.2.2"
+      ]
+    }
+  },
+  "python/attrs": {
+    "after": null,
+    "before": {
+      "sha256": "a7813c33d4ac7971fbf588d5b2e298b2694b7244b2fd46c7ef5e7db4d28c8ca8",
+      "versions": [
+        "26.1.0"
+      ]
+    }
+  },
+  "python/black": {
+    "after": {
+      "sha256": "f74bd8aa4c8b4453b03d551bec997538b8d2b10650970c96b1fb42c74ae73986",
+      "versions": [
+        "26.12.0"
+      ]
+    },
+    "before": {
+      "sha256": "2b1a6e9ce2e63fe4ca79235f093f72c948185b259cde89f3daec71f472578bb7",
+      "versions": [
+        "26.5.1"
+      ]
+    }
+  },
+  "python/blinker": {
+    "after": null,
+    "before": {
+      "sha256": "e6135057f6794c8492956bafc107ae88b40ce42a6cca8c15c48b6ae1aa744bd2",
+      "versions": [
+        "1.9.0"
+      ]
+    }
+  },
+  "python/cachetools": {
+    "after": null,
+    "before": {
+      "sha256": "c76f326d73d3f6bbf116ffae7dccb170032c5e76253b8923ef4f5c1f2ece1e60",
+      "versions": [
+        "7.1.6"
+      ]
+    }
+  },
+  "python/catboost": {
+    "after": null,
+    "before": {
+      "sha256": "3bda2049fee2befc0fc4b793e7823d81d79742717961f00805a680a1adaf31b2",
+      "versions": [
+        "1.2.10"
+      ]
+    }
+  },
+  "python/certifi": {
+    "after": {
+      "sha256": "54c643054ff3cfd07b36702fa9b6b8fcf0679bec7a07a12b6de2f35d265f5d0e",
+      "versions": [
+        "2026.11.20"
+      ]
+    },
+    "before": {
+      "sha256": "e22097b0a0cc101b0250611ccd39ab8a51bf1d9c231cc74de56f1d6472c2316a",
+      "versions": [
+        "2026.7.22"
+      ]
+    }
+  },
+  "python/contourpy": {
+    "after": null,
+    "before": {
+      "sha256": "f8e6242be8e7aaf6cfc7d638408a9e092a581f77de594019c606bbfd24772aa2",
+      "versions": [
+        "1.3.3"
+      ]
+    }
+  },
+  "python/cuda-bindings": {
+    "after": {
+      "sha256": "1ae3cdf516f4e8473c90804fdef8867218dd5203a7a0268ce97d13ff5663db6b",
+      "versions": [
+        "13.3.1"
+      ]
+    },
+    "before": {
+      "sha256": "ba3c8667ff39f891c83e08997e6bd4d49f9cbfcca2e33e6dd18544f0d83878ce",
+      "versions": [
+        "13.3.1"
+      ]
+    }
+  },
+  "python/cuda-toolkit": {
+    "after": {
+      "sha256": "ed93923cb22a2105e4eeb9ea0bb176fa0b8800c2fff4b6a7da1babedd65b3c94",
+      "versions": [
+        "13.0.3.0"
+      ]
+    },
+    "before": {
+      "sha256": "a95d5231a6a956df9a69d13f46ba0a6e9bbac2da228c7eeec5d7fddd809a74d7",
+      "versions": [
+        "13.0.3.0"
+      ]
+    }
+  },
+  "python/cycler": {
+    "after": null,
+    "before": {
+      "sha256": "32a5728257f9746275e36eba34f840e705183ddc72d39c8d6237fa5db626355a",
+      "versions": [
+        "0.12.1"
+      ]
+    }
+  },
+  "python/filelock": {
+    "after": {
+      "sha256": "6c44e56b7dbe50ae2b68ee9acfd0317448eceb63bf89de08a0ecf946147d89d0",
+      "versions": [
+        "4.7.0"
+      ]
+    },
+    "before": {
+      "sha256": "38f5e8203f52e972306aa27a7745e43a2312e7a9ac8b5e3a784504759be911e5",
+      "versions": [
+        "3.32.0"
+      ]
+    }
+  },
+  "python/fonttools": {
+    "after": null,
+    "before": {
+      "sha256": "0147f5f058e43f701241e59e491b1a341b31e9e9a9eb41bb52edabaef5f2cdc2",
+      "versions": [
+        "4.63.0"
+      ]
+    }
+  },
+  "python/gitdb": {
+    "after": null,
+    "before": {
+      "sha256": "8a45737c70c0dd44f1f49920187bc8bf06ac7def31fa0b86302e3b0f46e8d654",
+      "versions": [
+        "4.0.12"
+      ]
+    }
+  },
+  "python/gitpython": {
+    "after": null,
+    "before": {
+      "sha256": "e9e78deb11f64ea5cc9c6aa76b506b15eb42ba6b29b2319219c11841e8757da9",
+      "versions": [
+        "3.1.58"
+      ]
+    }
+  },
+  "python/graphviz": {
+    "after": null,
+    "before": {
+      "sha256": "f0be5f96bcaa094193317c06f9311ff572645bc4e606e4681d4f895cfb3713c7",
+      "versions": [
+        "0.21"
+      ]
+    }
+  },
+  "python/httptools": {
+    "after": null,
+    "before": {
+      "sha256": "eb68176f3ee5b8772aba4869114b9924791c6d946d53180e60c274a2e7383e0d",
+      "versions": [
+        "0.8.0"
+      ]
+    }
+  },
+  "python/itsdangerous": {
+    "after": null,
+    "before": {
+      "sha256": "35a67d41ff0cb0d595ef5f0e805521ca195a4e1699db71c2305ae77f40bdccdd",
+      "versions": [
+        "2.2.0"
+      ]
+    }
+  },
+  "python/jsonschema": {
+    "after": null,
+    "before": {
+      "sha256": "048904c54df137a8b24a32cc3ee2264ee1986aa332da49757bd121ca8515453b",
+      "versions": [
+        "4.26.0"
+      ]
+    }
+  },
+  "python/jsonschema-specifications": {
+    "after": null,
+    "before": {
+      "sha256": "95bbfed4359e4f4363f47ccf89d3de7cb03224c37afbef61bab69e9604de8c62",
+      "versions": [
+        "2025.9.1"
+      ]
+    }
+  },
+  "python/kiwisolver": {
+    "after": null,
+    "before": {
+      "sha256": "71aa106ee2b07d8c5b6e32b3e93090efef06f7f9f5f8f33056a569dd7518863b",
+      "versions": [
+        "1.5.0"
+      ]
+    }
+  },
+  "python/lightgbm": {
+    "after": null,
+    "before": {
+      "sha256": "e520098d7e02329a32fcad561763e70894d33a2e6ed1219c3ad3a329399acf0a",
+      "versions": [
+        "4.7.0"
+      ]
+    }
+  },
+  "python/matplotlib": {
+    "after": null,
+    "before": {
+      "sha256": "14e658415984dac016a0a148fdc1d1bdc27b694da34692f1734ac5aa407f0620",
+      "versions": [
+        "3.11.1"
+      ]
+    }
+  },
+  "python/msgpack": {
+    "after": {
+      "sha256": "f763b7a19698765a0488110a0e6b01d9566e1dfba75c6c1e7ced71f0d55103d0",
+      "versions": [
+        "1.2.4"
+      ]
+    },
+    "before": {
+      "sha256": "322a8dc2e8630d856db18aaaae33e79f68b89525234710dfd86e608e28e023d9",
+      "versions": [
+        "1.2.1"
+      ]
+    }
+  },
+  "python/nvidia-cublas": {
+    "after": {
+      "sha256": "6980d72261e06d59db7654fb570ffa412b95bc03f64df272d042dbf315275918",
+      "versions": [
+        "13.1.1.3"
+      ]
+    },
+    "before": {
+      "sha256": "57e56c655df74e3d08c4bc59cc8471b5e4ae323f0691e6d0de9b2a6efe72d780",
+      "versions": [
+        "13.1.1.3"
+      ]
+    }
+  },
+  "python/nvidia-cudnn-cu13": {
+    "after": {
+      "sha256": "609d00e83a642235c9e2ee7ed955c94c48b91faf9fd307c84490c3413a3b0f1f",
+      "versions": [
+        "9.20.0.48"
+      ]
+    },
+    "before": {
+      "sha256": "8ed80f3dc81fa4327b20552043307c6179daf4621d114d417f4ade64a5c2cdfa",
+      "versions": [
+        "9.20.0.48"
+      ]
+    }
+  },
+  "python/nvidia-cufft": {
+    "after": {
+      "sha256": "39213139a62afdf24831c4d6a412e137ed90c6358b17ad14252d44618a4f4c0d",
+      "versions": [
+        "12.0.0.61"
+      ]
+    },
+    "before": {
+      "sha256": "b569230cc3a98febd6fdc40fa567b3e2df198892fde828eb970c4436a57e8ebf",
+      "versions": [
+        "12.0.0.61"
+      ]
+    }
+  },
+  "python/nvidia-cusolver": {
+    "after": {
+      "sha256": "eee1ba01739966d6eac20c40ce9882a3f02e0ac3ef799c6b0a9de8963b692b33",
+      "versions": [
+        "12.0.4.66"
+      ]
+    },
+    "before": {
+      "sha256": "604458dbbf2e54fd431e843fcbf135b50a4bf176332cd5ff8116056a058e6f78",
+      "versions": [
+        "12.0.4.66"
+      ]
+    }
+  },
+  "python/nvidia-cusparse": {
+    "after": {
+      "sha256": "d356dcc14b936bb4037e0adbd128bd1041758d93d0b31a4ad0dcb011550ab6d2",
+      "versions": [
+        "12.6.3.3"
+      ]
+    },
+    "before": {
+      "sha256": "0123ad10adc14e5252fc852ade896f2ac348f7ae55e3db4ba7ba88349e4b7ffa",
+      "versions": [
+        "12.6.3.3"
+      ]
+    }
+  },
+  "python/packaging": {
+    "after": {
+      "sha256": "f8c07591ee92e671904ce14d122daf2130cd367b5a7551419728cbab0fb05bc5",
+      "versions": [
+        "26.4"
+      ]
+    },
+    "before": {
+      "sha256": "0348e2bb4bf182b2bd137065f1ffb9705188a4adcd146b726c9fe6715184033b",
+      "versions": [
+        "26.2"
+      ]
+    }
+  },
+  "python/pillow": {
+    "after": null,
+    "before": {
+      "sha256": "ace6b3be51e3aff174d73ee3858cab624db42ce4f96e6e18c7543df2e411626c",
+      "versions": [
+        "12.3.0"
+      ]
+    }
+  },
+  "python/plotly": {
+    "after": null,
+    "before": {
+      "sha256": "94c94acebdded8ef04d352b5556ac341527c0582148c932cb1bcb05b364277c2",
+      "versions": [
+        "6.9.0"
+      ]
+    }
+  },
+  "python/pyarrow": {
+    "after": {
+      "sha256": "b54bd6d003f16c73c41893f37e0e892237b19108abe1f3a083903a0fa35791f9",
+      "versions": [
+        "26.0.1"
+      ]
+    },
+    "before": {
+      "sha256": "cd29c1c6cbabd2225acbae60fe4771134c1b2c2ec2edc016028fb052e8df8f3b",
+      "versions": [
+        "25.0.0"
+      ]
+    }
+  },
+  "python/pydeck": {
+    "after": null,
+    "before": {
+      "sha256": "ac521a7aa074655f19758c222bf467aa555e0e55749dd3f06c6afd21c1eeda2e",
+      "versions": [
+        "0.9.3"
+      ]
+    }
+  },
+  "python/python-discovery": {
+    "after": {
+      "sha256": "3884accc853a551bd3805437a8ed00f602e581f5ae06d8925fe833885ec6d0db",
+      "versions": [
+        "1.9.16"
+      ]
+    },
+    "before": {
+      "sha256": "e4145a26b5720073371d2a2648bec563b82c148eb48e81c1065931b5886eebb0",
+      "versions": [
+        "1.5.0"
+      ]
+    }
+  },
+  "python/python-multipart": {
+    "after": null,
+    "before": {
+      "sha256": "f90d8f4104a22316c34644ef4ca3a4b71d61b861da993c5bd815566062d43e67",
+      "versions": [
+        "0.0.32"
+      ]
+    }
+  },
+  "python/referencing": {
+    "after": null,
+    "before": {
+      "sha256": "26510fcc631d3d9918345c86dca5639e38ff24cec952183db32f07d676405184",
+      "versions": [
+        "0.37.0"
+      ]
+    }
+  },
+  "python/rpds-py": {
+    "after": null,
+    "before": {
+      "sha256": "81ec5b76709c942c24e8ca6c892faf1b1a1d8c468b842aa691519fe63964cee7",
+      "versions": [
+        "2026.6.3"
+      ]
+    }
+  },
+  "python/seaborn": {
+    "after": null,
+    "before": {
+      "sha256": "33f9f08901451c4364977932088efc698fd692e6f32b7b4ec02b26bb3d44229c",
+      "versions": [
+        "0.13.2"
+      ]
+    }
+  },
+  "python/setuptools": {
+    "after": {
+      "sha256": "52eee11058bc0251471dba41505e792ba01cef0a53ee95e2e7d0daf877115880",
+      "versions": [
+        "84.2.1"
+      ]
+    },
+    "before": {
+      "sha256": "89fe7dc1e6e6714214c05313c06df084719f60ca802b6df16ae88b4c13a70e9c",
+      "versions": [
+        "83.0.0"
+      ]
+    }
+  },
+  "python/smmap": {
+    "after": null,
+    "before": {
+      "sha256": "1949a425271052861302ef24bab6c85741109e5ea2fb59bf968db0b377ab5f1b",
+      "versions": [
+        "5.0.3"
+      ]
+    }
+  },
+  "python/soupsieve": {
+    "after": {
+      "sha256": "91da1d606c5078d476ada51270a1d2bb0d9750df7dedd637323c9ae5f3419745",
+      "versions": [
+        "4.1.6"
+      ]
+    },
+    "before": {
+      "sha256": "897c6196fa496cd355740d43f4ac135e6b34e9ab696ad0c6027bf27de7168404",
+      "versions": [
+        "2.9.1"
+      ]
+    }
+  },
+  "python/streamlit": {
+    "after": null,
+    "before": {
+      "sha256": "c060287f98e6b19a01a582836da7a99d3af0ad1d0423470efb8c520ffaf26c0f",
+      "versions": [
+        "1.59.1"
+      ]
+    }
+  },
+  "python/tenacity": {
+    "after": null,
+    "before": {
+      "sha256": "64beef2ef4019f7c0b5a9779b530bfbd7e4138c98dd5529d3b11941848b2ec24",
+      "versions": [
+        "9.1.4"
+      ]
+    }
+  },
+  "python/toml": {
+    "after": null,
+    "before": {
+      "sha256": "bdc096887c927e4d85414601f6cd7bef645105e47d5b8844d66e62a6c557c213",
+      "versions": [
+        "0.10.2"
+      ]
+    }
+  },
+  "python/urllib3": {
+    "after": {
+      "sha256": "844365a65aac04b218e1e1e04cfb790806bb27bef1fff44af74b5eec7b32e011",
+      "versions": [
+        "2.8.1"
+      ]
+    },
+    "before": {
+      "sha256": "41685608618bde9543b29011d27d197e5db99b6c7f306d83ca914c5cddb104b4",
+      "versions": [
+        "2.7.0"
+      ]
+    }
+  },
+  "python/virtualenv": {
+    "after": {
+      "sha256": "807d4f381bac3cbda70e9dc0c42bb80f3c7285e6091a017db2c095218403fc9d",
+      "versions": [
+        "21.19.0"
+      ]
+    },
+    "before": {
+      "sha256": "79cbc5a2fba5a554ad5e8a949ea742ab019bce4a39ab053423739eef35520470",
+      "versions": [
+        "21.7.0"
+      ]
+    }
+  },
+  "python/watchdog": {
+    "after": null,
+    "before": {
+      "sha256": "e91669b98c650971c029b18a48ed754d32c9b657019a2dbfdb6ab8a8d1cc5691",
+      "versions": [
+        "6.0.0"
+      ]
+    }
+  }
+}

@@ -1,8 +1,7 @@
-"""Measure real bounded local workers and render reproducible Seaborn evidence.
+"""Measure bounded local workers and publish the observations with a digest.
 
-Synthetic aggregates are redistributable; no provider data or credentials enter
-this harness. Timing samples are measured, not deterministic. Rendering from the
-saved machine-readable report is deterministic under the committed lock.
+Only synthetic, redistributable aggregates enter this harness. Timing samples
+vary by run. Repackaging a saved report preserves its measurements.
 """
 
 from __future__ import annotations
@@ -19,11 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-import matplotlib.pyplot as plt
-import pandas as pd
 import psutil
-import seaborn as sns
-from matplotlib.ticker import MaxNLocator, PercentFormatter
 
 from signal_foundry.boundary import (
     MAX_EVIDENCE_BYTES,
@@ -176,167 +171,20 @@ def benchmark(root: Path, state: Path) -> dict[str, Any]:
     }
 
 
-def frame(evidence: ResearchEvidence, name: str) -> pd.DataFrame:
-    table = next(item for item in evidence.tables if item.name == name)
-    return pd.DataFrame(table.rows, columns=[item.name for item in table.columns])
-
-
-def plot(report: dict[str, Any], output: Path) -> None:
-    """Restore plotting state and close every owned figure even on export faults."""
-    existing = set(plt.get_fignums())
-    try:
-        with plt.rc_context():
-            _plot(report, output)
-    finally:
-        for identity in set(plt.get_fignums()) - existing:
-            plt.close(identity)
-
-
-def _plot(report: dict[str, Any], output: Path) -> None:
-    """Render all measured outcomes, including denied work and losing curves."""
-    sns.set_theme(style="whitegrid", palette="colorblind", font_scale=0.9)
-    records = pd.DataFrame(report["samples"])
-    fig, axes = plt.subplots(1, 3, figsize=(16, 5), constrained_layout=True)
-    sns.scatterplot(
-        data=records,
-        x="operation",
-        y="wall_seconds",
-        hue="phase",
-        style="phase",
-        ax=axes[0],
-    )
-    axes[0].set(
-        yscale="log",
-        title="Local operation latency · every sample",
-        ylabel="Wall seconds (log scale)",
-        xlabel="Actual package-worker operation",
-    )
-    sns.scatterplot(
-        data=records,
-        x="operation",
-        y="peak_tree_rss_mib",
-        hue="phase",
-        style="phase",
-        ax=axes[1],
-    )
-    axes[1].set(
-        title="Sampled process-tree memory",
-        ylabel="Peak RSS (MiB; 20 ms sampling)",
-        xlabel="Overlapping work shares process-tree RSS",
-    )
-    saturated = records.loc[records["phase"].eq("saturated_8")]
-    sns.countplot(
-        data=saturated, x="status", color=sns.color_palette("colorblind")[0], ax=axes[2]
-    )
-    axes[2].set(
-        title="Eight simultaneous validation clients",
-        xlabel="Two worker slots; excess requests denied",
-        ylabel="Requests",
-    )
-    fig.suptitle(
-        "Measured workstation boundary · not market execution latency · seed 42"
-    )
-    fig.savefig(
-        output / "local-resources.png", dpi=150, metadata={"Software": "Signal Foundry"}
-    )
-    plt.close(fig)
-
-    result = ResearchEvidence.model_validate_json(encode(report["research"]))
-    curves = []
-    for name in (result.request.model.name, *result.request.baselines):
-        curve = frame(result, "equity_" + name)
-        curve["model"] = name
-        curve["date"] = pd.to_datetime(curve["date"])
-        curves.append(curve)
-    all_curves = pd.concat(curves, ignore_index=True)
-    fig, axes = plt.subplots(2, 3, figsize=(17, 10), constrained_layout=True)
-    for metric, axis, title in (
-        ("cumulative_return", axes[0, 0], "Net costed return · common OOS calendar"),
-        ("drawdown", axes[0, 1], "Drawdown · losses remain visible"),
-    ):
-        sns.lineplot(
-            data=all_curves, x="date", y=metric, hue="model", style="model", ax=axis
-        )
-        axis.set(title=title, ylabel="Return fraction", xlabel="Synthetic market date")
-        axis.tick_params(axis="x", rotation=25)
-    sns.lineplot(
-        data=frame(result, "learning"),
-        x="window_id",
-        y="mse",
-        hue="model",
-        style="model",
-        markers=True,
-        ax=axes[0, 2],
-    )
-    axes[0, 2].set(
-        title="Learning diagnostic · out-of-sample MSE",
-        ylabel="Squared daily-return fraction",
-        xlabel="Chronological fold (not optimization epochs)",
-    )
-    sns.barplot(
-        data=frame(result, "prediction_quantiles"),
-        x="quantile",
-        y="mean_return",
-        color=sns.color_palette("colorblind")[0],
-        ax=axes[1, 0],
-    )
-    axes[1, 0].set(
-        title="Candidate prediction ranks vs realized targets",
-        ylabel="Mean target return fraction",
-        xlabel="Within-date prediction quantile",
-    )
-    sns.lineplot(
-        data=all_curves,
-        x="date",
-        y="transaction_cost",
-        hue="model",
-        style="model",
-        ax=axes[1, 1],
-    )
-    axes[1, 1].set(
-        title="Execution costs · modeled, not observed",
-        ylabel="Previous-equity fraction per session",
-        xlabel="Synthetic market date",
-    )
-    axes[1, 1].tick_params(axis="x", rotation=25)
-    intervals = frame(result, "uncertainty").melt(
-        id_vars="model",
-        value_vars=["lower", "mean", "upper"],
-        var_name="statistic",
-        value_name="daily_return",
-    )
-    sns.scatterplot(
-        data=intervals,
-        x="daily_return",
-        y="model",
-        hue="statistic",
-        style="statistic",
-        s=90,
-        ax=axes[1, 2],
-    )
-    axes[1, 2].set(
-        title="Mean-return uncertainty · 200 block resamples",
-        xlabel="Daily net return fraction; 95% exploratory bounds",
-        ylabel="Forecast plus identical signal/risk/cost policy",
-    )
-    axes[1, 2].xaxis.set_major_locator(MaxNLocator(5))
-    axes[1, 2].xaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=2))
-    axes[1, 2].axvline(0, color="0.5", linestyle=":", linewidth=1)
-    fig.suptitle(
-        "Synthetic development evidence · seed 42 · no holdout/selection adjustment ·"
-        " NOT_READY\n500 sessions, 8 tradable assets, 4 chronological folds;"
-        " 242 common evaluation sessions"
-    )
-    fig.savefig(
-        output / "research-diagnostics.png",
-        dpi=150,
-        metadata={"Software": "Signal Foundry"},
-    )
-    plt.close(fig)
-
-
 def publish(report: dict[str, Any], destination: Path) -> None:
-    """Publish all plots/inputs/hashes atomically, without replacing evidence."""
+    """Publish checked inputs and hashes atomically, without replacing evidence."""
+    result = ResearchEvidence.model_validate_json(encode(report["research"]))
+    expected = {
+        "equity_" + name
+        for name in (result.request.model.name, *result.request.baselines)
+    }
+    if not expected <= {table.name for table in result.tables}:
+        raise FoundryError("evidence_missing", "An equity curve is missing.", 422)
+    publish_samples(report, destination)
+
+
+def publish_samples(report: dict[str, Any], destination: Path) -> None:
+    """Atomically publish a bounded JSON measurement and its exact byte hash."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() or destination.is_symlink():
         raise FoundryError(
@@ -358,7 +206,6 @@ def publish(report: dict[str, Any], destination: Path) -> None:
             stage = Path(temporary) / "published"
             stage.mkdir()
             (stage / "measurements.json").write_bytes(encode(report) + b"\n")
-            plot(report, stage)
             manifest = {
                 path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in sorted(stage.iterdir())
@@ -387,7 +234,7 @@ def main() -> int:
     parser.add_argument("--state", type=Path, default=Path("var/benchmark"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
-        "--input", type=Path, help="Render saved measurements without rerunning work"
+        "--input", type=Path, help="Package saved measurements without rerunning work"
     )
     args = parser.parse_args()
     report = (

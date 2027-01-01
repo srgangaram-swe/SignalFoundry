@@ -80,17 +80,21 @@ never be committed, pushed or used to commit new unified work.
 
 ## Gate parity and known failure
 
-Root workflows derive from preserved source workflows. Tests, native parity,
+Each root job starts from the corresponding workflow in the verified
+[worker](worker-compatibility.md). Review its [job inventory](worker-jobs.csv)
+against the original. Tests, native parity,
 coverage floors (AlphaForge 78%, Signalattice 80%), browser matrices, accessibility,
 dependency/secret gates, package builds and release dry runs remain required.
 Root assembly tooling adds a 90% coverage gate. Location-dependent paths and
-environment bootstrap are adapted explicitly; separate locked environments avoid
+environment bootstrap are explicit. Separate locked environments avoid
 silently resolving incompatible source dependencies into one environment.
 
-The existing non-required [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
-service-image reproducibility failure remains a visible job and unresolved issue.
-It is not a passing result, not newly waived by import, and not part of a claim of
-deployment readiness. No source-required gate is removed.
+The [service job](qualification.md) now gates the Signalattice aggregate.
+It builds the same [Signalattice worker](worker-compatibility.md) that
+the integration tests install. It checks the revision, both loaded Docker
+identities, the exported filesystems, service behavior and scanner output.
+The original [Signalattice issue](https://github.com/srgangaram-swe/Signalattice/issues/67)
+is independent of this integrated build.
 
 ## Recovery and source independence
 

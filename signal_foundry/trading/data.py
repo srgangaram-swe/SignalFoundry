@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime
 
 from signal_foundry.boundary import FoundryError
 from signal_foundry.trading.alpaca import Alpaca
+from signal_foundry.trading.market_time import EASTERN, calendar
 from signal_foundry.trading.models import Bar, PaperConfig
 from signal_foundry.trading.research import evaluate
 from signal_foundry.trading.store import Journal
@@ -38,7 +38,7 @@ def acquire(
     # from weekdays or assume the ordinary 16:00 close on every date.
     calendar_id = journal.get("calendar")
     if calendar_id is None:
-        calendar = broker.transport.request(
+        rows = broker.transport.request(
             "paper",
             "GET",
             "/v2/calendar",
@@ -47,37 +47,15 @@ def acquire(
                 "end": plan.end.date().isoformat(),
             },
         )
-        if not isinstance(calendar, list) or not 1 <= len(calendar) <= 366:
-            raise FoundryError("calendar_contract", "Invalid exchange calendar.")
-        calendar_id = journal.artifact(calendar)
+        calendar(rows)
+        calendar_id = journal.artifact(rows)
         journal.set("calendar", calendar_id, kind="calendar")
-    sessions = journal.read_artifact(calendar_id)
-    boundaries: dict[str, tuple[datetime, datetime]] = {}
-    zone = ZoneInfo("America/New_York")
-    for session in sessions:
-        opening = (
-            datetime.fromisoformat(f"{session['date']}T{session['open']}")
-            .replace(tzinfo=zone)
-            .astimezone(UTC)
-        )
-        closing = (
-            datetime.fromisoformat(f"{session['date']}T{session['close']}")
-            .replace(tzinfo=zone)
-            .astimezone(UTC)
-        )
-        if (
-            not opening < closing
-            or closing - opening > timedelta(hours=8)
-            or session["date"] in boundaries
-        ):
-            raise FoundryError(
-                "calendar_contract", "Invalid or duplicate exchange session."
-            )
-        boundaries[session["date"]] = (opening, closing)
+    sessions = calendar(journal.read_artifact(calendar_id))
+    boundaries = {s.day: (s.opening, s.closing) for s in sessions}
     regular = tuple(
         b
         for b in bars
-        if (bounds := boundaries.get(b.at.astimezone(zone).date().isoformat()))
+        if (bounds := boundaries.get(b.at.astimezone(EASTERN).date().isoformat()))
         is not None
         and bounds[0] <= b.at < bounds[1]
     )
@@ -131,23 +109,15 @@ def session(broker: Alpaca, day: str) -> tuple[datetime, datetime]:
     rows = broker.transport.request(
         "paper", "GET", "/v2/calendar", query={"start": day, "end": day}
     )
-    if not isinstance(rows, list) or len(rows) != 1 or rows[0]["date"] != day:
+    if not isinstance(rows, list) or len(rows) != 1:
         raise FoundryError(
             "market_session",
             "No unique official market session for this date.",
             409,
         )
-    zone = ZoneInfo("America/New_York")
-    opening = (
-        datetime.fromisoformat(f"{day}T{rows[0]['open']}")
-        .replace(tzinfo=zone)
-        .astimezone(UTC)
-    )
-    closing = (
-        datetime.fromisoformat(f"{day}T{rows[0]['close']}")
-        .replace(tzinfo=zone)
-        .astimezone(UTC)
-    )
-    if not opening < closing or closing - opening > timedelta(hours=8):
-        raise FoundryError("calendar_contract", "Invalid session interval.")
-    return opening, closing
+    current = calendar(rows)[0]
+    if current.day != day:
+        raise FoundryError(
+            "market_session", "Broker calendar returned a different day.", 409
+        )
+    return current.opening, current.closing

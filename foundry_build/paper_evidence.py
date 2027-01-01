@@ -1,7 +1,6 @@
-"""Collect focused software checks and render their safe, measured evidence.
+"""Collect paper software checks on synthetic inputs in a fresh directory.
 
-Rendering uses only committed aggregates. Test timing is a single local run,
-not exchange latency or a performance benchmark; no broker credentials are read.
+Timings measure the local test runner. No broker credentials are read.
 """
 
 from __future__ import annotations
@@ -15,10 +14,6 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
-
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
 
 ROOT = Path(__file__).resolve().parents[1]
 DESTINATION = ROOT / "docs/evidence/paper"
@@ -91,68 +86,14 @@ def collect() -> dict[str, Any]:
         }
 
 
-def render(value: dict[str, Any], destination: Path) -> None:
-    """Reproduce Seaborn coverage and timing distributions from safe aggregates."""
-    sns.set_theme(context="notebook", style="whitegrid", palette="colorblind")
-    modules = pd.DataFrame(value["modules"])
-    modules["coverage"] = modules["covered_branches"] / modules["branches"] * 100
-    tests = pd.DataFrame(value["tests"])
-    tests["milliseconds"] = tests["seconds"] * 1000
-    figure, axes = plt.subplots(1, 2, figsize=(14, 6))
-    sns.barplot(
-        data=modules, x="coverage", y="module", color=sns.color_palette()[0], ax=axes[0]
-    )
-    axes[0].set(
-        xlim=(0, 100),
-        xlabel="Covered branch outcomes (%)",
-        ylabel="Paper module",
-        title="All paper modules, including weaker paths",
-    )
-    sns.stripplot(
-        data=tests,
-        x="milliseconds",
-        y="group",
-        jitter=False,
-        alpha=0.55,
-        color=sns.color_palette()[1],
-        ax=axes[1],
-    )
-    axes[1].set(
-        xscale="symlog",
-        xlabel="Test duration (ms, symlog; zero retained)",
-        ylabel="Focused test group",
-        title=f"All {len(tests)} test durations; one local run",
-    )
-    axes[1].set_xlim(0, max(1, float(tests["milliseconds"].max()) * 1.2))
-    figure.suptitle(
-        "Paper wiring: measured software checks, fixture broker only", fontsize=15
-    )
-    environment = value["environment"]
-    figure.text(
-        0.5,
-        0.02,
-        f"{environment['system']} {environment['machine']} · "
-        f"Python {environment['python']} · "
-        "deterministic fixtures / research seed 17\n"
-        "No real broker requests, prospective sessions or live profitability evidence. "
-        "Timing includes isolated worker startup.",
-        ha="center",
-        fontsize=10,
-    )
-    figure.tight_layout(rect=(0, 0.1, 1, 0.94))
-    figure.savefig(destination / "software-checks.png", dpi=150)
-    plt.close(figure)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--collect", action="store_true")
+    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    DESTINATION.mkdir(parents=True, exist_ok=True)
-    path = DESTINATION / "measurements.json"
-    if args.collect:
-        path.write_text(json.dumps(collect(), indent=2, sort_keys=True) + "\n")
-    render(json.loads(path.read_text()), DESTINATION)
+    # The collector never overwrites the committed reference.
+    from foundry_build.research_evidence import publish_samples
+
+    publish_samples(collect(), args.output)
 
 
 if __name__ == "__main__":

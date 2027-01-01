@@ -1,0 +1,100 @@
+{
+  "schema": "service-calendar-1",
+  "platform": "linux/amd64",
+  "engine": "BuildKit 0.32.2",
+  "source_date_epoch": 1798660800,
+  "environment": "Two offline QEMU guests. Each reused the original dependency layer. The guest clocks were set independently.",
+  "negative_control": "A comment added to the package initializer in an isolated context. Its label was deliberately kept fixed.",
+  "builds": [
+    {
+      "guest_utc": "2027-01-01",
+      "recipe": "6df051bced3e1dada14a45d659e7d6937b699ee0",
+      "case": "original",
+      "archive": "sha256:27397a1bbadc9a6416a5a3e48cb8352456a2ae57fb2923fa17cffdf2d1e3ee18",
+      "manifest": "sha256:43815524896ee1d2e1d78b5e92400a26fa0ed577e3b0f3ab7d6d9aafa4497972",
+      "config": "sha256:2f17d98b8428c69ee3919061e402243b7db522272f0b8cd411eaa974a0fbd382",
+      "layers": [
+        "sha256:4d79f8d8d15fdc230ec9a82a9557dd9760f0921daa804d8a63a206c9de02d595",
+        "sha256:b99fa13ef89f0f80d1fd270bda5e89ec14e7dba46196989b07fd0fc641af2349",
+        "sha256:91f5431379595cb9980e8698396aa11dacfd2c7c3dfa4babe5243446c0761d52",
+        "sha256:05980b7007c67f9cf311a99f4cfafcd6136764bac9e588be0595c6e919f3cadf",
+        "sha256:2a0b4b3d8ca8e1348a366d3208adc18141163611e06d9fc7d8858fed417c4197",
+        "sha256:e1a03c2e906d8a60d1f548c0164b2b5cf4b8e8d01323738c0de8fa4f913fadf1",
+        "sha256:fab88c84fcddd87caf1b2bf0870da8c3c8008a4a0419f1e3e656e3706a4066b3",
+        "sha256:5e3ec5a8f944f51c764923093cea0dbad7acd8d7e112f1ed7bedb39d389b2569"
+      ]
+    },
+    {
+      "guest_utc": "2027-01-02",
+      "recipe": "6df051bced3e1dada14a45d659e7d6937b699ee0",
+      "case": "original",
+      "archive": "sha256:eba69ae42c2926c5a3c062a902324b882b092f2073a0d558add40b4f359aaebc",
+      "manifest": "sha256:0363af2fa479a1c046598d4fc1ed273bd3820d1c375629eac324e465415c4e63",
+      "config": "sha256:87abd84d7a41138f786efb22ca29ff2b001fab35bacc1570a46b8fb45be7fa8f",
+      "layers": [
+        "sha256:9797d070e8e8cea9b204a41f7b1365820d5ef90b7a697c346ba8fe63ec15fc54",
+        "sha256:6e70bebdde4fe1675e2569a79daa72db7c02624ced84a56bbd0714e60d82af56",
+        "sha256:91f5431379595cb9980e8698396aa11dacfd2c7c3dfa4babe5243446c0761d52",
+        "sha256:05980b7007c67f9cf311a99f4cfafcd6136764bac9e588be0595c6e919f3cadf",
+        "sha256:2a0b4b3d8ca8e1348a366d3208adc18141163611e06d9fc7d8858fed417c4197",
+        "sha256:e1a03c2e906d8a60d1f548c0164b2b5cf4b8e8d01323738c0de8fa4f913fadf1",
+        "sha256:fab88c84fcddd87caf1b2bf0870da8c3c8008a4a0419f1e3e656e3706a4066b3",
+        "sha256:5e3ec5a8f944f51c764923093cea0dbad7acd8d7e112f1ed7bedb39d389b2569"
+      ]
+    },
+    {
+      "guest_utc": "2027-01-01",
+      "recipe": "8d793c4d6e36ea081fede07c2f06e66dd8e34a8a",
+      "case": "corrected",
+      "archive": "sha256:9bb095b1a0e5cb0f25abe4035b3b969d20d683201beb11e21541b614018dc644",
+      "manifest": "sha256:9d999cb66fa610c51a11edb1ade4093717323f9dcc73244670fc13467784b72b",
+      "config": "sha256:1e7ed12c61bad02b264e038382bf97428f958150fef17296c1b3debda1253539",
+      "layers": [
+        "sha256:47bf34829a347a63ecad598e398c80fe72174b8e522a790e5b04b69be3e01113",
+        "sha256:3d563d992835606b610627d1b855c0d82d3c24c4bd8fa66504ca570b1a69b7a9",
+        "sha256:91f5431379595cb9980e8698396aa11dacfd2c7c3dfa4babe5243446c0761d52",
+        "sha256:05980b7007c67f9cf311a99f4cfafcd6136764bac9e588be0595c6e919f3cadf",
+        "sha256:2a0b4b3d8ca8e1348a366d3208adc18141163611e06d9fc7d8858fed417c4197",
+        "sha256:e1a03c2e906d8a60d1f548c0164b2b5cf4b8e8d01323738c0de8fa4f913fadf1",
+        "sha256:fab88c84fcddd87caf1b2bf0870da8c3c8008a4a0419f1e3e656e3706a4066b3",
+        "sha256:5e3ec5a8f944f51c764923093cea0dbad7acd8d7e112f1ed7bedb39d389b2569"
+      ]
+    },
+    {
+      "guest_utc": "2027-01-02",
+      "recipe": "8d793c4d6e36ea081fede07c2f06e66dd8e34a8a",
+      "case": "corrected",
+      "archive": "sha256:9bb095b1a0e5cb0f25abe4035b3b969d20d683201beb11e21541b614018dc644",
+      "manifest": "sha256:9d999cb66fa610c51a11edb1ade4093717323f9dcc73244670fc13467784b72b",
+      "config": "sha256:1e7ed12c61bad02b264e038382bf97428f958150fef17296c1b3debda1253539",
+      "layers": [
+        "sha256:47bf34829a347a63ecad598e398c80fe72174b8e522a790e5b04b69be3e01113",
+        "sha256:3d563d992835606b610627d1b855c0d82d3c24c4bd8fa66504ca570b1a69b7a9",
+        "sha256:91f5431379595cb9980e8698396aa11dacfd2c7c3dfa4babe5243446c0761d52",
+        "sha256:05980b7007c67f9cf311a99f4cfafcd6136764bac9e588be0595c6e919f3cadf",
+        "sha256:2a0b4b3d8ca8e1348a366d3208adc18141163611e06d9fc7d8858fed417c4197",
+        "sha256:e1a03c2e906d8a60d1f548c0164b2b5cf4b8e8d01323738c0de8fa4f913fadf1",
+        "sha256:fab88c84fcddd87caf1b2bf0870da8c3c8008a4a0419f1e3e656e3706a4066b3",
+        "sha256:5e3ec5a8f944f51c764923093cea0dbad7acd8d7e112f1ed7bedb39d389b2569"
+      ]
+    },
+    {
+      "guest_utc": "2027-01-01",
+      "recipe": "8d793c4d6e36ea081fede07c2f06e66dd8e34a8a",
+      "case": "changed_file",
+      "archive": "sha256:846c6ed9898a972e14d5c71b0d884103851fc470a74e12424854ed9109fd4196",
+      "manifest": "sha256:3eae16689d02cfc753962c64d8f8850829589ca14e34e47e0d1b252a1a8b5988",
+      "config": "sha256:22f0df19043760e1715d5e6e79022bbb5c1c197ae098d226935b137358cc2459",
+      "layers": [
+        "sha256:47bf34829a347a63ecad598e398c80fe72174b8e522a790e5b04b69be3e01113",
+        "sha256:3d563d992835606b610627d1b855c0d82d3c24c4bd8fa66504ca570b1a69b7a9",
+        "sha256:91f5431379595cb9980e8698396aa11dacfd2c7c3dfa4babe5243446c0761d52",
+        "sha256:05980b7007c67f9cf311a99f4cfafcd6136764bac9e588be0595c6e919f3cadf",
+        "sha256:5329fa772d0df35dec66b415db7e23e0ff364b2d7df6e585f64991b72702c2a0",
+        "sha256:e1a03c2e906d8a60d1f548c0164b2b5cf4b8e8d01323738c0de8fa4f913fadf1",
+        "sha256:fab88c84fcddd87caf1b2bf0870da8c3c8008a4a0419f1e3e656e3706a4066b3",
+        "sha256:5e3ec5a8f944f51c764923093cea0dbad7acd8d7e112f1ed7bedb39d389b2569"
+      ]
+    }
+  ]
+}

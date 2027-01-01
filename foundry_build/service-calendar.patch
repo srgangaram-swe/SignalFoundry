@@ -1,0 +1,96 @@
+diff --git a/Dockerfile b/Dockerfile
+index 0fd4eb6e8febb67e00b9ab1f8fe6360a95f051ca..2c8568ce4a6008f7ddd37576c9a88a2f9f79a44b 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -54,6 +54,64 @@ ENTRYPOINT ["/opt/venv/bin/python"]
+ # Alpine lists OVE-20261229-0001 under musl 1.2.6-r9. Check the distribution's
+ # security fixes too, since a vulnerability scanner can omit OVE identifiers.
+ FROM scratch AS service-updates
++# adduser writes the host day into each new locked record. Bind the result
++# to the build's UTC day and compare every other byte before writing.
++COPY <<'PY' /source-day.py
++import hashlib
++import os
++import re
++import stat
++import sys
++
++BASE = "d5992a27f05f380fc5faeb82a3359e2f230fd1d6ea6517b45892b771a2194ddb"
++SYSTEM = "f2e654a488aa2fd18b158684e888c249b0091829a32db5d7479545477830f942"
++SERVICE = "6ebfd4af0a15784304d07e46b7f85cd41d1f6c3f0d600ab2cd436aa8eb747342"
++STAGES = {"klogd": (BASE, SYSTEM), "signalattice": (SYSTEM, SERVICE)}
++
++
++def checked_day(data, account, epoch, expected):
++    if account not in STAGES or epoch != "1798660800":
++        raise SystemExit("Unexpected image stage or source time")
++    day = str(int(epoch) // 86400).encode()
++    pattern = rb"(?m)^" + account.encode() + rb":!:([1-9][0-9]{4}):0:99999:7:::$"
++    rows = list(re.finditer(pattern, data))
++    if len(rows) != 1:
++        raise SystemExit("Expected one locked system record")
++    start, end = rows[0].span(1)
++    candidate = data[:start] + day + data[end:]
++    if hashlib.sha256(candidate).hexdigest() != expected:
++        raise SystemExit("Unexpected system records")
++    return start, day
++
++
++def open_table(path, flags):
++    fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
++    info = os.fstat(fd)
++    if (not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 4096
++            or (info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode), info.st_nlink)
++            != (0, 42, 0o640, 1)):
++        os.close(fd)
++        raise SystemExit("Unexpected table permissions or size")
++    return os.fdopen(fd, "r+b" if flags == os.O_RDWR else "rb", buffering=0)
++
++
++def set_day(account, epoch):
++    backup, expected = STAGES[account]
++    with open_table("/etc/shadow-", os.O_RDONLY) as old:
++        if hashlib.sha256(old.read(4097)).hexdigest() != backup:
++            raise SystemExit("Unexpected predecessor table")
++    with open_table("/etc/shadow", os.O_RDWR) as table:
++        offset, day = checked_day(table.read(4097), account, epoch, expected)
++        if os.pwrite(table.fileno(), day, offset) != len(day):
++            raise SystemExit("Incomplete day write")
++        table.seek(0)
++        if hashlib.sha256(table.read(4097)).hexdigest() != expected:
++            raise SystemExit("Day check failed")
++
++
++if __name__ == "__main__":
++    set_day(sys.argv[1], os.environ["SOURCE_DATE_EPOCH"])
++PY
+ ADD --checksum=sha256:c052b732278c0ddae64ae49c1e1c0c0243a2657402a3dbd2028d6e75f24b1c8b https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/busybox-1.38.0-r13.apk /pins/
+ ADD --checksum=sha256:dff14c9e59422138bc9317b8a6eedaf23aae8ed05b82b02a7d3a1dbf12cad7a4 https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/busybox-binsh-1.38.0-r13.apk /pins/
+ ADD --checksum=sha256:abd5638563409610d200098550575d482d8d8da2115052659beed0a4d905f688 https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/musl-1.2.6-r9.apk /pins/
+@@ -98,6 +156,11 @@ RUN --network=none rm -rf /usr/local/lib/python3.13/site-packages \
+         /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.13 \
+     && python -IB -c 'from importlib.util import find_spec; assert all(find_spec(name) is None for name in ("pip", "ensurepip"))'
+
++# Finish klogd before COPY. adduser will keep a copy as the backup.
++ARG SOURCE_DATE_EPOCH
++RUN --network=none --mount=type=bind,from=service-updates,source=/source-day.py,target=/source-day.py,ro \
++    python -IBS /source-day.py klogd
++
+ FROM service-python AS service-builder
+
+ ARG SOURCE_DATE_EPOCH
+@@ -141,10 +204,13 @@ LABEL org.opencontainers.image.title="Signalattice" \
+
+ # Match the non-login identity used by the CLI. Neither Python environment
+ # nor any account database is copied between libc implementations.
+-RUN --network=none ln -s /sbin/nologin /usr/sbin/nologin \
++ARG SOURCE_DATE_EPOCH
++RUN --network=none --mount=type=bind,from=service-updates,source=/source-day.py,target=/source-day.py,ro \
++    ln -s /sbin/nologin /usr/sbin/nologin \
+     && /usr/sbin/addgroup -g 10001 signalattice \
+     && /usr/sbin/adduser -D -H -h /nonexistent -s /usr/sbin/nologin \
+         -u 10001 -G signalattice -g '' signalattice \
++    && python -IBS /source-day.py signalattice \
+     && install -d -o 10001 -g 10001 -m 0700 /run/signalattice \
+     && install -d -o 0 -g 10001 -m 0550 \
+         /var/lib/signalattice/registry /var/lib/signalattice/cas \

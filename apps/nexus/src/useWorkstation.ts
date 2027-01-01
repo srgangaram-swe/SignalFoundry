@@ -19,7 +19,6 @@ export function useWorkstation(client: ResearchClient) {
   const [audit, setAudit] = useState<AuditTrail | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [selected, setSelected] = useState<readonly string[]>([]);
-  const [light, setLight] = useState(false);
   const [monitor, setMonitor] = useState(0);
   const lifetime = useRef(new AbortController());
 
@@ -96,22 +95,32 @@ export function useWorkstation(client: ResearchClient) {
     setText(value);
     dispatch({ type: "edit" });
   }
-  function choose(field: "model" | "strategy" | "data", value: string) {
+  function choose(
+    field: "model" | "strategy" | "data" | "benchmark",
+    value: string,
+  ) {
     try {
       const request = parseConfiguration(text);
+      const dataset = catalog?.datasets.find((d) => d.bundle_id === value);
+      const benchmark = dataset?.symbols.includes(request.data.benchmark)
+        ? request.data.benchmark
+        : (dataset?.symbols[0] ?? "BENCH");
       const changed =
-        field === "model"
-          ? { ...request, model: { name: value, parameters: [] } }
-          : field === "strategy"
-            ? { ...request, strategy: value }
-            : {
-                ...request,
-                data: {
-                  ...request.data,
-                  kind: value === "synthetic" ? "synthetic" : "bundle",
-                  bundle_id: value === "synthetic" ? null : value,
-                },
-              };
+        field === "benchmark"
+          ? { ...request, data: { ...request.data, benchmark: value } }
+          : field === "model"
+            ? { ...request, model: { name: value, parameters: [] } }
+            : field === "strategy"
+              ? { ...request, strategy: value }
+              : {
+                  ...request,
+                  data: {
+                    ...request.data,
+                    kind: value === "synthetic" ? "synthetic" : "bundle",
+                    bundle_id: value === "synthetic" ? null : value,
+                    benchmark,
+                  },
+                };
       edit(JSON.stringify(changed, null, 2));
     } catch (cause) {
       setError(message(cause));
@@ -187,8 +196,6 @@ export function useWorkstation(client: ResearchClient) {
     setComparison,
     selected,
     setSelected,
-    light,
-    setLight,
     setMonitor,
     operation,
     edit,

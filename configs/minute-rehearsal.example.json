@@ -1,0 +1,73 @@
+{
+  "schema_version": "minute-study-1",
+  "source": "local_csv",
+  "adjustment": "split_adjusted",
+  "symbols": [
+    "BAC",
+    "F",
+    "T"
+  ],
+  "digests": [
+    "f6622e8df7896fbc34819883106f5254afe6ccceed6f2e4c4bac25db8fdf3e9a",
+    "ab99130a4e750749f874ec9fd6f907754e9154f552cb4301d77041c59a0281de",
+    "2eea304d754c797c67612e55cf7c062422e36e8b64df5536c4c80ffba9b85678"
+  ],
+  "start": "2026-12-11T14:30:00Z",
+  "selection_end": "2026-12-21T14:30:00Z",
+  "end": "2026-12-24T18:00:00Z",
+  "window": 20,
+  "threshold_bps": 10,
+  "cost_bps_per_side": 10,
+  "sessions": [
+    {
+      "date": "2026-12-11",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-14",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-15",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-16",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-17",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-18",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-21",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-22",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-23",
+      "open": "09:30",
+      "close": "16:00"
+    },
+    {
+      "date": "2026-12-24",
+      "open": "09:30",
+      "close": "13:00"
+    }
+  ]
+}

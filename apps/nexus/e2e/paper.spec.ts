@@ -53,6 +53,8 @@ test("paper fixture remains legible and stoppable at both viewport widths", asyn
     account_observed_at: "2026-09-08T15:00:00Z",
     positions: [{ symbol: "AAA", quantity: "1", market_value: "101" }],
     live_authorized: false,
+    desk: null,
+    workbench: null,
   };
   await page.route("**/api/v1/catalog", (route) =>
     route.fulfill({ json: catalog }),
@@ -73,6 +75,7 @@ test("paper fixture remains legible and stoppable at both viewport widths", asyn
     }),
   );
   for (const width of [1440, 390]) {
+    await page.goto("about:blank");
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/nexus");
     await page
@@ -81,7 +84,7 @@ test("paper fixture remains legible and stoppable at both viewport widths", asyn
     await expect(page.getByText(/9899.00/)).toBeVisible();
     await expect(
       page.getByRole("list", { name: "Reconciled paper positions" }),
-    ).toContainText("AAA: 1 shares");
+    ).toContainText("AAA: 1 share");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

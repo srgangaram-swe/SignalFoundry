@@ -1,0 +1,130 @@
+From c6985e55aae222d206f5cd321bfe07cff9718b09 Mon Sep 17 00:00:00 2001
+From: srgangaram-swe <204621581+srgangaram-swe@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 14:04:54 -0700
+Subject: [PATCH] fix(service): pin the December base, handle WAL contention
+ and clean up on stop
+
+
+diff --git a/Dockerfile b/Dockerfile
+index 680a84d8f5b0f8b1dc49793f3f6b5e6d4b84604c..3f9905c729be8afc223551507fd0b548de1680a3 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -1,8 +1,8 @@
+ # syntax=docker/dockerfile:1.20.0@sha256:26147acbda4f14c5add9946e2fd2ed543fc402884fd75146bd342a7f6271dc1d
+ # check=error=true
+
+-# Immutable references were resolved from the official Docker Hub and GHCR
+-# repositories on 2026-08-09. Tags remain only as human-readable provenance;
++# Python 3.13.18 was verified on Docker Hub on 2026-12-28. Other references
++# retain their 2026-08-09 provenance. Tags are for human review only and
+ # each build is identity-bound by its sha256 digest.
+ # https://hub.docker.com/r/docker/dockerfile
+ # https://hub.docker.com/_/python
+@@ -12,7 +12,7 @@ ARG VCS_REF=unknown
+
+ FROM ghcr.io/astral-sh/uv:0.11.32@sha256:df4cae8f3a96d175e2e5f992e597550000edbe78fdc2594d5cd8de1a217f504c AS uv-tool
+
+-FROM python:3.13-slim-bookworm@sha256:67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8 AS builder-base
++FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS builder-base
+
+ ARG SOURCE_DATE_EPOCH
+ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+@@ -60,7 +60,7 @@ COPY pyproject.toml uv.lock ./
+ RUN uv sync --locked --only-group service-runtime --no-install-project
+
+
+-FROM python:3.13-slim-bookworm@sha256:67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8 AS runtime-base
++FROM python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7 AS runtime-base
+
+ ARG VCS_REF
+ ENV HOME=/nonexistent \
+@@ -160,7 +160,8 @@ COPY --chown=0:0 --chmod=0444 \
+ # never passed through it. Strip again here, after every COPY.
+ RUN --network=none find /opt/venv -type d -path "*.dist-info/sboms" -exec rm -rf {} + \
+     && find /opt/venv /app/src \( -type f -o -type d \) -perm /6000 -exec chmod a-s {} + \
+-    && chmod -R go-w /opt/venv /app/src
++    && chmod -R go-w /opt/venv /app/src \
++    && find /app/src -type d -exec chmod 0555 {} +
+
+ USER 10001:10001
+
+diff --git a/src/quant_platform/service/server.py b/src/quant_platform/service/server.py
+index f017f1eaa7a6da7e0a69f8ddcd56329974a787a0..c0d856dc7ce221483004661d77f291a211469ae8 100644
+--- a/src/quant_platform/service/server.py
++++ b/src/quant_platform/service/server.py
+@@ -5,9 +5,13 @@ from __future__ import annotations
+ import getpass
+ import os
+ import re
++import signal
+ import socket
+ import stat
+ import subprocess
++import threading
++from collections.abc import Iterator
++from contextlib import contextmanager
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Final
+@@ -433,6 +437,26 @@ def build_uvicorn_config(
+     )
+
+
++@contextmanager
++def _graceful_stop(server: uvicorn.Server) -> Iterator[None]:
++    """Let the foreground socket owner finish cleanup after a graceful SIGTERM."""
++    if threading.current_thread() is not threading.main_thread():
++        yield
++        return
++
++    def terminate(signum: int, _frame: object) -> None:
++        # Uvicorn restores and replays the signal after draining requests.
++        # Startup interruptions and forced exits must still fail the process.
++        if not server.started or not server.should_exit or server.force_exit:
++            raise SystemExit(128 + signum)
++
++    previous = signal.signal(signal.SIGTERM, terminate)
++    try:
++        yield
++    finally:
++        signal.signal(signal.SIGTERM, previous)
++
++
+ def serve_existing_evidence(
+     registry_path: Path,
+     cas_root: Path,
+@@ -470,7 +494,9 @@ def serve_existing_evidence(
+         )
+     )
+     try:
+-        uvicorn.Server(uvicorn_config).run(sockets=None if binding is None else [binding.listener])
++        server = uvicorn.Server(uvicorn_config)
++        with _graceful_stop(server):
++            server.run(sockets=None if binding is None else [binding.listener])
+     finally:
+         if binding is not None:
+             _close_private_unix_socket(binding)
+diff --git a/src/quant_platform/tracking/registry.py b/src/quant_platform/tracking/registry.py
+index e364d36a17523f2ec89f2437ac69bd0002447e50..6f211542836c901068e76f2d64fa97c77e1deafc 100644
+--- a/src/quant_platform/tracking/registry.py
++++ b/src/quant_platform/tracking/registry.py
+@@ -627,6 +627,10 @@ class RunRegistry:
+         )
+         try:
+             verify_database_binding(connection, key_verifier=self._key_verifier)
++        except sqlite3.Error as exc:
++            # The binding query can be the first read to encounter a WAL lock.
++            connection.close()
++            self._raise_sqlite(exc)
+         except RegistryError:
+             connection.close()
+             raise
+@@ -756,7 +760,7 @@ class RunRegistry:
+     def _raise_sqlite(exc: sqlite3.Error) -> NoReturn:
+         code = getattr(exc, "sqlite_errorcode", None)
+         if type(code) is int and (code & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+-            raise BusyError("registry write remained busy past its configured bound") from None
++            raise BusyError("registry operation remained busy past its configured bound") from None
+         raise IntegrityError("SQLite rejected a registry operation") from None
+
+     def submit(

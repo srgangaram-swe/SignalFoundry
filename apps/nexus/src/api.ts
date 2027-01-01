@@ -2,6 +2,20 @@
 import * as guards from "./generated/validators.cjs";
 import type { components } from "../../../contracts/research-v1";
 import type { Resolved } from "./types";
+import { validPace } from "./paceData";
+export type PaceHistory = Resolved<components["schemas"]["PaceHistory"]>;
+import { alignedStudy } from "./rollingData";
+import { alignedPolicies } from "./policyData";
+import { alignedHistory, alignedOpenings } from "./openingData";
+export type PolicyHistory = Resolved<components["schemas"]["PolicyHistory"]>;
+export type DailyBoard = Resolved<components["schemas"]["DailyBoard"]>;
+export type RollingReport = Resolved<components["schemas"]["RollingReport"]>;
+export type PolicyReport = Resolved<components["schemas"]["PolicyReport"]>;
+export type Tape = Resolved<components["schemas"]["Tape"]>;
+export type Portfolio = Resolved<components["schemas"]["Portfolio"]>;
+export type Review = Resolved<components["schemas"]["Review"]>;
+type Selection = Resolved<components["schemas"]["BacktestRequest"]>;
+export type ReplayView = Resolved<components["schemas"]["ReplayView"]>;
 export type PaperStatus = Resolved<components["schemas"]["PaperStatus"]>;
 export type PaperResult = Resolved<components["schemas"]["PaperResult"]>;
 export type PaperAction = Resolved<components["schemas"]["Action"]>;
@@ -20,6 +34,8 @@ export const RESPONSE_BYTES = 8 * 1024 * 1024 + 65536;
 export const REQUEST_BYTES = 16384;
 export const MAX_IN_FLIGHT = 4;
 export const DEADLINE_MS = 30000;
+// Only the bounded timing refit runs fourteen scored tasks per session.
+export const TIMING_REFIT_MS = 120000;
 const MAX_CHUNKS = 4096;
 type Guard<T> = (value: unknown) => value is T;
 
@@ -202,6 +218,170 @@ export class ResearchClient {
     return this.request("paper", guards.isPaperStatus, signal);
   }
 
+  async rehearsal(signal: AbortSignal): Promise<ReplayView> {
+    return this.request("paper/rehearsal", guards.isReplayView, signal);
+  }
+
+  async pace(signal: AbortSignal, refit = false): Promise<PaceHistory> {
+    const report = await this.request(
+      "pace",
+      guards.isPaceHistory,
+      signal,
+      refit ? { body: {} } : undefined,
+    );
+    if ((refit && report.blocks.length !== 1) || !validPace(report))
+      throw new ApiError(
+        "invalid_response",
+        "The timing study could not be reconciled.",
+      );
+    return report;
+  }
+
+  async policyHistory(signal: AbortSignal): Promise<PolicyHistory> {
+    const result = await this.request(
+      "policy-history",
+      guards.isPolicyHistory,
+      signal,
+    );
+    if (!alignedHistory(result))
+      throw new ApiError(
+        "invalid_response",
+        "Saved periods overlap or the simulated trades disagree.",
+      );
+    return result;
+  }
+
+  async policies(signal: AbortSignal): Promise<PolicyReport> {
+    const report = await this.request(
+      "policies",
+      guards.isPolicyReport,
+      signal,
+      {
+        body: {},
+      },
+    );
+    if (!alignedPolicies(report) || !alignedOpenings(report))
+      throw new ApiError(
+        "invalid_response",
+        "The dates, orders or totals disagree. Check the local study before retrying.",
+      );
+    return report;
+  }
+
+  async rolling(
+    selection: Selection,
+    signal: AbortSignal,
+  ): Promise<RollingReport> {
+    const result = await this.request(
+      "rolling",
+      guards.isRollingReport,
+      signal,
+      {
+        body: selection,
+      },
+    );
+    if (
+      result.symbol !== selection.symbol ||
+      result.artifact !== selection.artifact ||
+      !alignedStudy(result)
+    ) {
+      throw new ApiError(
+        "invalid_response",
+        "Forecasts, prices or trades disagree. Reopen the study.",
+      );
+    }
+    return result;
+  }
+
+  async backtest(selection: Selection, signal: AbortSignal): Promise<Tape> {
+    const tape = await this.request("backtests", guards.isTape, signal, {
+      body: selection,
+    });
+    const n = tape.times.length;
+    if (
+      tape.artifact !== selection.artifact ||
+      tape.symbol !== selection.symbol ||
+      n !== tape.prices.length ||
+      tape.runs.length !== 5 ||
+      tape.dates.length !== tape.sessions ||
+      tape.dates.at(-1)?.last !== n - 1 ||
+      tape.dates.some(
+        (d, i) =>
+          d.first > d.last ||
+          d.first !== (tape.dates[i - 1]?.last ?? -1) + 1 ||
+          tape.times[d.first]?.slice(0, 10) !== d.day ||
+          tape.times[d.last]?.slice(0, 10) !== d.day,
+      ) ||
+      !unique(tape.runs.map((run) => run.model)) ||
+      tape.times.some(
+        (t, i) =>
+          !Number.isFinite(Date.parse(t)) ||
+          !(Number(tape.prices[i]) > 0) ||
+          (i > 0 && Date.parse(t) <= Date.parse(tape.times[i - 1] ?? "")),
+      ) ||
+      tape.runs.some(
+        (run) =>
+          run.values.length !== n ||
+          run.daily.length !== tape.sessions ||
+          run.daily.some((day, i) => {
+            const last = tape.dates[i]?.last;
+            const prior = tape.dates[i - 1]?.last;
+            const pnl = prior === undefined ? 0 : Number(run.values[prior]);
+            return (
+              last === undefined ||
+              Math.abs(day.opening_equity - (tape.starting_equity + pnl)) >
+                1e-7 ||
+              Math.abs(day.net - (Number(run.values[last]) - pnl)) > 1e-7 ||
+              Math.abs(day.net - (day.gross - day.costs)) > 1e-7 ||
+              Math.abs(day.pct - (100 * day.net) / day.opening_equity) > 1e-7 ||
+              day.reached !== day.pct >= tape.target_pct
+            );
+          }) ||
+          run.deals.some(
+            (d, i) =>
+              d.opened >= d.closed ||
+              d.closed >= n ||
+              d.opened <= (run.deals[i - 1]?.closed ?? -1) ||
+              run.values[d.closed] !== d.cumulative,
+          ),
+      )
+    ) {
+      throw new ApiError(
+        "invalid_response",
+        "Trade times, balance or model identity differ. Run the backtest again.",
+      );
+    }
+    return tape;
+  }
+  async dailyBoard(signal: AbortSignal): Promise<DailyBoard> {
+    const board = await this.request(
+      "daily-leaderboard",
+      guards.isDailyBoard,
+      signal,
+    );
+    for (const group of board.cohorts) {
+      for (const row of [...group.scores, group.passive]) {
+        if (
+          row &&
+          (row.target_days > row.two_percent_days ||
+            row.two_percent_days > group.sessions ||
+            row.invested_days > group.sessions)
+        ) {
+          throw new ApiError(
+            "invalid_response",
+            "Return counts do not match the session calendar.",
+          );
+        }
+      }
+    }
+    return board;
+  }
+  async portfolio(signal: AbortSignal): Promise<Portfolio> {
+    return this.request("portfolio", guards.isPortfolio, signal, { body: {} });
+  }
+  async capitalReview(signal: AbortSignal): Promise<Review> {
+    return this.request("capital-review", guards.isReview, signal);
+  }
   async paperAction(
     action: PaperAction,
     signal: AbortSignal,
@@ -231,7 +411,7 @@ export class ResearchClient {
     guard: Guard<T>,
     signal: AbortSignal,
     mutation?: {
-      body: ResearchRequest | PaperAction | Record<string, never>;
+      body: ResearchRequest | PaperAction | Selection | Record<string, never>;
       key?: string;
     },
   ): Promise<T> {
@@ -247,9 +427,12 @@ export class ResearchClient {
     if (emergency) this.stopActive += 1;
     else this.active += 1;
     const deadline = new AbortController();
-    const timer = setTimeout(() => {
-      deadline.abort();
-    }, DEADLINE_MS);
+    const timer = setTimeout(
+      () => {
+        deadline.abort();
+      },
+      path === "pace" && mutation ? TIMING_REFIT_MS : DEADLINE_MS,
+    );
     const combined = AbortSignal.any([signal, deadline.signal]);
     try {
       const headers: Record<string, string> = { Accept: "application/json" };
@@ -276,7 +459,10 @@ export class ResearchClient {
         mode: "same-origin",
         redirect: "error",
         cache: "no-store",
-        referrerPolicy: "no-referrer",
+        // WebKit sends a null Origin on POST with an empty referrer.
+        // Limit Referer to the loopback root. Never send the page path.
+        referrer: mutation ? "/" : "",
+        referrerPolicy: mutation ? "strict-origin" : "no-referrer",
       });
       const value = await boundedJson(response, combined);
       if (!response.ok) {

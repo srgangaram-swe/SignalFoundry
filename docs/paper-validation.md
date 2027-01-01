@@ -16,7 +16,7 @@ real prospective paper sessions or live authority.
 | Formal qualification and risk admission | Actual isolated AlphaForge rubric worker; content/config/plan/expiry tampering, freshness, market/session, notional/loss/order/cadence tests |
 | Prospective campaign accounting | Actual-date/official-calendar ledger; missing dates and insufficient elapsed time remain NO_GO |
 | Shared CLI and Nexus | Real CLI subprocess and HTTP boundary tests; generated response guards; busy-stop race, same-origin refusal, disabled default, positions and accessible controls |
-| Reproducible evidence | Safe measurements below, deterministic Seaborn rendering, inspected desktop/mobile and dark/light browser captures |
+| Reproducible evidence | Archived measurements and figures, inspected desktop/mobile and dark/light browser captures |
 
 The focused Python paper collection is recorded in
 [measurements.json](evidence/paper/measurements.json), including every test duration,
@@ -26,15 +26,15 @@ worker startup and is not a benchmark or broker/exchange latency measurement.
 
 ![Paper software checks and all observed durations](evidence/paper/software-checks.png)
 
-Reproduce only this slice, without either full preserved source suite:
+Check the software with fixtures in a fresh directory. This command
+runs the dedicated tests and exports the measurements and their hashes.
 
 ```bash
-uv run python -m foundry_build.paper_evidence --collect
-uv run python -m foundry_build.paper_evidence
+work=$(mktemp -d)
+uv run --locked --extra dev python -m foundry_build.paper_evidence --output "$work/checks"
 ```
 
-The second command redraws the committed measurements deterministically; the
-first creates a new measured local sample. Separate validation includes 137
+The original validation also included 137
 focused research CLI/API/admission/contract/runner/process/asset regressions,
 three evidence-tool checks, strict Python typing/lint/format, generated contract
 checks, wheel/sdist builds, and exact source-object/tree verification. The existing
@@ -54,8 +54,9 @@ labeled fixture balances, not a real account.
 Nexus build: 83,252 bytes gzipped JavaScript, 1,712 bytes gzipped CSS, 407,656 total
 bytes; existing budgets remain unchanged. Required remote gates are reported on
 the implementation/promotion PRs, separately from these local observations.
-The pre-existing non-required Signalattice container defect remains tracked as
-[Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67).
+At the time of these measurements [Signalattice #67](https://github.com/srgangaram-swe/Signalattice/issues/67)
+was separate. The current [Signalattice gate](qualification.md) includes
+the service image job.
 
 The follow-up emergency admission correction (#16) reserves one browser and one
 HTTP stop slot while keeping the four/eight ordinary limits unchanged. Focused

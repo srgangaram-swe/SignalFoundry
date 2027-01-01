@@ -25,7 +25,13 @@ def oid(value: str) -> str:
     return value
 
 
-def git(root: Path, *args: str, seconds: float = 60, ceiling: int = 32 << 20) -> bytes:
+def git(
+    root: Path,
+    *args: str,
+    seconds: float = 60,
+    ceiling: int = 32 << 20,
+    worker_object: bool = False,
+) -> bytes:
     """Run explicit Git arguments with a combined pipe-byte ceiling and deadline.
 
     No shell, credential variables, user/system Git configuration, replacements,
@@ -46,6 +52,17 @@ def git(root: Path, *args: str, seconds: float = 60, ceiling: int = 32 << 20) ->
         "GIT_COMMITTER_NAME": "srgangaram-swe",
         "GIT_COMMITTER_EMAIL": "srgangaram-swe@users.noreply.github.com",
     }
+    if worker_object:
+        # A synthetic build identity, local to a generated worker. The previous
+        # service patch has its own author timestamp, which git am must preserve.
+        if not args or args[0] not in {"am", "commit-tree"}:
+            raise AssemblyError("unexpected-worker-object-operation")
+        for role in ("AUTHOR", "COMMITTER"):
+            environment[f"GIT_{role}_EMAIL"] = (
+                "204621581+srgangaram-swe@users.noreply.github.com"
+            )
+            if args[0] == "commit-tree":
+                environment[f"GIT_{role}_DATE"] = "2026-12-30T20:00:00Z"
     try:
         process = subprocess.Popen(
             ["git", "--no-pager", "-c", "core.hooksPath=/dev/null", *args],

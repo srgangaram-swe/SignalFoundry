@@ -1,9 +1,9 @@
 # Local research control plane (API v1)
 
-This additive interface composes the preserved AlphaForge and Signalattice
-packages. It runs development simulations, not live orders. A succeeded job
-means validated evidence was published atomically—not that a strategy passed
-qualification. Every result retains `live_readiness: NOT_READY`.
+The research API composes two [verified workers](worker-compatibility.md)
+built from the original AlphaForge and Signalattice imports. A successful job
+publishes a complete development result. Every result retains
+`live_readiness: NOT_READY`.
 
 ## Installation and launch
 
@@ -11,17 +11,18 @@ Use Python 3.13 on macOS or Linux, Node 24 for client-contract tooling, and the
 committed locks. From the unified repository root:
 
 ```bash
-uv sync --locked --extra dev
-uv sync --project packages/alphaforge --locked --extra dev --extra data
-uv sync --project packages/signalattice --locked --extra dev
-uv run python -m foundry_build.context alphaforge
-uv run python -m foundry_build.context signalattice
+uv sync --python 3.13 --locked --extra dev
+uv run --locked --extra dev python -m foundry_build.assembly verify
+uv run --locked --extra dev python -m foundry_build.workers alphaforge
+uv run --locked --extra dev python -m foundry_build.workers signalattice
+uv sync --project workers/alphaforge --python 3.13 --locked --extra dev --extra data --compile-bytecode
+uv sync --project workers/signalattice --python 3.13 --locked --extra dev --compile-bytecode
 uv run signal-foundry serve
 ```
 
 The API is at `http://127.0.0.1:8765/api/v1/catalog`; its OpenAPI document is at
-`/api/v1/openapi.json`. Nexus is a separate, subsequent delivery; this API MR
-does not claim the new workstation exists. State is private, ignored
+`/api/v1/openapi.json`. Build [Nexus](nexus.md) and add `--nexus` to open
+the workstation at `/nexus`. State is private, ignored
 `var/research`. Do not run a second instance against that directory. Existing
 state must be owned by the launching user, with directory mode 0700 and database
 mode 0600. The process will reject broad permissions instead of silently changing
@@ -34,7 +35,46 @@ ends in March 2018 and lacks complete point-in-time universe, corporate-action
 and revision evidence. It is suitable for exercising mechanics, not today's
 paper-trading inputs or proof of a tradable edge.
 
+## Workstation API
+
+[The operator guide](operator-workstation.md) shows the corresponding screens.
+The existing loopback, host, origin, request-size and client-header checks
+apply. Read the generated [OpenAPI contract](../contracts/openapi-v1.json)
+for exact field names, nulls, bounds and types.
+
+| Method and path | Inputs | Result |
+| --- | --- | --- |
+| GET /api/v1/daily-leaderboard | None | At most eight verified completed jobs, grouped by data, calendar, build and all non-model settings. Returns are fractions. |
+| POST /api/v1/backtests | A configured symbol and frozen artifact digest | Five aligned paths, fill indices, marks and daily returns. Daily pct is in percent. Requires a trained profile. |
+| POST /api/v1/rolling | A symbol and frozen artifact digest from an offline study | Refit 5 and 30 minute models. Returns a checked calendar, matrices, support bands, forecasts, model versions, trade paths, unavailable learners and cost diagnostics. Values ending in bps use basis points. |
+| GET /api/v1/capital-review | None | A seventeen-item status for the configured study or paper profile. No mutable approval fields. |
+| POST /api/v1/portfolio | An empty JSON object | Disconnected by default. An explicit monitor may return a private read-only snapshot. Missing P&L is null. |
+
+The [rolling comparison](paired-research.md) reopens only operator-configured
+inputs in an isolated AlphaForge worker. HTTP clients cannot choose a path,
+library, override, fee or account. A profile, alignment or identity conflict
+returns 409. Extra fields return 422. Invalid worker output fails validation
+before display. Keep the response private. Recorded results in Nexus come from
+two approved summary files packaged with the UI and require no worker.
+
+Backtests, rolling fits and capital checks share one slot. A concurrent request
+can return 429. The monitor rejects concurrent reads and bounds calls across
+tabs. Never retry an uncertain paper operation as a workaround. A missing
+daily reference on an older job stays unavailable. Malformed or incomplete
+curves are counted as omitted. A digest or repeated-result conflict stops the
+ranking. There is no HTTP order, consent or live-activation method in this API
+extension. Historical performance cannot change account policy.
+
 ## Guided HTTP workflow
+
+The optional [intraday workspace](intraday.md) shares the loopback server,
+transport guards and generated schema. GET `/api/v1/paper` returns the selected
+environment. POST to the same route requests a bounded operation. A local
+minute study accepts only `train`. With a paper configuration, `train` reads
+acquired history and `preview` reads a current observation. Neither invokes
+the order engine. Use [the paper runbook](paper-operations.md) for the
+reserved stop route and the separate session workflow. Rebuild the clients
+with the server because the response now includes a nullable `workbench`.
 
 1. `GET /api/v1/catalog`: actual regression/strategy registries, dependency
    availability, immutable bundle metadata and limitations.
@@ -97,6 +137,21 @@ stop threshold is 2 GiB, sampled every 50 ms; sampling can overshoot. Linux also
 applies an 8 GiB address-space limit. These are workstation limits, not a hardened
 untrusted-code sandbox or a market execution speed claim.
 
+The runner keeps the group leader's process ID reserved until it signals
+the group. Closing the pipes early cannot turn off cancellation or extend
+the work deadline. On macOS the last group member may have already exited
+when the signal arrives. The runner accepts a permission error as that race
+only if it reaps the child and confirms the group has disappeared. It never
+sends a terminating signal to a group ID after reaping its leader.
+
+If the group cannot be stopped, the runner attempts to kill its own child
+and closes all three pipes. Cleanup may add two bounded waits of up to two
+seconds plus a 50 ms exit check. A `worker_cleanup` error (HTTP 503)
+discards the result. Stop the affected service and inspect its workers
+before restarting. Preserve its private state. A signal refusal can leave
+a process running, so check that it has stopped before starting another
+study. A rejected or interrupted run never grants order authority.
+
 SQLite publishes success, canonical evidence, its hash and audit in one FULL-sync
 transaction. A process-lifetime lock excludes a second owner. Interrupted jobs
 fail on restart and are never automatically retrained. Cancellation linearizes
@@ -119,22 +174,15 @@ against a malicious owner replacing executable/source files, or provide kernel
 container isolation. Do not port-forward, reverse-proxy or expose this service.
 Remote use requires a separate reviewed TLS, authentication, authorization,
 CSRF/session, tenancy, data entitlement and deployment design. No configuration
-flag turns this release into that system. Broker connectivity remains absent.
+flag turns this release into that system. The research queue never routes orders.
+[The separate account interface](operator-workstation.md) has its own controls.
 
-## Preserved dashboards and rollback
+## Interfaces and rollback
 
-Original package trees and entry points are unchanged. In the AlphaForge package,
-the validated macOS Streamlit launch profile is:
-
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
-VECLIB_MAXIMUM_THREADS=1 .venv/bin/streamlit run apps/dashboard.py \
-  --server.address 127.0.0.1 --server.port 8501 --server.headless true \
-  --browser.gatherUsageStats false
-```
-
-An unrestricted macOS run crashed in Arrow's allocator; three independent
-browser sessions completed backtests with the bounded profile. That is a tested
-launch constraint, not a proven upstream fix. Original Signalattice console/API
-instructions remain under its package documentation. Rollback the additive root
-adapter without changing either source package or deleting any historical refs.
+Use [Nexus](nexus.md) for research and the Signalattice console for its
+read-only operations views. [The capability table](nexus-parity.md)
+identifies historical functions that have no current graphical view.
+To investigate a failing build, keep its private state intact and use a
+clean checkout of a reviewed revision with its matching recipes. Never
+point a previous version at current state or install from the original
+package locks as a workaround.
